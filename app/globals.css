@@ -3,6 +3,7 @@
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-display);
   --animate-shake: shake 0.5s ease-in-out;
   --animate-pop: pop 0.25s ease-out;
 }
@@ -24,16 +25,25 @@ body {
 }
 
 @layer components {
+  /* Chunky "game" buttons: thick outline + a solid shadow underneath that squashes when pressed. */
   .btn-primary {
-    @apply w-full rounded-2xl bg-amber-400 px-4 py-4 text-lg font-bold text-stone-900 active:scale-[0.98] transition disabled:opacity-50;
+    @apply w-full rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 px-4 py-3.5 text-xl text-stone-900 border-[3px] border-stone-900 transition active:translate-y-1 disabled:opacity-50;
+    font-family: var(--font-display);
+    letter-spacing: 0.02em;
+    box-shadow: 0 6px 0 #1c1917, inset 0 2px 0 rgba(255,255,255,0.6);
   }
+  .btn-primary:active { box-shadow: 0 2px 0 #1c1917, inset 0 2px 0 rgba(255,255,255,0.6); }
   .btn-go {
-    @apply rounded-xl bg-emerald-500 px-3 py-3 font-bold text-emerald-950 active:scale-[0.97] transition disabled:opacity-50;
+    @apply rounded-xl bg-gradient-to-b from-emerald-300 to-emerald-500 px-3 py-3 text-emerald-950 border-[3px] border-stone-900 transition active:translate-y-1 disabled:opacity-50;
+    font-family: var(--font-display);
+    box-shadow: 0 4px 0 #1c1917;
   }
   .btn-secondary {
-    @apply rounded-xl bg-stone-200 px-3 py-3 font-semibold text-stone-800 active:scale-[0.97] transition disabled:opacity-40;
+    @apply rounded-xl bg-stone-200 px-3 py-3 font-semibold text-stone-800 border-[3px] border-stone-900 transition active:translate-y-1 disabled:opacity-40;
+    box-shadow: 0 4px 0 #1c1917;
   }
 }
+
 
 /* ---------- Visual shop scene ---------- */
 .bg-shop {
@@ -56,14 +66,42 @@ body {
 }
 @layer components {
   .price-tag {
-    @apply flex flex-col items-center rounded-xl px-2 py-1.5 shadow-md border-2 border-dashed border-current/30;
+    @apply flex flex-col items-center rounded-xl px-2 py-1.5 border-[3px] border-stone-900; box-shadow: 0 4px 0 rgba(0,0,0,0.4);
   }
   .btn-icon {
-    @apply flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2.5 text-sm font-black shadow-md active:scale-[0.95] transition disabled:opacity-40;
+    @apply flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2.5 text-base border-[3px] border-stone-900 transition active:translate-y-1 disabled:opacity-40 disabled:active:translate-y-0;
+    font-family: var(--font-display);
+    letter-spacing: 0.02em;
+    box-shadow: 0 5px 0 #1c1917, inset 0 2px 0 rgba(255,255,255,0.5);
   }
   .btn-round {
-    @apply w-10 h-10 rounded-full bg-amber-200 text-stone-900 text-2xl font-black shadow active:scale-90 transition disabled:opacity-40;
+    @apply w-11 h-11 rounded-full bg-gradient-to-b from-amber-200 to-amber-400 text-stone-900 text-2xl border-[3px] border-stone-900 transition active:translate-y-0.5 disabled:opacity-40;
+    font-family: var(--font-display);
+    box-shadow: 0 3px 0 #1c1917;
   }
+  /* Outlined cartoon text for titles and big numbers */
+  .game-title {
+    font-family: var(--font-display);
+    color: #ffd54f;
+    -webkit-text-stroke: 2px #1c1917;
+    paint-order: stroke fill;
+    text-shadow: 0 4px 0 #1c1917;
+    letter-spacing: 0.01em;
+  }
+  .game-num {
+    font-family: var(--font-display);
+    letter-spacing: 0.02em;
+  }
+  .panel {
+    @apply rounded-2xl border-[3px] border-stone-900;
+    box-shadow: 0 5px 0 rgba(0,0,0,0.45);
+  }
+  /* Item rarity frames (like loot in games) */
+  .rarity-common { background: linear-gradient(160deg,#f5f5f4,#d6d3d1); box-shadow: 0 0 0 3px #78716c; }
+  .rarity-rare { background: linear-gradient(160deg,#e0f2fe,#7dd3fc); box-shadow: 0 0 0 3px #0284c7, 0 0 14px #38bdf8; }
+  .rarity-epic { background: linear-gradient(160deg,#f3e8ff,#c084fc); box-shadow: 0 0 0 3px #7e22ce, 0 0 16px #a855f7; }
+  .rarity-legendary { background: linear-gradient(160deg,#fef9c3,#fbbf24); box-shadow: 0 0 0 3px #b45309, 0 0 20px #f59e0b; animation: legend-glow 1.6s ease-in-out infinite; }
+  @keyframes legend-glow { 50% { box-shadow: 0 0 0 3px #b45309, 0 0 30px #fde047; } }
   .stamp {
     @apply inline-block border-4 rounded-lg px-4 py-1 text-3xl font-black tracking-widest -rotate-12;
     animation: stamp 0.35s ease-out;
@@ -103,3 +141,10 @@ body {
 .animate-coin-burst { animation: coin-burst 0.9s ease-out forwards; }
 .animate-coin-spin { animation: coin-spin 0.6s ease-in-out 2; display: inline-block; }
 .animate-bob { animation: bob 1s ease-in-out infinite; }
+
+h1, h2, .font-display { font-family: var(--font-display); }
+@keyframes sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+.animate-sway { animation: sway 3s ease-in-out infinite; transform-origin: top center; }
+@keyframes shine { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
+.shine { position: relative; overflow: hidden; }
+.shine::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent); animation: shine 2.8s ease-in-out infinite; }

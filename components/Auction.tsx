@@ -2,6 +2,8 @@
 // THE MORNING AUCTION SCREEN: bid against three AI rivals for a mystery crate.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Face, { type Mood } from "./Face";
+import { AuctionYard } from "./Scenes";
+import { RARITY_LABEL, rarityFor } from "@/lib/rarity";
 import { sfx } from "@/lib/sound";
 
 interface RivalPublic { key: string; name: string; look: string }
@@ -169,9 +171,11 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   return (
     <div className="flex flex-col gap-3 animate-pop">
       <div className="text-center">
-        <p className="text-[11px] font-black tracking-[0.3em] text-amber-300">🔨 MORNING AUCTION · DAY {day}</p>
+        <h2 className="game-title text-3xl -rotate-1">🔨 Morning Auction</h2>
       </div>
 
+      <AuctionYard>
+      <div className="p-3 flex flex-col gap-2">
       {/* Auctioneer */}
       <div className="flex items-end gap-2">
         <Face k="auctioneer" mood={phase === "bidding" ? "happy" : "smug"} size={64} />
@@ -201,14 +205,18 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         )}
       </div>
 
+      </div>
+      </AuctionYard>
+
       {/* Crate contents after opening */}
       {phase === "open" && result && (
         <div className="grid grid-cols-3 gap-2">
           {result.items.map((it, i) => (
-            <div key={i} className={`rounded-2xl p-2 text-center transition-all duration-500 ${i < shown ? "opacity-100 translate-y-0 scale-100" : "opacity-0 translate-y-6 scale-75"} ${it.junk ? "bg-stone-700/80" : "bg-amber-50 text-stone-900"}`}>
+            <div key={i} className={`relative rounded-2xl p-2 pt-3 text-center text-stone-900 transition-all duration-500 ${i < shown ? "opacity-100 translate-y-0 scale-100" : "opacity-0 translate-y-6 scale-75"} ${it.junk ? "bg-stone-600 text-stone-200 ring-[3px] ring-stone-900" : `rarity-${rarityFor(it.trueValue)}`}`}>
+              {!it.junk && <span className={`absolute -top-2 left-1/2 -translate-x-1/2 font-display text-[9px] px-1.5 rounded border-2 border-stone-900 ${RARITY_LABEL[rarityFor(it.trueValue)].color}`}>{RARITY_LABEL[rarityFor(it.trueValue)].text}</span>}
               <div className="text-4xl">{it.emoji}</div>
               <div className={`text-[10px] font-bold leading-tight mt-1 ${it.junk ? "text-stone-300" : ""}`}>{it.name}</div>
-              <div className={`text-sm font-black ${it.junk ? "text-rose-300" : "text-emerald-700"}`}>{it.junk ? "JUNK" : `💰${fmt(it.trueValue)}`}</div>
+              <div className={`text-base game-num ${it.junk ? "text-rose-300" : "text-emerald-800"}`}>{it.junk ? "JUNK" : `💰${fmt(it.trueValue)}`}</div>
             </div>
           ))}
         </div>
@@ -217,12 +225,12 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       {/* Rivals */}
       <div className="grid grid-cols-3 gap-2">
         {rivals.map((r) => (
-          <div key={r.key} className={`relative rounded-2xl p-2 flex flex-col items-center transition ${highBy === r.key && phase === "bidding" ? "bg-rose-900/70 ring-2 ring-rose-400" : "bg-black/25"} ${folded[r.key] && phase === "bidding" ? "opacity-50 grayscale" : ""}`}>
+          <div key={r.key} className={`relative panel p-2 flex flex-col items-center transition ${highBy === r.key && phase === "bidding" ? "bg-gradient-to-b from-rose-700 to-rose-900 scale-105" : "bg-gradient-to-b from-stone-700 to-stone-800"} ${folded[r.key] && phase === "bidding" ? "opacity-50 grayscale" : ""}`}>
             {shouts[r.key] && phase === "bidding" && (
               <div key={shouts[r.key] + bump} className="absolute -top-3 left-0 right-0 mx-auto w-fit max-w-full z-10 truncate rounded-full bg-white text-stone-900 text-[10px] font-black px-2 py-0.5 shadow animate-pop">{shouts[r.key]}</div>
             )}
             <Face k={r.look} mood={moodFor(r.key)} size={58} />
-            <span className="text-[11px] font-bold text-amber-100">{r.name}</span>
+            <span className="font-display text-xs text-amber-100">{r.name}</span>
             {result?.winner === r.key && <span className="absolute top-1 right-1 text-lg">👑</span>}
           </div>
         ))}
@@ -231,7 +239,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       {phase === "bidding" && (
         <>
           {/* High bid and countdown */}
-          <div className="rounded-3xl bg-black/35 border border-amber-800/60 p-3 flex items-center gap-3">
+          <div className="panel !rounded-3xl bg-gradient-to-b from-stone-800 to-stone-900 p-3 flex items-center gap-3">
             <div className="relative w-16 h-16 shrink-0">
               <svg viewBox="0 0 36 36" className="w-16 h-16 -rotate-90">
                 <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="3.5" />
@@ -242,7 +250,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
             </div>
             <div className="flex-1">
               <p className={`text-xs font-black ${timeLeft <= 4 ? "text-rose-300" : "text-amber-300"}`}>{busy ? "Rivals thinking…" : goingText}</p>
-              <p key={bump} className="text-3xl font-black animate-pop">💰 {fmt(high)}</p>
+              <p key={bump} className="text-4xl game-num animate-pop">💰 {fmt(high)}</p>
               <p className="text-xs text-amber-200">High bid: <b>{highBy === "player" ? "YOU 🙌" : rivals.find((r) => r.key === highBy)?.name}</b></p>
             </div>
           </div>
@@ -258,7 +266,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
               <span className="text-xl">🙅</span>{highBy === "player" ? "Hold" : "Let go"}
             </button>
           </div>
-          <p className="text-center text-[11px] text-amber-200/70">💰 You have {fmt(cash)} · items go on your shelf to sell later</p>
+          
         </>
       )}
 

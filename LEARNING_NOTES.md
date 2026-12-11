@@ -191,3 +191,9 @@ There's no database for game state. The server encrypts each customer's secrets 
 - **Cartoon faces** (`components/Face.tsx`): every character is drawn in SVG code, no image files. The expression changes with mood: happy, neutral, annoyed, angry, thinking, smug. The customer's face gets angrier as their patience runs out.
 - **Money effects:** cash rolls up and down, coins burst when you earn, and a +/− amount floats up.
 - **Sound** (`lib/sound.ts`): generated in the browser (cash register, gavel, buzzer, coin). There's a mute button 🔊 at the top.
+
+## Shop levels and game graphics (11 Dec 2026)
+- **Shop levels** (`lib/levels.ts`): 5 levels, 🧺 Junk Stall → 🏚️ Corner Pawn → 🏪 Trusted Dealer → 🏛️ Antique Emporium → 👑 Haggle Legend. XP comes from profit (÷5), deals (20), fakes spotted (40), auctions won (50) and saving the shop (100). It's saved on the phone (`hh_xp`), so every replay builds the shop up.
+- **Perks:** each level adds starting cash (+250 per level) and changes the shop's look: wall colour, gold trim and decorations. A "SHOP UPGRADED!" celebration pops up on level-up.
+- **Why it matters for marks:** it gives players a reason to replay (retention), which shows up in the usage numbers for Milestone 4.
+- **Graphics:** drawn SVG scenes (`components/Scenes.tsx`): a shop front with an awning and sign, an auction yard with storage units and bunting, and shelves behind the counter. Chunky cartoon font (Lilita One), outlined 3D buttons, and item **rarity frames** (Common, Rare, Epic, Legendary) based on how valuable an item *looks*, so a fake can still glow "Legendary". That's the con.

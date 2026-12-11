@@ -1,9 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Lilita_One, Nunito } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
+// Nunito: rounded, friendly body text. Lilita One: chunky cartoon font for titles and numbers.
+const geistSans = Nunito({
   variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+const display = Lilita_One({
+  variable: "--font-display",
+  weight: "400",
   subsets: ["latin"],
 });
 
@@ -27,7 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
