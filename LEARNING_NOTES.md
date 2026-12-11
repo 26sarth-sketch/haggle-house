@@ -170,3 +170,11 @@ There's no database for game state. The server encrypts each customer's secrets 
 ---
 
 *More sections will be added as we go: testing with real players, the Loom script and troubleshooting drills.*
+
+## Live AI test (11 Dec 2026, on haggle-house.vercel.app)
+- **Day planner (Day 2):** Gemini called 4 tools (base settings, player performance, player habits, RAG search), then chose the difficulty. Its reasoning: the player made 600 profit but bought a fake, so it kept the difficulty steady. Took about 6 seconds.
+- **Honest seller (Haggler Hank, gold coin):** every turn Gemini called all 5 tools at once, then decided. It used RAG notes and the player's habits ("opens low, often skips inspecting"). Each reply took about 3 seconds.
+- **Con artist (Slick Vinnie, fake ring worth 260):** asked 3,260, lied ("belonged to my darling grandmother"), and accepted 1,910 before the player inspected. The reveal showed the fake. This is the core lesson of the game: inspect before you buy.
+- **Validator caught a real mistake:** Hank countered 675, which is below the rules' minimum step, so the rule check moved it to 680. The reply text now shows the corrected price too.
+- **Fix made after testing:** the "AI thinking" panel was showing the customer's secret limit and fake status mid-haggle, which would let players cheat. Now that reasoning stays hidden until the haggle ends. Add `?demo=1` to the URL to show it live for the Loom video.
+- **Wrong-key test:** the game switched to the backup rules and logged "API key problem". It never crashed.
