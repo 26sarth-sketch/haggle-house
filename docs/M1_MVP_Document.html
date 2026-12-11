@@ -23,15 +23,52 @@ code { font-family: Menlo, monospace; font-size: 8.6pt; background: #eef1f5; pad
 .flow span { align-self: center; font-weight: bold; color: #1f3a68; }
 .brk { page-break-before: always; }
 .foot { font-size: 8.5pt; color: #666; margin-top: 10px; text-align: center; }
+.hero { background: linear-gradient(135deg,#1f3a68,#2f5596); color:#fff; border-radius:10px; padding:14px 18px; margin-bottom:10px; }
+.hero h1 { color:#fff; font-size:26pt; margin:0; letter-spacing:.3px; }
+.hero .sub { font-size:10.5pt; opacity:.92; margin:2px 0 8px; }
+.hero .row { display:flex; flex-wrap:wrap; gap:6px; font-size:8.8pt; }
+.hero .chip { background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.35); border-radius:20px; padding:2px 9px; }
+.hero a { color:#fff; }
+.glance { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin:8px 0 4px; }
+.glance div { background:#f2f5fa; border:1px solid #c9d3e3; border-radius:7px; padding:5px 6px; font-size:8.6pt; }
+.glance b { display:block; font-size:7.6pt; color:#5b6b85; text-transform:uppercase; letter-spacing:.5px; }
+tr:nth-child(even) td { background:#f8fafd; }
+th { color:#1f3a68; }
+.loop { display:flex; align-items:center; gap:6px; margin:8px 0; font-size:8.8pt; }
+.loop .st { flex:1; border-radius:8px; padding:6px 8px; text-align:center; color:#fff; }
+.loop .a { background:#2f5596; } .loop .b { background:#3f7d6e; } .loop .c { background:#6b5b95; }
+.loop .ar { color:#1f3a68; font-weight:bold; font-size:13pt; }
+.arch { border:1.5px solid #c9d3e3; border-radius:10px; padding:10px; margin:8px 0; font-size:8.6pt; }
+.arch .lane { display:flex; align-items:center; gap:6px; }
+.arch .n { border-radius:7px; padding:6px 8px; text-align:center; flex:1; border:1.5px solid #5b7bb0; background:#eef3fb; }
+.arch .n.dark { background:#1f3a68; color:#fff; border-color:#1f3a68; }
+.arch .n.green { background:#e9f5f1; border-color:#3f7d6e; }
+.arch .n.red { background:#fbeeee; border-color:#b0565b; }
+.arch .ar { color:#1f3a68; font-weight:bold; }
+.arch .cap { text-align:center; color:#5b6b85; font-size:8pt; margin:4px 0; }
 </style></head><body>
+<div class="hero">
 <h1>Haggle House</h1>
-<p class="meta"><b>Milestone 1: MVP Document</b> · AI Hackathon, Term 3 · Mesa School of Business, PGP in Venture Building</p>
-<p class="meta">Sarth Raghuwanshi (solo) · 11 December 2026</p>
-<p class="meta">Play it: <a href="https://haggle-house.vercel.app">haggle-house.vercel.app</a> (works on a phone) · Code: github.com/26sarth-sketch/haggle-house</p>
+<div class="sub">Milestone 1: MVP Document · AI Hackathon, Term 3 · Mesa School of Business, PGP in Venture Building</div>
+<div class="row"><span class="chip">Sarth Raghuwanshi (solo)</span><span class="chip">11 December 2026</span><span class="chip">Play: <a href="https://haggle-house.vercel.app">haggle-house.vercel.app</a></span><span class="chip">Code: github.com/26sarth-sketch/haggle-house</span></div>
+</div>
+<div class="glance">
+<div><b>Genre</b>Strategy / haggling</div>
+<div><b>Player mode</b>Human vs AI</div>
+<div><b>Platform</b>Phone browser (Vercel)</div>
+<div><b>AI model</b>Google Gemini</div>
+<div><b>AI agents</b>3, with tools and RAG</div>
+</div>
 
 <h2>1. What game I am making</h2>
 <p>Haggle House is a pawn-shop game you play on your phone. You take over your uncle's pawn shop, which is close to going under, with 5,000 coins. You have three days to turn it around.</p>
 <p>Each day has two parts. In the morning you go to a storage auction and bid on a sealed crate against three rival bidders, with a countdown on every round. You don't know exactly what's inside until you win it. Then you open the shop. Customers come in to sell you things or to buy what's on your shelf, and you haggle with each one using a price slider. Some sellers are con artists with fake goods, so you have to inspect items and decide who to trust.</p>
+<div class="loop">
+<div class="st a"><b>Morning auction</b><br>bid on a crate vs 3 AI rivals</div><span class="ar">→</span>
+<div class="st b"><b>Shop hours</b><br>buy and sell by haggling with AI customers</div><span class="ar">→</span>
+<div class="st c"><b>End of day</b><br>profit, lives, score</div><span class="ar">↻</span>
+<div class="st a" style="flex:.6"><b>× 3 days</b><br>each one harder</div>
+</div>
 <p>I kept the game itself simple on purpose: one customer, one item and one price at a time. Most of the work went into the characters you play against, which are run by AI.</p>
 
 <div class="shots">
@@ -69,6 +106,20 @@ code { font-family: Menlo, monospace; font-size: 8.6pt; background: #eef1f5; pad
 <p>In handbook terms, the customer and auctioneer agents are the smart opponents, and the planner provides the generated challenges and adaptive difficulty. I also used Google's Gemini image model to make the painted background scenes.</p>
 
 <h3>How it is built</h3>
+<div class="arch">
+<div class="lane">
+<div class="n dark"><b>Player's phone</b><br>taps Offer / Bid</div><span class="ar">→</span>
+<div class="n"><b>Vercel API route</b><br>(key stays here)</div><span class="ar">→</span>
+<div class="n dark"><b>AI agent loop</b><br>Gemini 3.6 Flash</div><span class="ar">⇄</span>
+<div class="n green"><b>Tools + RAG</b><br>game facts, guide, player history</div>
+</div>
+<div class="cap">↓ decision</div>
+<div class="lane">
+<div class="n"><b>Rule check</b><br>game code fixes anything unfair</div><span class="ar">→</span>
+<div class="n dark"><b>Back to the phone</b><br>reply, mood, price, AI-thinking panel</div>
+<div class="n red" style="flex:1.1"><b>If Gemini fails</b><br>built-in formulas take over</div>
+</div>
+</div>
 <ul>
 <li><b>Model.</b> Google Gemini, called through OpenRouter, the gateway Mesa gave us. The agents use <code>google/gemini-3.6-flash</code> because it is fast and supports function calling. <code>google/gemini-3.5-flash-lite</code> is the backup if the main model is unavailable. <code>google/gemini-embedding-2</code> is used for RAG.</li>
 <li><b>Where it runs.</b> In serverless API routes on Vercel. The API key is stored only as a server environment variable, so it never reaches the player's phone.</li>
