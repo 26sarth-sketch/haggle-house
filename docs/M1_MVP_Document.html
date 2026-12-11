@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>Milestone 1 – MVP Document – Haggle House – Sarth Raghuwanshi</title>
 <style>
 @page { size: A4; margin: 14mm 14mm 14mm 14mm; }
-body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 10.2pt; line-height: 1.42; color: #1d1d1f; margin: 0; }
+body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 9.8pt; line-height: 1.38; color: #1d1d1f; margin: 0; }
 h1 { font-size: 21pt; margin: 0 0 2px; color: #1f3a68; }
 h2 { font-size: 14pt; margin: 18px 0 6px; padding-bottom: 3px; border-bottom: 2px solid #1f3a68; color: #1f3a68; }
 h3 { font-size: 11.2pt; margin: 12px 0 4px; color: #1f3a68; }
@@ -16,7 +16,7 @@ p { margin: 5px 0; } ul, ol { margin: 4px 0; padding-left: 20px; } li { margin: 
 code { font-family: Menlo, monospace; font-size: 8.6pt; background: #eef1f5; padding: 0 3px; border-radius: 3px; }
 .shots { display: flex; gap: 10px; justify-content: center; margin: 8px 0 2px; }
 .shots figure { margin: 0; text-align: center; font-size: 8.5pt; color: #555; }
-.shots img { height: 300px; border-radius: 10px; border: 2px solid #333; }
+.shots img { height: 230px; border-radius: 10px; border: 2px solid #333; }
 .box { background: #f2f5fa; border-left: 4px solid #1f3a68; padding: 6px 10px; margin: 8px 0; border-radius: 4px; }
 .flow { display: flex; align-items: stretch; gap: 4px; margin: 8px 0; font-size: 8.6pt; }
 .flow div { flex: 1; background: #eef3fb; border: 1.5px solid #5b7bb0; border-radius: 6px; padding: 5px; text-align: center; }
@@ -46,116 +46,100 @@ th { color:#1f3a68; }
 .arch .n.red { background:#fbeeee; border-color:#b0565b; }
 .arch .ar { color:#1f3a68; font-weight:bold; }
 .arch .cap { text-align:center; color:#5b6b85; font-size:8pt; margin:4px 0; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.comp { width:100%; font-size:8.6pt; } .comp td:first-child { width:38%; font-weight:600; color:#1f3a68; }
+.kv { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:6px 0; }
+.kv div { background:#f2f5fa; border:1px solid #c9d3e3; border-radius:7px; padding:6px 8px; font-size:8.6pt; }
+.kv b { display:block; color:#1f3a68; font-size:9pt; margin-bottom:2px; }
 </style></head><body>
 <div class="hero">
 <h1>Haggle House</h1>
-<div class="sub">Milestone 1: MVP Document · AI Hackathon, Term 3 · Mesa School of Business, PGP in Venture Building</div>
-<div class="row"><span class="chip">Sarth Raghuwanshi (solo)</span><span class="chip">11 December 2026</span><span class="chip">Play: <a href="https://haggle-house.vercel.app">haggle-house.vercel.app</a></span><span class="chip">Code: github.com/26sarth-sketch/haggle-house</span></div>
+<div class="sub">Milestone 1: MVP Document · AI Hackathon, Term 3 · Mesa School of Business</div>
+<div class="row"><span class="chip">Sarth Raghuwanshi (solo)</span><span class="chip">11 Dec 2026</span><span class="chip">Play: <a href="https://haggle-house.vercel.app">haggle-house.vercel.app</a></span><span class="chip">Code: github.com/26sarth-sketch/haggle-house</span></div>
 </div>
 <div class="glance">
 <div><b>Genre</b>Strategy / haggling</div>
 <div><b>Player mode</b>Human vs AI</div>
-<div><b>Platform</b>Phone browser (Vercel)</div>
+<div><b>Platform</b>Phone browser</div>
 <div><b>AI model</b>Google Gemini</div>
-<div><b>AI agents</b>3, with tools and RAG</div>
+<div><b>AI agents</b>3, with tools + RAG</div>
 </div>
 
 <h2>1. What game I am making</h2>
-<p>Haggle House is a pawn-shop game you play on your phone. You take over your uncle's pawn shop, which is close to going under, with 5,000 coins. You have three days to turn it around.</p>
-<p>Each day has two parts. In the morning you go to a storage auction and bid on a sealed crate against three rival bidders, with a countdown on every round. You don't know exactly what's inside until you win it. Then you open the shop. Customers come in to sell you things or to buy what's on your shelf, and you haggle with each one using a price slider. Some sellers are con artists with fake goods, so you have to inspect items and decide who to trust.</p>
+<p>You inherit a failing pawn shop with 5,000 coins and have <b>3 days to save it</b>. Buy low, sell high, and don't get fooled by con artists selling fakes.</p>
 <div class="loop">
-<div class="st a"><b>Morning auction</b><br>bid on a crate vs 3 AI rivals</div><span class="ar">→</span>
-<div class="st b"><b>Shop hours</b><br>buy and sell by haggling with AI customers</div><span class="ar">→</span>
+<div class="st a"><b>Morning auction</b><br>bid on a mystery crate vs 3 AI rivals</div><span class="ar">→</span>
+<div class="st b"><b>Shop hours</b><br>haggle with AI customers</div><span class="ar">→</span>
 <div class="st c"><b>End of day</b><br>profit, lives, score</div><span class="ar">↻</span>
-<div class="st a" style="flex:.6"><b>× 3 days</b><br>each one harder</div>
+<div class="st a" style="flex:.6"><b>× 3 days</b><br>each harder</div>
 </div>
-<p>I kept the game itself simple on purpose: one customer, one item and one price at a time. Most of the work went into the characters you play against, which are run by AI.</p>
-
 <div class="shots">
-<figure><img src="img/welcome.jpg"><figcaption>Welcome screen and rules</figcaption></figure>
-<figure><img src="img/auction.jpg"><figcaption>Morning auction</figcaption></figure>
-<figure><img src="img/shop.jpg"><figcaption>Haggling in the shop</figcaption></figure>
+<figure><img src="img/welcome.jpg"><figcaption>Welcome and rules</figcaption></figure>
+<figure><img src="img/auction.jpg"><figcaption>Auction</figcaption></figure>
+<figure><img src="img/shop.jpg"><figcaption>Haggling</figcaption></figure>
 </div>
 
-<h3>How it covers the handbook's game components</h3>
-<table>
-<tr><th>#</th><th>Component</th><th>In Haggle House</th></tr>
-<tr><td>1</td><td>Concept and theme</td><td>Strategy with a bit of mystery: save the shop in three days and don't get fooled by con artists.</td></tr>
-<tr><td>2</td><td>Objective</td><td>End day 3 in profit, with as high a score as you can.</td></tr>
-<tr><td>3</td><td>Player mode</td><td>Human vs AI. You haggle with AI customers and bid against AI rivals.</td></tr>
-<tr><td>4</td><td>Levels</td><td>Three days, each harder than the one before. Con artists go from 15% of sellers on day 1 to 30% on day 2 and 45% on day 3. Customers also run out of patience faster, sellers ask for more and buyers offer less. Separately, your shop moves up through 5 levels (Junk Stall to Haggle Legend) as you earn XP over several games.</td></tr>
-<tr><td>5</td><td>Lives</td><td>3 lives. You lose one every time you buy a fake.</td></tr>
-<tr><td>6</td><td>Scoring</td><td>Your profit, plus 150 points for every con artist you turn away and 50 for every deal you close in two offers or fewer.</td></tr>
-<tr><td>7</td><td>Win and lose</td><td>You win if you finish day 3 in profit. You lose if you run out of lives or finish at a loss.</td></tr>
-<tr><td>8</td><td>Replay</td><td>Play again from day 1 at any time. Your best score and shop level are saved on your phone.</td></tr>
-<tr><td>9</td><td>Mobile-friendly</td><td>Everything is done with large buttons and a slider (Bid, Inspect, Offer, Pass). You never have to type.</td></tr>
-<tr><td>10</td><td>AI integration</td><td>AI opponents, AI-generated days and difficulty that adjusts to the player. Explained in sections 2 and 3.</td></tr>
-<tr><td>11</td><td>Instructions</td><td>The welcome screen explains the story, the rules and the controls.</td></tr>
-<tr><td>12</td><td>Timer (optional)</td><td>Every auction round has a countdown ("going once, going twice, sold"), and each customer only has so much patience.</td></tr>
-<tr><td>13</td><td>Rewards (optional)</td><td>Coins and XP. Each shop level adds starting cash (up to 1,000 extra) and makes the shop look better. Items from crates come in four rarities, from common to legendary.</td></tr>
+<h3>Game components</h3>
+<div class="two">
+<table class="comp">
+<tr><td>1 Concept</td><td>Save a failing pawn shop</td></tr>
+<tr><td>2 Objective</td><td>End day 3 in profit, high score</td></tr>
+<tr><td>3 Player mode</td><td>Human vs AI</td></tr>
+<tr><td>4 Levels</td><td>3 days, harder each day (con artists 15% → 30% → 45%) + 5 shop levels</td></tr>
+<tr><td>5 Lives</td><td>3, lose one per fake bought</td></tr>
+<tr><td>6 Scoring</td><td>Profit + 150 per con spotted + 50 per quick deal</td></tr>
+<tr><td>7 Win / lose</td><td>Win: profit after day 3. Lose: 0 lives or a loss</td></tr>
 </table>
+<table class="comp">
+<tr><td>8 Replay</td><td>Restart anytime; best score saved</td></tr>
+<tr><td>9 Mobile</td><td>Tap buttons + slider, no typing</td></tr>
+<tr><td>10 AI</td><td>AI opponents, generated days, adaptive difficulty</td></tr>
+<tr><td>11 Instructions</td><td>Welcome screen with rules and controls</td></tr>
+<tr><td>12 Timer</td><td>Auction countdown + customer patience</td></tr>
+<tr><td>13 Rewards</td><td>Coins, XP, shop level-ups, rare items</td></tr>
+</table>
+</div>
 
 <h2 class="brk">2. Where AI is built into it</h2>
-<p>There are three AI agents in the game. Each one handles a different job:</p>
-<table>
-<tr><th>Agent</th><th>When it runs</th><th>What it does for the player</th></tr>
-<tr><td>Customer agent</td><td>Every time you make an offer in the shop</td><td>Plays the customer. It has a personality, makes counter-offers, gets impatient and, if the customer is a con artist, lies about the item.</td></tr>
-<tr><td>Auctioneer agent</td><td>At the start of each morning auction</td><td>Decides how high each rival bidder is secretly willing to go, based on what is really in the crate and on how you have bid before. It also writes the auctioneer's opening line.</td></tr>
-<tr><td>Market planner agent</td><td>At the start of each day</td><td>Sets up the day: which customers come in, what they bring and how many are con artists. If you did well the day before, it makes things harder. If you struggled, it eases off a little.</td></tr>
-</table>
-<p>In handbook terms, the customer and auctioneer agents are the smart opponents, and the planner provides the generated challenges and adaptive difficulty. I also used Google's Gemini image model to make the painted background scenes.</p>
-
-<h3>How it is built</h3>
+<div class="kv">
+<div><b>🧑 Customer agent</b>Every offer in the shop. Haggles, counter-offers, loses patience, and lies if it's a con artist.</div>
+<div><b>🔨 Auctioneer agent</b>Every auction. Sets each rival's secret top bid based on the crate's real value and how you bid.</div>
+<div><b>📋 Market planner agent</b>Each morning. Builds the day's customers and con-artist mix, harder if you're winning, easier if you're struggling.</div>
+</div>
 <div class="arch">
 <div class="lane">
-<div class="n dark"><b>Player's phone</b><br>taps Offer / Bid</div><span class="ar">→</span>
-<div class="n"><b>Vercel API route</b><br>(key stays here)</div><span class="ar">→</span>
+<div class="n dark"><b>Phone</b><br>Offer / Bid</div><span class="ar">→</span>
+<div class="n"><b>Vercel server</b><br>key stays here</div><span class="ar">→</span>
 <div class="n dark"><b>AI agent loop</b><br>Gemini 3.6 Flash</div><span class="ar">⇄</span>
-<div class="n green"><b>Tools + RAG</b><br>game facts, guide, player history</div>
+<div class="n green"><b>Tools + RAG</b><br>game facts, guide, your history</div>
 </div>
 <div class="cap">↓ decision</div>
 <div class="lane">
-<div class="n"><b>Rule check</b><br>game code fixes anything unfair</div><span class="ar">→</span>
-<div class="n dark"><b>Back to the phone</b><br>reply, mood, price, AI-thinking panel</div>
-<div class="n red" style="flex:1.1"><b>If Gemini fails</b><br>built-in formulas take over</div>
+<div class="n"><b>Rule check</b><br>code fixes anything unfair</div><span class="ar">→</span>
+<div class="n dark"><b>Phone</b><br>reply, mood, price, AI-thinking panel</div>
+<div class="n red"><b>Gemini fails?</b><br>built-in formulas take over</div>
 </div>
 </div>
-<ul>
-<li><b>Model.</b> Google Gemini, called through OpenRouter, the gateway Mesa gave us. The agents use <code>google/gemini-3.6-flash</code> because it is fast and supports function calling. <code>google/gemini-3.5-flash-lite</code> is the backup if the main model is unavailable. <code>google/gemini-embedding-2</code> is used for RAG.</li>
-<li><b>Where it runs.</b> In serverless API routes on Vercel. The API key is stored only as a server environment variable, so it never reaches the player's phone.</li>
-<li><b>Agents, not just prompts.</b> Each agent works in a loop. It calls tools to look things up, then decides. It doesn't just write a single reply.</li>
-<li><b>RAG.</b> The agents search two small collections using Gemini embeddings. One is an appraisal and haggling guide (prices, signs of fakes, bargaining tactics). The other is the player's own past haggles, for example "this player usually opens at about 45% of the asking price."</li>
-</ul>
+<table>
+<tr><th>Models</th><td><code>google/gemini-3.6-flash</code> (agents), <code>gemini-3.5-flash-lite</code> (backup), <code>gemini-embedding-2</code> (RAG), all via OpenRouter</td></tr>
+<tr><th>RAG</th><td>Searches an appraisal and haggling guide, plus the player's own past haggles</td></tr>
+<tr><th>Security</th><td>API key only in a Vercel server environment variable, never on the phone</td></tr>
+</table>
 
 <h2>3. What it does</h2>
-<h3>One haggle, step by step</h3>
-<div class="flow">
-<div><b>Player offers</b><br>e.g. 900 coins</div><span>→</span>
-<div><b>Agent looks things up</b><br>item, customer, offer, RAG</div><span>→</span>
-<div><b>Gemini decides</b><br>accept, counter or leave</div><span>→</span>
-<div><b>Game checks it</b><br>against the rules</div><span>→</span>
-<div><b>Player sees</b><br>reply, mood, new price</div>
-</div>
-<p>When you tap Offer, the customer agent can use these tools:</p>
+<p><b>One haggle:</b> you offer 900 coins → the agent calls its tools → Gemini decides → the code checks it → the customer replies.</p>
 <table>
-<tr><th>Tool</th><th>What it returns</th></tr>
-<tr><td><code>get_item_truth</code></td><td>The item's real value and whether it is fake. The game code decides this, not the AI, so the AI can't change the facts.</td></tr>
-<tr><td><code>get_customer_profile</code></td><td>The customer's budget, mood, patience, and whether they are honest.</td></tr>
-<tr><td><code>evaluate_offer</code></td><td>How your offer compares with the item's value and the customer's limit.</td></tr>
-<tr><td><code>search_knowledge</code></td><td>The most relevant tips from the appraisal and haggling guide (RAG).</td></tr>
-<tr><td><code>recall_player_history</code></td><td>How you have haggled in the past (RAG).</td></tr>
-<tr><td><code>decide_counter</code></td><td>Its final answer: accept, counter at a price, or walk out, with what the customer says and why.</td></tr>
+<tr><th>Tool</th><th>Returns</th></tr>
+<tr><td><code>get_item_truth</code></td><td>Real value and whether it's fake (set by game code, not AI)</td></tr>
+<tr><td><code>get_customer_profile</code></td><td>Budget, mood, patience, honest or con artist</td></tr>
+<tr><td><code>evaluate_offer</code></td><td>How the offer compares with value and limits</td></tr>
+<tr><td><code>search_knowledge</code> · <code>recall_player_history</code></td><td>RAG: haggling tips and your past habits</td></tr>
+<tr><td><code>decide_counter</code></td><td>Final answer: accept, counter or walk out, with a reply and reasoning</td></tr>
 </table>
-<p>Before anything reaches the screen, the game code checks the decision. The customer can't go past their secret limit, and you can't be offered a deal you can't afford. If the AI gets a number wrong, the code corrects it. An "AI thinking" panel shows which tools the agent used and its reasoning. It keeps the secret numbers hidden until the deal is over, so you can't use it to cheat.</p>
-<p>The auctioneer works the same way, with its own tools (<code>get_crate_truth</code>, <code>get_rivals</code>, <code>recall_player_history</code>, <code>search_knowledge</code>). It returns a secret top bid for each rival. The game keeps those within a fair range, and the rivals then bid against you live on the timer. The planner looks at how your previous day went (cash, profit, lives left, fakes bought) and sets the next day within fixed limits.</p>
-
-<h3>If the AI fails</h3>
-<p>If Gemini takes longer than about 9 seconds, runs out of credits, hits a rate limit or returns an error, the game switches to simple built-in formulas and pre-written lines, so the game keeps going. The thinking panel shows when this has happened.</p>
-
-<h3>Logging and feedback</h3>
-<p>Every game is logged on the server: how far the player got, their score, each AI decision, which model answered, how long it took and any errors. A short feedback form appears at the end of each game. I will use both for the playtesting milestones.</p>
-
-<h3>Why I used AI for this</h3>
-<p>Haggling is mostly talk. A formula can produce a counter-offer, but it can't convincingly play someone who is lying to you, or notice that you always open low. With AI, every customer feels different, the days change from game to game, and the opponents get harder to read as the player improves. Keeping the real values and the rules in normal code means the game stays fair: the AI decides how the characters act, but not what is true.</p>
-<p class="foot">Educational game · in-game coins only, no real money</p>
+<div class="kv">
+<div><b>✅ Fair</b>Code owns the true values and rules. AI only controls how characters act.</div>
+<div><b>🛟 Never breaks</b>Slow (&gt;9s) or failed AI switches to built-in formulas.</div>
+<div><b>📊 Logged</b>Every AI decision, speed and error is logged, plus an end-of-game feedback form.</div>
+</div>
+<div class="box"><b>Why AI?</b> Haggling is talk. A formula can't play a convincing liar or notice that you always open low. Gemini can, so every customer and every game feels different.</div>
 </body></html>
