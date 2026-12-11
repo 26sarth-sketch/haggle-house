@@ -1,4 +1,5 @@
-// CARTOON FACES: every character is drawn as a small SVG picture (no image files).
+// CHARACTER FACES: painted portraits (made with Gemini) for every character, with a
+// small SVG cartoon as a fallback. Mood shows as a badge, and anger shakes the portrait.
 // Their expression changes with their mood: happy, neutral, annoyed, angry or thinking.
 export type Mood = "happy" | "neutral" | "annoyed" | "angry" | "thinking" | "smug";
 
@@ -36,7 +37,23 @@ const LOOKS: Record<string, Look> = {
   auctioneer: { skin: "#e9b98f", hair: "#4a3020", hairStyle: "slick", shirt: "#1f2a44", hat: "bowler", mustache: "big", bowtie: "#d4a017" },
 };
 
+// Painted portraits (generated with Gemini). The SVG drawing below is the fallback.
+const PAINTED = new Set(["rose", "ellis", "dave", "priya", "hank", "mei", "tiffany", "kyle", "vinnie", "cordelia", "jack", "bruno", "pam", "dot", "auctioneer"]);
+const MOOD_BADGE: Record<Mood, string> = { happy: "😊", neutral: "", annoyed: "😒", angry: "😠", thinking: "🤔", smug: "😏" };
+
 export default function Face({ k, mood = "neutral", size = 64, className = "" }: { k: string; mood?: Mood; size?: number; className?: string }) {
+  if (PAINTED.has(k)) {
+    const badge = MOOD_BADGE[mood];
+    return (
+      <span className={`relative inline-block shrink-0 ${mood === "angry" ? "animate-shake" : ""} ${className}`} style={{ width: size, height: size }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`/chars/${k}.png`} alt="" draggable={false} className="w-full h-full object-contain object-bottom select-none" />
+        {badge && (
+          <span key={mood} className="absolute -top-1 -right-1 rounded-full bg-white border-2 border-stone-900 leading-none flex items-center justify-center animate-pop shadow" style={{ width: Math.max(20, size * 0.3), height: Math.max(20, size * 0.3), fontSize: Math.max(12, size * 0.19) }}>{badge}</span>
+        )}
+      </span>
+    );
+  }
   const L = LOOKS[k] ?? LOOKS.kyle;
   const shade = "rgba(0,0,0,0.12)";
 

@@ -210,3 +210,10 @@ There's no database for game state. The server encrypts each customer's secrets 
 - **How it's kept fair:** the flashlight asks the server (`mode: "flash"` in `/api/auction`). The server gives only a vague glimpse, never the value, and remembers inside the sealed auction token that you've used it, so you can't use it twice.
 - **After the hammer:** the door slams shut and a padlock appears. If you won, you tap **Cut the lock** and the door rolls all the way up. If a rival won, they open it and you see what you missed.
 - **Viva line:** "Real storage auctions only let you look from the doorway. I copied that rule, then added one flashlight so the player has a choice of where to look."
+
+## Painted characters and items (12 Dec 2026)
+- **What changed:** all 15 characters (11 customers, 3 rivals, the auctioneer) are now painted portraits, and all 15 items (12 valuables, 3 junk) are painted pictures instead of phone emoji. The storage unit has a painted roll-up door and a painted interior.
+- **How they were made:** Google's Gemini image model through OpenRouter. As before, a temporary password-protected server route did the generating, so the key never left Vercel, and it was deleted afterwards. Each prompt asked for "a solid pure white background". A small macOS script then cut each picture out (it flood-fills the white from the edges and makes it transparent), so the characters stand in front of the scenes.
+- **Originality check:** the first sneakers had a real brand's logo and the first comic hero looked too much like a famous superhero. Both were redrawn as original designs.
+- **Mood:** a painted face can't change expression, so mood now shows as a small badge (😊 😒 😠 🤔 😏), and an angry character shakes.
+- **Files:** `public/chars/`, `public/items/`, `public/scenes/storage-door.jpg`, `components/Art.tsx` (items) and `components/Face.tsx` (portraits, SVG fallback).

@@ -2,6 +2,7 @@
 // THE FRONTEND: everything the player sees and taps on their phone.
 // It never knows the secret values; it only shows what the server sends back.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ItemArt } from "./Art";
 import Face, { type Mood } from "./Face";
 import Auction, { type AuctionResult } from "./Auction";
 import { loadMuted, setMuted as saveMuted, sfx } from "@/lib/sound";
@@ -621,7 +622,7 @@ function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute }:
         <div className="relative h-72 bg-cover" style={{ backgroundImage: "url(/scenes/shop-front.jpg)", backgroundPosition: "center 35%" }}>
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/40" />
           <div className="absolute bottom-1 inset-x-0 flex justify-center items-end -space-x-3">
-            {["rose", "vinnie", "hank", "tiffany", "cordelia"].map((k, i) => <Face key={k} k={k} mood={i === 1 ? "smug" : "happy"} size={i === 2 ? 76 : 60} className="drop-shadow-[0_6px_6px_rgba(0,0,0,0.6)]" />)}
+            {["rose", "vinnie", "hank", "tiffany", "cordelia"].map((k, i) => <Face key={k} k={k} mood="neutral" size={i === 2 ? 84 : 66} className="drop-shadow-[0_6px_6px_rgba(0,0,0,0.6)]" />)}
           </div>
         </div>
         <button className="absolute top-2 left-2 w-9 h-9 rounded-full bg-black/50 text-lg" onClick={onMute} aria-label={muted ? "Sound on" : "Mute"}>{muted ? "🔇" : "🔊"}</button>
@@ -722,7 +723,7 @@ function HaggleView({ level, haggle, offer, setOffer, cash, busy, onInspect, onO
         </div>
 
         <div className="text-center -mb-2 relative z-10">
-          <div className={`flex justify-center drop-shadow-lg ${busy ? "animate-bob" : ""}`}><Face k={haggle.customer.key} mood={haggleMood} size={118} /></div>
+          <div className={`flex justify-center drop-shadow-lg ${busy ? "animate-bob" : ""}`}><Face k={haggle.customer.key} mood={haggleMood} size={150} /></div>
           <p className="inline-block font-display text-base text-stone-900 bg-amber-300 border-2 border-stone-900 rounded-full px-3 -mt-1 relative">{haggle.customer.name}</p>
         </div>
       </div>
@@ -731,7 +732,7 @@ function HaggleView({ level, haggle, offer, setOffer, cash, busy, onInspect, onO
       <div className="bg-counter px-3 pt-5 pb-3 flex flex-col gap-3" style={{ borderTopColor: level.counter }}>
         <div className="flex items-center gap-3">
           <div className="relative">
-            <div className={`shine text-6xl w-20 h-20 flex items-center justify-center rounded-2xl rarity-${rarity}`}>{haggle.item.emoji}</div>
+            <div className={`shine text-6xl w-20 h-20 flex items-center justify-center rounded-2xl rarity-${rarity}`}><ItemArt emoji={haggle.item.emoji} className="w-[70px] h-[70px]" /></div>
             <span className={`absolute -bottom-2 left-1/2 -translate-x-1/2 font-display text-[10px] px-1.5 rounded border-2 border-stone-900 whitespace-nowrap ${RARITY_LABEL[rarity].color}`}>{RARITY_LABEL[rarity].text}</span>
             {haggle.inspected && isSeller && <span className="absolute -top-2 -right-2 text-2xl">🔍</span>}
           </div>
@@ -801,7 +802,7 @@ function RevealStamp({ reveal, onClose }: { reveal: Reveal; onClose: () => void 
     <button className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-6 animate-pop" onClick={onClose} aria-label="Close">
       <div className={`relative w-full max-w-xs rounded-3xl p-6 text-center shadow-2xl ${good ? "bg-emerald-50" : "bg-rose-50"}`}>
         <p className="text-xs font-black tracking-widest text-stone-500">🔎 APPRAISER SAYS</p>
-        <div className={`mx-auto my-3 w-32 h-32 rounded-3xl flex items-center justify-center text-[80px] ${reveal.fake ? "bg-rose-100 ring-4 ring-rose-500" : `rarity-${rarityFor(reveal.value)}`}`}>{reveal.emoji}</div>
+        <div className={`mx-auto my-3 w-32 h-32 rounded-3xl flex items-center justify-center text-[80px] ${reveal.fake ? "bg-rose-100 ring-4 ring-rose-500" : `rarity-${rarityFor(reveal.value)}`}`}><ItemArt emoji={reveal.emoji} className="w-28 h-28" /></div>
         <div className={`stamp ${reveal.fake ? "text-rose-600 border-rose-600" : "text-emerald-600 border-emerald-600"}`}>{reveal.fake ? "FAKE" : "GENUINE"}</div>
         <p className="font-display text-3xl text-stone-900 mt-3">{headline}</p>
         <p className="text-stone-600 text-sm mt-1">Real value 💰 {fmt(reveal.value)}</p>
@@ -856,7 +857,7 @@ function Shelf({ shelf }: { shelf: ShelfItem[] }) {
         <div className="grid grid-cols-4 gap-2">
           {shelf.map((s) => (
             <div key={s.token} className={`relative rounded-xl p-1.5 text-center text-stone-900 ${s.isFake ? "bg-rose-200 ring-[3px] ring-rose-600" : `rarity-${rarityFor(s.trueValue)}`}`}>
-              <div className="text-3xl">{s.emoji}</div>
+              <ItemArt emoji={s.emoji} className="w-10 h-10 mx-auto text-3xl" />
               <div className="text-[11px] game-num">💰{fmt(s.paid)}</div>
               {s.isFake && <span className="absolute -top-1.5 -right-1.5 text-[9px] font-black bg-rose-600 text-white rounded px-1">FAKE</span>}
             </div>

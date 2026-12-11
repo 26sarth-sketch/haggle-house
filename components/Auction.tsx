@@ -1,6 +1,7 @@
 "use client";
 // THE MORNING AUCTION SCREEN: bid against three AI rivals for a mystery crate.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ItemArt } from "./Art";
 import Face, { type Mood } from "./Face";
 import { AuctionYard } from "./Scenes";
 import { RARITY_LABEL, rarityFor } from "@/lib/rarity";
@@ -233,7 +234,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
           {result.items.map((it, i) => (
             <div key={i} className={`relative rounded-2xl p-2 pt-3 text-center text-stone-900 transition-all duration-500 ${i < shown ? "opacity-100 translate-y-0 scale-100" : "opacity-0 translate-y-6 scale-75"} ${it.junk ? "bg-stone-600 text-stone-200 ring-[3px] ring-stone-900" : `rarity-${rarityFor(it.trueValue)}`}`}>
               {!it.junk && <span className={`absolute -top-2 left-1/2 -translate-x-1/2 font-display text-[9px] px-1.5 rounded border-2 border-stone-900 ${RARITY_LABEL[rarityFor(it.trueValue)].color}`}>{RARITY_LABEL[rarityFor(it.trueValue)].text}</span>}
-              <div className="text-4xl">{it.emoji}</div>
+              <ItemArt emoji={it.emoji} className="w-14 h-14 mx-auto text-4xl" />
               <div className={`text-[10px] font-bold leading-tight mt-1 ${it.junk ? "text-stone-300" : ""}`}>{it.name}</div>
               <div className={`text-base game-num ${it.junk ? "text-rose-300" : "text-emerald-800"}`}>{it.junk ? "JUNK" : `💰${fmt(it.trueValue)}`}</div>
             </div>
@@ -339,15 +340,11 @@ function StorageUnit({ label, count, peekIdx, peek, door, phase, flash, flashMod
           <span className="text-[9px] font-black text-orange-950/80 truncate ml-2">{label.toUpperCase().slice(0, 30)}</span>
         </div>
         {/* Doorway */}
-        <div className="relative h-44 overflow-hidden rounded-t-sm border-[3px] border-b-0 border-stone-900" style={{ background: "radial-gradient(ellipse at 50% 100%, #3b2a1c 0%, #140e09 75%)" }}>
+        <div className="relative h-44 overflow-hidden rounded-t-sm border-[3px] border-b-0 border-stone-900" style={{ backgroundImage: "url(/scenes/storage-inside.jpg)", backgroundSize: "cover", backgroundPosition: "center 62%" }}>
+          {/* Darkness until the door is fully open */}
+          <div className={`absolute inset-0 transition-opacity duration-1000 ${open ? "opacity-25" : "opacity-75"}`} style={{ background: "#0c0805" }} />
           {/* Light floods in when it's fully open */}
           <div className={`absolute inset-0 transition-opacity duration-1000 ${open ? "opacity-100" : "opacity-0"}`} style={{ background: "linear-gradient(180deg, rgba(255,220,150,0.35), rgba(255,200,120,0.08) 60%, transparent)" }} />
-          {/* Back wall junk */}
-          <div className="absolute inset-x-0 bottom-10 flex justify-around text-3xl opacity-40 blur-[1px]" style={{ filter: open ? "none" : "brightness(0.25)" }}>
-            <span>🗄️</span><span>🚲</span><span>🪑</span>
-          </div>
-          {/* Floor */}
-          <div className="absolute inset-x-0 bottom-0 h-10" style={{ background: "linear-gradient(180deg,#2a1f16,#1a130d)" }} />
           {/* The lot */}
           <div className="absolute inset-x-0 bottom-2 flex justify-around items-end px-2">
             {Array.from({ length: count }, (_, i) => {
@@ -366,9 +363,9 @@ function StorageUnit({ label, count, peekIdx, peek, door, phase, flash, flashMod
                 >
                   {isFlash && !open && <div className="absolute -inset-3 rounded-full pointer-events-none" style={{ background: "radial-gradient(circle, rgba(255,240,170,0.55) 0%, rgba(255,240,170,0.15) 45%, transparent 70%)" }} />}
                   {revealed ? (
-                    <span className="text-4xl animate-pop">{item!.emoji}</span>
+                    <ItemArt emoji={item!.emoji} className="w-16 h-16 text-4xl animate-pop" />
                   ) : isPeek && peek ? (
-                    <span className="text-4xl" style={{ filter: open ? "none" : "brightness(0.75) blur(0.4px)" }}>{peek.emoji}</span>
+                    <ItemArt emoji={peek.emoji} className="w-16 h-16 text-4xl" style={{ filter: open ? "none" : "brightness(0.7)" }} />
                   ) : (
                     <span className="text-5xl" style={{ filter: isFlash ? "brightness(0.9) sepia(0.6)" : "brightness(0.12)" }}>📦</span>
                   )}
@@ -381,9 +378,8 @@ function StorageUnit({ label, count, peekIdx, peek, door, phase, flash, flashMod
           {/* The roll-up door */}
           <div
             className="absolute inset-x-0 top-0 transition-[height] duration-[1200ms] ease-in-out pointer-events-none"
-            style={{ height: `${door}%`, background: "repeating-linear-gradient(180deg,#f59e4b 0 7px,#c8661f 7px 9px,#e07f34 9px 12px)", boxShadow: "0 4px 6px rgba(0,0,0,0.6)" }}
+            style={{ height: `${door}%`, backgroundImage: "url(/scenes/storage-door.jpg)", backgroundSize: "100% auto", backgroundPosition: "center bottom", boxShadow: "0 5px 8px rgba(0,0,0,0.7)" }}
           >
-            <div className="absolute bottom-1 left-1/2 -translate-x-1/2 w-16 h-2 rounded-full bg-stone-800" />
             {locked && door >= 100 && (
               <div className="absolute bottom-3 left-1/2 -translate-x-1/2 text-4xl animate-pop drop-shadow">🔒</div>
             )}
