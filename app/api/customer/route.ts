@@ -108,12 +108,33 @@ export async function POST(req: Request) {
     done: decision.action !== "counter",
   };
 
+  // If the rule check changed the price, make the spoken reply say the corrected price too.
+  let reply = decision.reply;
+  if (decision.action === "counter" && raw.action === "counter" && raw.price !== decision.price) {
+    const variants = [String(raw.price), raw.price.toLocaleString("en-IN"), raw.price.toLocaleString("en-US")];
+    for (const v of new Set(variants)) reply = reply.split(v).join(decision.price.toLocaleString("en-IN"));
+  }
+
+  // While the haggle is still going, hide the AI's private reasoning (it mentions the
+  // secret limit and whether the item is fake). It is revealed once the haggle ends.
+  // Demo mode (?demo=1 in the game's URL) shows everything live, for the Loom walkthrough.
+  const haggleOver = decision.action !== "counter";
+  const showAll = haggleOver || body.demo === true;
+  const SAFE_NOTES: Record<string, string> = {
+    get_item_truth: "Checked the item's secret facts.",
+    get_customer_profile: "Checked my patience and price limit.",
+    evaluate_offer: "Weighed up your offer.",
+    search_knowledge: "Searched the haggling guide (RAG).",
+  };
+  const shownTrace = showAll ? trace : trace.map((t) => ({ ...t, args: {}, note: SAFE_NOTES[t.tool] ?? t.note }));
+
   const response: Record<string, unknown> = {
     action: decision.action,
     price: decision.price,
-    reply: decision.reply,
-    reasoning: decision.reasoning,
-    trace, source, model, ms, corrected, error,
+    reply,
+    reasoning: showAll ? decision.reasoning : "",
+    hidden: !showAll,
+    trace: shownTrace, source, model, ms, corrected: showAll ? corrected : corrected ? "A price was adjusted to stay within the rules." : null, error,
     round: ctx.round,
     stateToken: seal(newState),
   };

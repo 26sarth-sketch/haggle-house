@@ -19,7 +19,7 @@ interface TraceStep { tool: string; note: string }
 interface PlanInfo { day: number; news: string; reasoning: string; source: "gemini" | "fallback"; patience: number; trace: TraceStep[]; error: string | null }
 interface ShelfItem { token: string; name: string; emoji: string; category: string; paid: number; isFake: boolean; trueValue: number }
 interface ChatLine { who: "player" | "customer"; text: string }
-interface AIInfo { reasoning: string; trace: TraceStep[]; source: "gemini" | "fallback"; model?: string; ms?: number; corrected?: string | null; error?: string | null }
+interface AIInfo { reasoning: string; trace: TraceStep[]; source: "gemini" | "fallback"; model?: string; ms?: number; corrected?: string | null; error?: string | null; hidden?: boolean }
 interface HaggleRecord { role: "seller" | "buyer"; category: string; openingPct: number; rounds: number; outcome: "deal" | "walk" | "pass"; inspected: boolean; boughtFake: boolean }
 
 interface Haggle {
@@ -44,6 +44,8 @@ const FAKE_SPOTTED_BONUS = 150;
 const QUICK_DEAL_BONUS = 50;
 const round10 = (n: number) => Math.max(10, Math.round(n / 10) * 10);
 const fmt = (n: number) => Math.round(n).toLocaleString("en-IN");
+// Demo mode (add ?demo=1 to the URL) shows the AI's full reasoning live, for the Loom walkthrough.
+const isDemo = () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demo") === "1";
 
 async function post<T>(url: string, body: unknown): Promise<T> {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -203,14 +205,14 @@ export default function Game() {
     setBusy(true);
     try {
       const res = await post<{
-        action: "accept" | "counter" | "walk"; price: number; reply: string; reasoning: string; trace: TraceStep[];
+        action: "accept" | "counter" | "walk"; price: number; reply: string; reasoning: string; trace: TraceStep[]; hidden?: boolean;
         source: "gemini" | "fallback"; model: string; ms: number; corrected: string | null; error: string | null;
         round: number; stateToken: string; reveal?: { isFake: boolean; trueValue: number; name: string }; itemToken?: string;
       }>("/api/customer", {
         mode: "offer", token: haggle.customer.token, itemToken: haggle.shelfItem?.token, stateToken: haggle.stateToken,
-        offer, inspected: haggle.inspected, history: historyRef.current, transcript, sessionId, player, day,
+        offer, inspected: haggle.inspected, history: historyRef.current, transcript, sessionId, player, day, demo: isDemo(),
       });
-      setAi({ reasoning: res.reasoning, trace: res.trace, source: res.source, model: res.model, ms: res.ms, corrected: res.corrected, error: res.error });
+      setAi({ reasoning: res.reasoning, trace: res.trace, source: res.source, model: res.model, ms: res.ms, corrected: res.corrected, error: res.error, hidden: res.hidden });
       const t2 = [...transcript, { who: "customer" as const, text: res.reply }];
       const record = (outcome: HaggleRecord["outcome"], boughtFake = false) =>
         remember({
@@ -545,6 +547,7 @@ function ThinkingPanel({ title, info, open, setOpen }: { title: string; info: AI
             </ol>
           )}
           {info.reasoning && <p className="italic">&ldquo;{info.reasoning}&rdquo;</p>}
+          {info.hidden && <p className="text-xs text-sky-300">🔒 Their private reasoning is revealed when the haggle ends.</p>}
           <p className="text-[11px] text-sky-300">
             {info.source === "gemini"
               ? `Decided by Gemini agent${info.model ? ` (${info.model})` : ""}${info.ms ? ` in ${(info.ms / 1000).toFixed(1)}s` : ""}`
