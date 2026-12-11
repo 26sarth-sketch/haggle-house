@@ -1,6 +1,6 @@
 # Milestone 1: MVP Document — Haggle House
 **Mesa School of Business · PGP in Venture Building · AI Hackathon, Term 3**
-**Student:** Sarth Raghuwanshi (solo)  ·  **Theme:** Build a playable game with AI at its core  ·  **Date:** Fri 11 Dec 2026
+**Student:** Sarth Raghuwanshi & Yogita  ·  **Theme:** Build a playable game with AI at its core  ·  **Date:** Fri 11 Dec 2026
 **Live game (mobile):** https://haggle-house.vercel.app  ·  **Code:** GitHub — 26sarth-sketch/haggle-house
 
 ## 1. What game you are making
