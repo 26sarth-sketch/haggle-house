@@ -240,3 +240,13 @@ There's no database for game state. The server encrypts each customer's secrets 
 - **Deal streaks:** every good deal in a row (buying a genuine item, or selling at a profit) adds to your 🔥 streak. Every 3 in a row pays a free power-up and bonus points. Buying a fake or selling at a loss breaks it.
 - **Viva line:** "Power-ups change what the AI agent is told, not just the screen. Charm lowers the secret limit the Customer agent sees, so Gemini itself bargains differently."
 - **Honest limitation:** power-up counts live on the phone, so a determined cheater could edit them. That's fine for a single-player game. The item's value and fake status never leave the server.
+
+## The new auction: 3 containers a day (12 Dec 2026)
+- **What changed:** every morning, 3 containers are auctioned **one after another** (the order is fixed by the game's seed). They're bigger now: Garage 6 items, Storage Unit 5, Shipping Container 7, Vault 4.
+- **5-second inspection:** some items sit in the open. Tap one and you get a **value range** (for example 💰430–700), never the exact value. Sealed 📦 boxes stay a mystery unless you use a 🔦 Flashlight power-up. The jackpot is never in the open.
+- **Bidding:** the rivals open with a short bidding war (made on the server, so it can't be faked). Then you **Bid** or **Leave**. The auctioneer calls "Do I hear…?", then "Going once… going twice… SOLD!" in text and in a spoken voice, using the browser's free built-in text-to-speech (muted when sound is off).
+- **When you leave:** the rivals keep fighting. The server raises the price until only the rival with the deepest pockets is left (second-highest max + one step).
+- **Van and yard:** win a container, cut the lock, and pick up to **3 items a day** for your shop. The yard buys the rest immediately for **70%** of value. This is a real decision: sell safely now, or haggle in the shop for more.
+- **Speed:** while you bid on one container, the next one is already loading in the background, so it starts in about 0.1 seconds even though the Auctioneer AI runs once per container.
+- **Screen layout:** the genre's standard layout (inside the container, bidders down the side, big Leave and Bid buttons). It uses our own painted characters, doors and colours. Nothing is copied from any existing game.
+- **Viva line:** "The Auctioneer agent now runs three times a day, once per container. Each time it reads the real contents and the player's habits, then secretly sets each rival's limit. The engine clamps those limits, so the AI can't cheat."

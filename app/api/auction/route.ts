@@ -1,8 +1,9 @@
-// POST /api/auction: the morning auction for a mystery crate.
-// mode "start": the Auctioneer agent (or the fallback formula) sets each rival's secret max bid.
+// POST /api/auction: the morning auction. Three containers a day, one after another.
+// mode "start": one container. The Auctioneer agent (or the fallback formula) sets each rival's secret max bid,
+//               then the rivals open with a short bidding war.
 // mode "bid":   the player bids; rivals answer instantly using their secret max (no AI wait).
 // mode "settle": the hammer falls; the winner gets the crate and it is opened.
-import { RIVALS, bidStep, clampRivalMax, fallbackRivalMax, generateLot, openingBid, peekIndex, type LotTruth } from "@/lib/game/auction";
+import { RIVALS, bidStep, clampRivalMax, fallbackRivalMax, generateLot, openingBid, type LotTruth } from "@/lib/game/auction";
 import { containersForDay, type ContainerKey } from "@/lib/game/containers";
 import { runAuctioneerAgent } from "@/lib/ai/auctioneerAgent";
 import { describeError, hasKey, withTimeout } from "@/lib/ai/gemini";
@@ -48,7 +49,8 @@ export async function POST(req: Request) {
     const seed = String(body.seed || "seed").slice(0, 64);
     const history: HaggleRecord[] = Array.isArray(body.history) ? body.history.slice(-20) : [];
     const offered = containersForDay(seed, day);
-    const container = (offered.includes(body.container) ? body.container : offered[0]) as ContainerKey;
+    const lotNo = Math.min(3, Math.max(1, Number(body.lot) || 1));
+    const container = offered[lotNo - 1] as ContainerKey;
     const lot = generateLot(seed, day, container);
 
     const started = Date.now();
@@ -70,22 +72,32 @@ export async function POST(req: Request) {
       maxes[r.key] = source === "gemini" ? clampRivalMax(day, lot.total, Number(raw[r.key])) : fallbackRivalMax(day, lot.total, r.key, seed);
     }
     const opening = openingBid(lot.total);
-    // A rival who can afford it opens the bidding.
+    // A rival who can afford it opens the bidding, then the rivals fight it up a little
+    // (each only while they still have plenty of room under their secret max).
     const opener = RIVALS.find((r) => maxes[r.key] >= opening)?.key ?? "bruno";
+    const war: { key: string; bid: number; line: string }[] = [{ key: opener, bid: opening, line: pickLine(SHOUTS[opener], 0) }];
+    let high = opening, by = opener;
+    for (let i = 0; i < 3; i++) {
+      const next = high + bidStep(high);
+      const r = RIVALS.find((x) => x.key !== by && maxes[x.key] >= next * 1.4);
+      if (!r) break;
+      high = next; by = r.key;
+      war.push({ key: r.key, bid: high, line: pickLine(SHOUTS[r.key], i + 1) });
+    }
     const hype = source === "gemini" && raw.hype ? String(raw.hype).slice(0, 140) : `Who wants this mystery crate? ${lot.label}! Bidding starts now!`;
     const reasoning = source === "gemini" ? String(raw.reasoning ?? "").slice(0, 300) : "Rivals set by the built-in formula.";
 
-    const state: AuctionState = { lot, day, maxes, high: opening, highBy: opener, bids: 0, done: false, reasoning };
-    const peek = lot.items[peekIndex(lot)];
+    const state: AuctionState = { lot, day, maxes, high, highBy: by, bids: 0, done: false, reasoning };
+    // What the player sees: items in the open (with a rough value range) and sealed mystery boxes.
+    const slots = lot.items.map((it, i) => lot.visible.includes(i)
+      ? { visible: true, name: it.name, emoji: it.emoji, low: lot.estimates[i][0], high: lot.estimates[i][1] }
+      : { visible: false });
     await logEvent("auction", { player: body.player, sessionId: body.sessionId, day, mode, total: lot.total, maxes, source, model, ms: Date.now() - started, error });
 
     return Response.json({
-      label: lot.label, count: lot.items.length, container,
-      peek: { emoji: peek.emoji, name: peek.name },
-      peekIndex: peekIndex(lot),
+      label: lot.label, count: lot.items.length, container, lot: lotNo, slots,
       rivals: RIVALS.map((r) => ({ key: r.key, name: r.name, look: r.look })),
-      hype, high: opening, highBy: opener, step: bidStep(opening),
-      shout: pickLine(SHOUTS[opener], 0),
+      hype, war, high, highBy: by, step: bidStep(high),
       ai: { source, model, ms: Date.now() - started, error, trace: trace.map((t) => ({ tool: t.tool, note: t.tool === "get_crate_truth" ? "Checked the crate's secret contents." : t.note })) },
       stateToken: seal(state),
     });
@@ -118,11 +130,10 @@ export async function POST(req: Request) {
   }
 
   if (mode === "flash") {
-    // One flashlight per auction: a glimpse of one unseen box.
+    // Flashlight power-up: a glimpse inside one sealed box (at most 2 per container).
     const index = Math.round(Number(body.index));
-    const allowed = body.extra === true ? 2 : 1;
-    if ((state.flashes ?? 0) >= allowed) return Response.json({ error: "Flashlight already used" }, { status: 400 });
-    if (!Number.isInteger(index) || index < 0 || index >= state.lot.items.length || index === peekIndex(state.lot)) {
+    if ((state.flashes ?? 0) >= 2) return Response.json({ error: "Flashlight already used" }, { status: 400 });
+    if (!Number.isInteger(index) || index < 0 || index >= state.lot.items.length || state.lot.visible.includes(index)) {
       return Response.json({ error: "Pick a box you can't already see" }, { status: 400 });
     }
     state.flashes = (state.flashes ?? 0) + 1;
@@ -132,6 +143,14 @@ export async function POST(req: Request) {
 
   if (mode === "settle") {
     state.done = true;
+    // If a rival holds the bid when the hammer falls, the other rivals don't give up quietly:
+    // they bid it up until only the one with the deepest pocket is left.
+    if (state.highBy !== "player") {
+      const ranked = RIVALS.map((r) => r.key).sort((a, b) => state.maxes[b] - state.maxes[a]);
+      const second = state.maxes[ranked[1]];
+      const fight = Math.min(state.maxes[ranked[0]], second + bidStep(second));
+      if (fight > state.high) { state.high = fight; state.highBy = ranked[0]; }
+    }
     const won = state.highBy === "player";
     const realItems = state.lot.items.filter((i) => i.category !== "junk");
     const realTotal = realItems.reduce((s, i) => s + i.trueValue, 0) || 1;

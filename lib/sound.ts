@@ -70,3 +70,16 @@ export const sfx = {
   lose: () => [392, 330, 262].forEach((f, i) => tone(f, 0.35, "triangle", 0.15, i * 0.18)),
   pop: () => tone(880, 0.12, "sine", 0.15, 0, 1400),
 };
+
+// THE AUCTIONEER'S VOICE: the phone's built-in text-to-speech (free, no API call).
+export function say(text: string, fast = true) {
+  if (muted || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = fast ? 1.35 : 1.05;
+    u.pitch = 0.9;
+    u.lang = "en-GB";
+    window.speechSynthesis.speak(u);
+  } catch { /* no voice available: the text on screen is enough */ }
+}

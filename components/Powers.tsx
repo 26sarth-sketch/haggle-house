@@ -9,11 +9,11 @@ export type Powers = Record<PowerKey, number>;
 export const POWER_INFO: Record<PowerKey, { icon: string; name: string; what: string; where: "shop" | "auction" }> = {
   xray: { icon: "🔬", name: "X-Ray", what: "Shows for certain if a seller's item is fake", where: "shop" },
   charm: { icon: "💬", name: "Charm", what: "Customer softens 10% and stays one round longer", where: "shop" },
-  flash: { icon: "🔦", name: "Flashlight+", what: "A second flashlight in the auction", where: "auction" },
+  flash: { icon: "🔦", name: "Flashlight", what: "Shine a light into one sealed mystery box", where: "auction" },
   freeze: { icon: "🧊", name: "Freeze", what: "Adds 5 seconds to the auction clock", where: "auction" },
 };
 
-export const START_POWERS: Powers = { xray: 1, charm: 1, flash: 0, freeze: 1 };
+export const START_POWERS: Powers = { xray: 1, charm: 1, flash: 2, freeze: 1 };
 
 export function randomPower(): PowerKey {
   const keys: PowerKey[] = ["xray", "charm", "flash", "freeze"];
@@ -21,10 +21,28 @@ export function randomPower(): PowerKey {
 }
 
 // A row of power-up buttons. Only the ones that work on this screen are active.
-export function PowerBar({ powers, where, onUse, disabled, used }: {
-  powers: Powers; where: "shop" | "auction"; onUse: (k: PowerKey) => void; disabled?: boolean; used?: Partial<Record<PowerKey, boolean>>;
+export function PowerBar({ powers, where, onUse, disabled, used, compact }: {
+  powers: Powers; where: "shop" | "auction"; onUse: (k: PowerKey) => void; disabled?: boolean; used?: Partial<Record<PowerKey, boolean>>; compact?: boolean;
 }) {
   const keys = (Object.keys(POWER_INFO) as PowerKey[]).filter((k) => POWER_INFO[k].where === where);
+  if (compact) {
+    // Icon-only tool buttons, for between the big LEAVE and BID buttons.
+    return (
+      <div className="flex gap-1.5">
+        {keys.map((k) => {
+          const n = powers[k];
+          const off = disabled || n <= 0 || used?.[k];
+          return (
+            <button key={k} onClick={() => !off && onUse(k)} disabled={off} title={`${POWER_INFO[k].name}: ${POWER_INFO[k].what}`} aria-label={POWER_INFO[k].name}
+              className={`relative w-12 h-12 rounded-xl border-[3px] border-stone-900 text-2xl flex items-center justify-center transition active:scale-90 ${off ? "bg-stone-700 grayscale opacity-60" : "bg-gradient-to-b from-violet-400 to-violet-700 shadow-[0_3px_0_#1c1917]"}`}>
+              {POWER_INFO[k].icon}
+              <span className={`absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full border-2 border-stone-900 text-[10px] font-black flex items-center justify-center ${n > 0 ? "bg-yellow-300 text-stone-900" : "bg-stone-500 text-stone-300"}`}>{n}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div className="flex gap-2 justify-center">
       {keys.map((k) => {
@@ -57,7 +75,7 @@ const SEGMENTS: { label: string; icon: string; color: string; prize: Prize }[] =
   { label: "+150 ⭐", icon: "⭐", color: "#10b981", prize: { kind: "bonus", amount: 150 } },
   { label: "Freeze", icon: "🧊", color: "#0ea5e9", prize: { kind: "power", power: "freeze" } },
   { label: "+600", icon: "💎", color: "#ef4444", prize: { kind: "cash", amount: 600 } },
-  { label: "Flash+", icon: "🔦", color: "#6366f1", prize: { kind: "power", power: "flash" } },
+  { label: "Flashlight", icon: "🔦", color: "#6366f1", prize: { kind: "power", power: "flash" } },
   { label: "+100", icon: "🪙", color: "#eab308", prize: { kind: "cash", amount: 100 } },
 ];
 

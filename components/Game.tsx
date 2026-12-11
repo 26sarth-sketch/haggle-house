@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ItemArt } from "./Art";
 import { LuckyWheel, PowerBar, POWER_INFO, START_POWERS, randomPower, type PowerKey, type Powers, type Prize } from "./Powers";
 import Face, { type Mood } from "./Face";
-import Auction, { type AuctionResult } from "./Auction";
+import Auction, { type LotResult } from "./Auction";
 import { loadMuted, setMuted as saveMuted, sfx } from "@/lib/sound";
 import { RARITY_LABEL, rarityFor } from "@/lib/rarity";
 import { LEVELS, levelFor, levelProgress, nextLevel, xpForGame, type ShopLevel, type XpBreakdown } from "@/lib/levels";
@@ -117,19 +117,20 @@ export default function Game() {
   const score = profit + bonus;
 
   function toggleMute() { const m = !muted; saveMuted(m); setMutedState(m); if (!m) sfx.tap(); }
-  function onAuctionDone(r: AuctionResult) {
-    let newShelf = shelf;
-    if (r.won) {
-      setCash((c) => c - r.price);
-      const items: ShelfItem[] = r.items.filter((i) => !i.junk && i.itemToken).map((i) => ({
-        token: i.itemToken!, name: i.name, emoji: i.emoji, category: i.category, paid: i.paid, isFake: false, trueValue: i.trueValue,
-      }));
-      newShelf = [...shelf, ...items];
-      setShelf(newShelf);
-      setStats((st) => ({ ...st, deals: st.deals + 1, auctionsWon: st.auctionsWon + 1 }));
-    }
+  // Each container you win: pay for it, cash in what the yard bought, and load the van items onto the shelf.
+  function onLot(r: LotResult) {
+    if (!r.won) return;
+    setCash((c) => c - r.price + r.yardCash);
+    const items: ShelfItem[] = r.kept.filter((i) => !i.junk && i.itemToken).map((i) => ({
+      token: i.itemToken!, name: i.name, emoji: i.emoji, category: i.category, paid: i.paid, isFake: false, trueValue: i.trueValue,
+    }));
+    setShelf((sh) => [...sh, ...items]);
+    setStats((st) => ({ ...st, deals: st.deals + 1, auctionsWon: st.auctionsWon + 1 }));
+    if (r.yardCash > 0) flash(`🏷️ Yard paid ${fmt(r.yardCash)}`, "good");
+  }
+  function onAuctionDone() {
     setScreen("shop");
-    nextCustomer(-1, newShelf);
+    nextCustomer(-1, shelf);
   }
 
   function flash(text: string, tone: "good" | "bad" | "info" = "info") {
@@ -495,7 +496,7 @@ export default function Game() {
             <Auction
               key={`${seed}-${day}`} day={day} seed={seed} sessionId={sessionId} player={player} history={historyRef.current} cash={cash} demo={isDemo()}
               renderThinking={(title, info) => <ThinkingPanel title={title} info={info} open={showThinking} setOpen={setShowThinking} />}
-              onDone={onAuctionDone}
+              onLot={onLot} onDone={onAuctionDone}
               powers={powers} spendPower={spendPower}
             />
           </>
@@ -651,10 +652,10 @@ function Hud({ day, cash, profit, score, strikes, muted, onMute, level }: { day:
     }
   }, [cash]);
   return (
-    <header className="relative panel bg-gradient-to-b from-stone-800 to-stone-900 px-3 py-2 flex items-center justify-between gap-2">
+    <header className="relative panel bg-gradient-to-b from-stone-800 to-stone-900 px-2.5 py-2 flex items-center justify-between gap-1.5">
       <span className="flex items-center gap-1">
         <span className="rounded-lg bg-amber-400 text-stone-900 text-[10px] font-black px-1.5 py-0.5" title={level.title}>{level.emoji}{level.level}</span>
-        <span className="text-lg" title={`Day ${day}`}>{DAY_ICON[day]}<span className="text-[10px] font-bold align-middle">{day}/3</span></span>
+        <span className="text-lg whitespace-nowrap" title={`Day ${day}`}>{DAY_ICON[day]}<span className="text-[10px] font-bold align-middle">{day}/3</span></span>
       </span>
       <span className="relative flex items-center gap-1 game-num text-lg">
         <span className={`text-lg ${delta && delta.n > 0 ? "animate-coin-spin" : ""}`}>💰</span><AnimatedNumber value={cash} />
@@ -669,7 +670,7 @@ function Hud({ day, cash, profit, score, strikes, muted, onMute, level }: { day:
       </span>
       <span className={`text-sm font-bold ${profit >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{profit >= 0 ? "▲" : "▼"}{fmt(Math.abs(profit))}</span>
       <span className="flex items-center gap-0.5 text-sm font-bold"><span>⭐</span><AnimatedNumber value={score} /></span>
-      <span className="text-base tracking-tighter" aria-label={`${MAX_STRIKES - strikes} lives left`}>
+      <span className="text-sm tracking-tighter whitespace-nowrap" aria-label={`${MAX_STRIKES - strikes} lives left`}>
         {Array.from({ length: MAX_STRIKES }, (_, i) => (i < MAX_STRIKES - strikes ? "❤️" : "🖤")).join("")}
       </span>
       <button className="text-base" onClick={onMute} aria-label={muted ? "Sound on" : "Mute"}>{muted ? "🔇" : "🔊"}</button>
@@ -731,7 +732,8 @@ function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute }:
       <details className="rounded-2xl bg-black/20 px-3 py-2 text-sm text-amber-100">
         <summary className="font-semibold cursor-pointer">📜 Story and full rules</summary>
         <div className="mt-2 space-y-1.5 text-amber-100/90 text-[13px] leading-snug">
-          <p>🔨 <b>Each morning:</b> bid against 3 AI rivals for a mystery crate. Its items go on your shelf.</p>
+          <p>🔨 <b>Each morning:</b> 3 containers go up for auction, one after another. You get 5 seconds to inspect what&apos;s in the open (sealed boxes stay a mystery), then <b>Bid</b> or <b>Leave</b> against 3 AI rivals before &ldquo;Going once… going twice… SOLD!&rdquo;</p>
+          <p>🚐 <b>Your van:</b> take up to 3 items a day to your shop. The yard buys everything else on the spot for 70% of its value.</p>
           <p>Your uncle left you his pawn shop and 5,000 coins. Every customer is an AI with their own personality, and some are con artists selling fakes.</p>
           <p>📦 <b>Sellers:</b> tap 🔍 for a clue, slide your price, tap 🤝 Offer, or 🚪 Pass.</p>
           <p>💰 <b>Buyers:</b> want items from your shelf. Slide your asking price and tap 🤝 Ask.</p>

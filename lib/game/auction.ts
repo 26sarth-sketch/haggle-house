@@ -1,4 +1,4 @@
-// THE AUCTION ROUND: each morning a mystery crate is auctioned.
+// THE AUCTION ROUND: each morning three containers are auctioned, one after another.
 // The engine decides what is really inside and caps how high rivals may bid.
 // The Auctioneer AI agent chooses each rival's secret maximum (within those caps).
 import { CATALOG } from "./catalog";
@@ -47,6 +47,8 @@ export interface LotTruth {
   container: ContainerKey;
   items: ItemTruth[];
   total: number; // the real total value of everything inside
+  visible: number[]; // indexes of items you can see in the open; the rest are mystery boxes
+  estimates: Record<number, [number, number]>; // rough value range for each visible item
 }
 
 const round10 = (n: number) => Math.max(10, Math.round(n / 10) * 10);
@@ -55,7 +57,7 @@ export function generateLot(seed: string, day: number, containerKey: ContainerKe
   const box = CONTAINERS[containerKey] ?? CONTAINERS.storage;
   const rng = makeRng(`${seed}:lot${day}:${box.key}`);
   const baseJunk = day === 1 ? (rng() < 0.4 ? 1 : 0) : day === 2 ? 1 : rng() < 0.5 ? 1 : 2;
-  const junkCount = box.key === "vault" ? 0 : Math.min(box.items - 1, baseJunk + box.extraJunk);
+  const junkCount = box.key === "vault" ? 0 : Math.min(box.items - 2, baseJunk + box.extraJunk);
   const items: ItemTruth[] = [];
   const pool = [...CATALOG];
   for (let i = 0; i < box.items - junkCount; i++) {
@@ -85,12 +87,25 @@ export function generateLot(seed: string, day: number, containerKey: ContainerKe
     const k = Math.floor(rng() * (i + 1));
     [items[i], items[k]] = [items[k], items[i]];
   }
+  // Some items sit out in the open (never the jackpot); the rest stay sealed in boxes.
+  const open = items.map((_, i) => i).filter((i) => items[i].category !== "treasure");
+  const visible: number[] = [];
+  while (visible.length < Math.min(box.visible, open.length)) visible.push(open.splice(Math.floor(rng() * open.length), 1)[0]);
+  visible.sort((a, b) => a - b);
+  // Inspecting gives a rough range, not the exact value: the true value sits somewhere inside it.
+  const estimates: Record<number, [number, number]> = {};
+  for (const i of visible) {
+    const v = items[i].trueValue;
+    estimates[i] = [round10(v * (0.65 + rng() * 0.2)), round10(v * (1.1 + rng() * 0.25))];
+  }
   return {
-    id: `lot${day}`,
+    id: `lot${day}${box.key}`,
     label: LABELS[Math.floor(rng() * LABELS.length)],
     container: box.key,
     items,
     total: items.reduce((s, it) => s + it.trueValue, 0),
+    visible,
+    estimates,
   };
 }
 
@@ -115,11 +130,5 @@ export function fallbackRivalMax(day: number, total: number, key: string, seed: 
 export const openingBid = (total: number) => round10(total * 0.15);
 export const bidStep = (high: number) => (high < 500 ? 20 : high < 1500 ? 50 : 100);
 
-// The peek: you can see one item through a gap in the crate.
-export function peekIndex(lot: LotTruth) {
-  // Prefer an ordinary valuable, so a jackpot stays a surprise.
-  const plain = lot.items.findIndex((i) => i.category !== "junk" && i.category !== "treasure");
-  if (plain >= 0) return plain;
-  const real = lot.items.findIndex((i) => i.category !== "junk");
-  return real >= 0 ? real : 0;
-}
+// What the auction yard pays for anything you don't take to your shop.
+export const YARD_RATE = 0.7;
