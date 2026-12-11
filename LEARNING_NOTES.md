@@ -203,3 +203,10 @@ There's no database for game state. The server encrypts each customer's secrets 
 - **How they were made:** with Google's Gemini image model (`google/gemini-3.1-flash-image`, through OpenRouter and Mesa's key). The key stayed on Vercel: a temporary, password-protected server route generated the images, and it was then deleted. The prompts asked for "no people, no text, no logos", so the cartoon characters sit on top cleanly.
 - **Why it's original:** the scenes are inspired by the storage-auction genre, but they're our own generated art. No art, characters or logos from any existing game.
 - **Viva line:** "Gemini doesn't just play the characters. It also painted the world they live in."
+
+## Storage unit auction (12 Dec 2026)
+- **What changed:** the mystery crate is now a storage unit. When bidding opens, the roll-up door goes halfway up, so you can see one item from the doorway and the other boxes are in shadow.
+- **Flashlight (1 per auction):** tap a dark box to get a glimpse and a clue, for example "A soggy, battered box. 'Smells funny'" (probably junk), or "Something tiny that sparkles" (probably jewellery). It costs you seconds on the clock, so it's a real decision.
+- **How it's kept fair:** the flashlight asks the server (`mode: "flash"` in `/api/auction`). The server gives only a vague glimpse, never the value, and remembers inside the sealed auction token that you've used it, so you can't use it twice.
+- **After the hammer:** the door slams shut and a padlock appears. If you won, you tap **Cut the lock** and the door rolls all the way up. If a rival won, they open it and you see what you missed.
+- **Viva line:** "Real storage auctions only let you look from the doorway. I copied that rule, then added one flashlight so the player has a choice of where to look."

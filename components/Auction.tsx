@@ -43,6 +43,11 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   const [shown, setShown] = useState(0);
   const [ai, setAi] = useState<ThinkInfo | null>(null);
   const [bump, setBump] = useState(0);
+  const [peekIdx, setPeekIdx] = useState(0);
+  const [door, setDoor] = useState(100); // % of the doorway the roll-up door covers
+  const [flashMode, setFlashMode] = useState(false);
+  const [flash, setFlash] = useState<{ index: number; glimpse: string; clue: string } | null>(null);
+  const [lockCut, setLockCut] = useState(false);
   const tokenRef = useRef("");
   const deadline = useRef<number | null>(null);
   const lastTick = useRef(99);
@@ -55,9 +60,12 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       const r = await post<{ won: boolean; winner: string; price: number; total: number; items: CrateItem[]; reasoning: string }>({ mode: "settle", stateToken: tokenRef.current, player, sessionId });
       setResult(r);
       setPhase("sold");
+      setFlashMode(false);
+      setDoor(100);
       sfx.gavel();
       setAi((a) => (a ? { ...a, reasoning: r.reasoning, hidden: false } : a));
-      setTimeout(() => { setPhase("open"); }, 1400);
+      // You won: you cut the padlock yourself. A rival won: they open it and you see what you missed.
+      if (!r.won) setTimeout(() => openDoor(), 1600);
     } catch {
       setPhase("error");
     } finally {
@@ -65,18 +73,39 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     }
   }, [player, sessionId]);
 
+  function openDoor() {
+    setLockCut(true);
+    sfx.whoosh();
+    setTimeout(() => { setDoor(0); setPhase("open"); }, 350);
+  }
+
+  async function shine(index: number) {
+    if (!flashMode || flash || busy || phase !== "bidding" || index === peekIdx) return;
+    setFlashMode(false);
+    setBusy(true);
+    try {
+      const r = await post<{ index: number; glimpse: string; clue: string; stateToken: string }>({ mode: "flash", stateToken: tokenRef.current, index });
+      tokenRef.current = r.stateToken;
+      setFlash({ index: r.index, glimpse: r.glimpse, clue: r.clue });
+      sfx.pop();
+    } catch { /* flashlight flickered out: no clue */ }
+    finally { setBusy(false); }
+  }
+
   // Start the auction once.
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     post<{
-      label: string; count: number; peek: { emoji: string; name: string }; rivals: RivalPublic[]; hype: string;
+      label: string; count: number; peek: { emoji: string; name: string }; peekIndex: number; rivals: RivalPublic[]; hype: string;
       high: number; highBy: string; step: number; shout: string; stateToken: string;
       ai: { source: "gemini" | "fallback"; model: string; ms: number; error: string | null; trace: { tool: string; note: string }[] };
     }>({ mode: "start", day, seed, history, player, sessionId })
       .then((r) => {
         tokenRef.current = r.stateToken;
-        setLabel(r.label); setCount(r.count); setPeek(r.peek); setRivals(r.rivals); setHype(r.hype);
+        setLabel(r.label); setCount(r.count); setPeek(r.peek); setPeekIdx(r.peekIndex ?? 0);
+        setRivals(r.rivals); setHype(r.hype);
+        setTimeout(() => { setDoor(46); sfx.whoosh(); }, 400); // the door rolls halfway up
         setHigh(r.high); setHighBy(r.highBy); setStep(r.step); setShouts({ [r.highBy]: r.shout });
         setAi({ reasoning: "", trace: r.ai.trace, source: r.ai.source, model: r.ai.model, ms: r.ai.ms, error: r.ai.error, hidden: !demo });
         setPhase("bidding");
@@ -133,7 +162,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   useEffect(() => {
     if (phase !== "open" || !result) return;
     if (shown >= result.items.length) { if (result.won) (result.total >= result.price ? sfx.win : sfx.lose)(); return; }
-    const t = setTimeout(() => { setShown((s) => s + 1); const it = result.items[shown]; (it.junk ? sfx.buzzer : sfx.pop)(); }, shown === 0 ? 300 : 700);
+    const t = setTimeout(() => { setShown((s) => s + 1); const it = result.items[shown]; (it.junk ? sfx.buzzer : sfx.pop)(); }, shown === 0 ? 1300 : 700);
     return () => clearTimeout(t);
   }, [phase, result, shown]);
 
@@ -184,32 +213,22 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         </div>
       </div>
 
-      {/* The crate */}
-      <div className="relative mx-auto mt-1">
-        <div className={`crate w-60 h-40 rounded-lg relative flex items-center justify-center ${phase === "sold" ? "animate-shake" : ""} ${phase === "open" ? "crate-open" : ""}`}>
-          <div className="absolute inset-x-0 top-1/2 h-3 -translate-y-1/2 bg-black/20" />
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 text-[10px] font-black tracking-widest text-amber-950/70 whitespace-nowrap">{label.toUpperCase().slice(0, 34)}</div>
-          {phase !== "open" && peek && (
-            <div className="relative z-10 rounded-md bg-black/70 px-4 py-1 flex items-center gap-2 shadow-inner">
-              <span className="text-3xl blur-[1px]">{peek.emoji}</span>
-              <span className="text-2xl">❓</span>
-              <span className="text-2xl">❓</span>
-            </div>
-          )}
-          {phase !== "open" && <div className="absolute bottom-2 text-[11px] font-black text-amber-950/80">{count} ITEMS · 1 PEEK</div>}
-        </div>
-        {phase === "sold" && (
-          <div className="absolute inset-0 flex items-center justify-center z-20">
-            <div className="stamp text-amber-300 border-amber-300 bg-black/60 text-4xl">SOLD!</div>
-          </div>
-        )}
-      </div>
-
+      {/* The storage unit */}
+      <StorageUnit
+        label={label} count={count} peekIdx={peekIdx} peek={peek} door={door} phase={phase}
+        flash={flash} flashMode={flashMode} onShine={shine}
+        items={phase === "open" && result ? result.items : null} shown={shown}
+        locked={phase === "sold" && !lockCut}
+      />
+      {phase === "sold" && result?.won && !lockCut && (
+        <button className="btn-go animate-pop mx-auto" onClick={openDoor}>✂️ Cut the lock and open it!</button>
+      )}
+      {phase === "sold" && !result?.won && <p className="text-center text-sm font-bold text-amber-100 drop-shadow">{winnerName} is cutting the lock…</p>}
       </div>
       </AuctionYard>
 
       {/* Crate contents after opening */}
-      {phase === "open" && result && (
+      {phase === "open" && result && shown > 0 && (
         <div className="grid grid-cols-3 gap-2">
           {result.items.map((it, i) => (
             <div key={i} className={`relative rounded-2xl p-2 pt-3 text-center text-stone-900 transition-all duration-500 ${i < shown ? "opacity-100 translate-y-0 scale-100" : "opacity-0 translate-y-6 scale-75"} ${it.junk ? "bg-stone-600 text-stone-200 ring-[3px] ring-stone-900" : `rarity-${rarityFor(it.trueValue)}`}`}>
@@ -255,6 +274,13 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
             </div>
           </div>
 
+          <button
+            className={`rounded-2xl border-[3px] border-stone-900 px-3 py-2 text-sm font-black flex items-center justify-center gap-2 transition ${flash ? "bg-stone-700 text-stone-400" : flashMode ? "bg-yellow-200 text-stone-900 animate-pulse" : "bg-stone-900 text-yellow-200"}`}
+            disabled={!!flash || busy}
+            onClick={() => { sfx.tap(); setFlashMode((m) => !m); }}
+          >
+            🔦 {flash ? "Flashlight used" : flashMode ? "Tap a dark box to shine on it" : "Use your flashlight (1 left)"}
+          </button>
           <div className="grid grid-cols-3 gap-2">
             <button className="btn-icon bg-emerald-400 text-emerald-950" disabled={busy || highBy === "player" || !canBid1} onClick={() => bid(high + step)}>
               <span className="text-xl">✋</span>Bid {fmt(high + step)}
@@ -290,6 +316,93 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       )}
 
       {ai && renderThinking("Auctioneer AI set the rivals", ai)}
+    </div>
+  );
+}
+
+
+// A storage unit with a roll-up door. Before the auction you can only see in from the
+// doorway: one item is visible, the rest are dark boxes you can shine a flashlight on.
+function StorageUnit({ label, count, peekIdx, peek, door, phase, flash, flashMode, onShine, items, shown, locked }: {
+  label: string; count: number; peekIdx: number; peek: { emoji: string; name: string } | null; door: number; phase: string;
+  flash: { index: number; glimpse: string; clue: string } | null; flashMode: boolean; onShine: (i: number) => void;
+  items: CrateItem[] | null; shown: number; locked: boolean;
+}) {
+  const unitNo = 10 + (label.length * 7) % 80;
+  const open = phase === "open";
+  return (
+    <div className={`relative mx-auto w-full max-w-[330px] ${phase === "sold" ? "animate-shake" : ""}`}>
+      {/* Metal frame */}
+      <div className="rounded-t-lg p-2 pb-0" style={{ background: "linear-gradient(180deg,#f08a3c,#c9651f)", boxShadow: "0 5px 0 rgba(0,0,0,0.45)", border: "3px solid #1c1917" }}>
+        <div className="flex items-center justify-between px-1 pb-1">
+          <span className="bg-stone-900 text-amber-300 font-display text-xs px-2 rounded">UNIT {unitNo}</span>
+          <span className="text-[9px] font-black text-orange-950/80 truncate ml-2">{label.toUpperCase().slice(0, 30)}</span>
+        </div>
+        {/* Doorway */}
+        <div className="relative h-44 overflow-hidden rounded-t-sm border-[3px] border-b-0 border-stone-900" style={{ background: "radial-gradient(ellipse at 50% 100%, #3b2a1c 0%, #140e09 75%)" }}>
+          {/* Light floods in when it's fully open */}
+          <div className={`absolute inset-0 transition-opacity duration-1000 ${open ? "opacity-100" : "opacity-0"}`} style={{ background: "linear-gradient(180deg, rgba(255,220,150,0.35), rgba(255,200,120,0.08) 60%, transparent)" }} />
+          {/* Back wall junk */}
+          <div className="absolute inset-x-0 bottom-10 flex justify-around text-3xl opacity-40 blur-[1px]" style={{ filter: open ? "none" : "brightness(0.25)" }}>
+            <span>🗄️</span><span>🚲</span><span>🪑</span>
+          </div>
+          {/* Floor */}
+          <div className="absolute inset-x-0 bottom-0 h-10" style={{ background: "linear-gradient(180deg,#2a1f16,#1a130d)" }} />
+          {/* The lot */}
+          <div className="absolute inset-x-0 bottom-2 flex justify-around items-end px-2">
+            {Array.from({ length: count }, (_, i) => {
+              const item = items?.[i];
+              const revealed = !!item && i < shown;
+              const isPeek = i === peekIdx;
+              const isFlash = flash?.index === i;
+              const canShine = flashMode && !flash && !isPeek;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => onShine(i)}
+                  disabled={!canShine}
+                  className={`relative w-[30%] h-20 flex flex-col items-center justify-end rounded-lg transition ${canShine ? "ring-[3px] ring-yellow-300 animate-pulse cursor-pointer" : ""}`}
+                >
+                  {isFlash && !open && <div className="absolute -inset-3 rounded-full pointer-events-none" style={{ background: "radial-gradient(circle, rgba(255,240,170,0.55) 0%, rgba(255,240,170,0.15) 45%, transparent 70%)" }} />}
+                  {revealed ? (
+                    <span className="text-4xl animate-pop">{item!.emoji}</span>
+                  ) : isPeek && peek ? (
+                    <span className="text-4xl" style={{ filter: open ? "none" : "brightness(0.75) blur(0.4px)" }}>{peek.emoji}</span>
+                  ) : (
+                    <span className="text-5xl" style={{ filter: isFlash ? "brightness(0.9) sepia(0.6)" : "brightness(0.12)" }}>📦</span>
+                  )}
+                  {!open && !isPeek && !isFlash && <span className="absolute top-3 text-lg font-black text-white/50">?</span>}
+                  {isPeek && !open && <span className="absolute -top-1 text-[9px] font-black bg-black/70 text-amber-200 rounded px-1">👀 {peek?.name}</span>}
+                </button>
+              );
+            })}
+          </div>
+          {/* The roll-up door */}
+          <div
+            className="absolute inset-x-0 top-0 transition-[height] duration-[1200ms] ease-in-out pointer-events-none"
+            style={{ height: `${door}%`, background: "repeating-linear-gradient(180deg,#f59e4b 0 7px,#c8661f 7px 9px,#e07f34 9px 12px)", boxShadow: "0 4px 6px rgba(0,0,0,0.6)" }}
+          >
+            <div className="absolute bottom-1 left-1/2 -translate-x-1/2 w-16 h-2 rounded-full bg-stone-800" />
+            {locked && door >= 100 && (
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 text-4xl animate-pop drop-shadow">🔒</div>
+            )}
+          </div>
+          {flash && !open && phase === "bidding" && (
+            <div className="absolute top-2 inset-x-2 z-20 rounded-xl bg-yellow-100 text-stone-900 text-xs font-bold leading-snug px-2 py-1.5 shadow-lg animate-pop text-center border-2 border-stone-900">
+              🔦 Box {flash.index + 1}: {flash.glimpse}. <i className="font-semibold">&ldquo;{flash.clue}&rdquo;</i>
+            </div>
+          )}
+          {phase === "sold" && (
+            <div className="absolute inset-0 flex items-center justify-center z-20 pointer-events-none">
+              <div className="stamp text-amber-300 border-amber-300 bg-black/60 text-4xl">SOLD!</div>
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="text-center mt-1 text-[11px] font-black text-amber-100 drop-shadow">
+        {open ? "Everything inside:" : `${count} items inside · you can see 1 from the door`}
+      </div>
     </div>
   );
 }

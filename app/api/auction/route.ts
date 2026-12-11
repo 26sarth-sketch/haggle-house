@@ -19,7 +19,16 @@ interface AuctionState {
   bids: number;
   done: boolean;
   reasoning: string;
+  flashUsed?: boolean;
 }
+
+// What the flashlight shows: a vague glimpse of one box, never its value.
+const GLIMPSE: Record<string, string> = {
+  antique: "Something old and ornate", art: "A flat frame under a sheet", coin: "A small heavy pouch",
+  collectible: "A neat box, kept with care", electronics: "Cables and a plastic case", fashion: "Fabric and a leather tag",
+  instrument: "A long curved case", jewellery: "Something tiny that sparkles", memorabilia: "Signed paper in a sleeve",
+  watch: "A little box that ticks", junk: "A soggy, battered box",
+};
 
 const SHOUTS: Record<string, string[]> = {
   bruno: ["MINE!", "Ha! Too slow!", "I'm not leaving without it!", "Bring it on!"],
@@ -70,6 +79,7 @@ export async function POST(req: Request) {
     return Response.json({
       label: lot.label, count: lot.items.length,
       peek: { emoji: peek.emoji, name: peek.name },
+      peekIndex: peekIndex(lot),
       rivals: RIVALS.map((r) => ({ key: r.key, name: r.name, look: r.look })),
       hype, high: opening, highBy: opener, step: bidStep(opening),
       shout: pickLine(SHOUTS[opener], 0),
@@ -102,6 +112,18 @@ export async function POST(req: Request) {
       rival = { key: r.key, bid, line: pickLine(SHOUTS[r.key], state.bids) };
     }
     return Response.json({ high: state.high, highBy: state.highBy, step: bidStep(state.high), rival, folded, stateToken: seal(state) });
+  }
+
+  if (mode === "flash") {
+    // One flashlight per auction: a glimpse of one unseen box.
+    const index = Math.round(Number(body.index));
+    if (state.flashUsed) return Response.json({ error: "Flashlight already used" }, { status: 400 });
+    if (!Number.isInteger(index) || index < 0 || index >= state.lot.items.length || index === peekIndex(state.lot)) {
+      return Response.json({ error: "Pick a box you can't already see" }, { status: 400 });
+    }
+    state.flashUsed = true;
+    const it = state.lot.items[index];
+    return Response.json({ index, glimpse: GLIMPSE[it.category] ?? "Hard to tell", clue: it.visibleClue, stateToken: seal(state) });
   }
 
   if (mode === "settle") {
