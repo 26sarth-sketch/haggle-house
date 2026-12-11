@@ -20,6 +20,7 @@ interface PlanInfo { day: number; news: string; reasoning: string; source: "gemi
 interface ShelfItem { token: string; name: string; emoji: string; category: string; paid: number; isFake: boolean; trueValue: number }
 interface ChatLine { who: "player" | "customer"; text: string }
 interface AIInfo { reasoning: string; trace: TraceStep[]; source: "gemini" | "fallback"; model?: string; ms?: number; corrected?: string | null; error?: string | null; hidden?: boolean }
+interface Reveal { emoji: string; name: string; fake: boolean; value: number; kind: "bought" | "passed" }
 interface HaggleRecord { role: "seller" | "buyer"; category: string; openingPct: number; rounds: number; outcome: "deal" | "walk" | "pass"; inspected: boolean; boughtFake: boolean }
 
 interface Haggle {
@@ -73,7 +74,8 @@ export default function Game() {
   const [offer, setOffer] = useState(0);
   const [busy, setBusy] = useState(false);
   const [ai, setAi] = useState<AIInfo | null>(null);
-  const [showThinking, setShowThinking] = useState(true);
+  const [showThinking, setShowThinking] = useState(false);
+  const [reveal, setReveal] = useState<Reveal | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: "good" | "bad" | "info" } | null>(null);
   const [shake, setShake] = useState(false);
   const [best, setBest] = useState(0);
@@ -86,6 +88,7 @@ export default function Game() {
     setBest(Number(localStorage.getItem("hh_best") || 0));
     setPlayer(localStorage.getItem("hh_name") || "");
     try { historyRef.current = JSON.parse(localStorage.getItem("hh_history") || "[]"); } catch { historyRef.current = []; }
+    setShowThinking(isDemo());
   }, []);
 
   const profit = cash - START_CASH;
@@ -141,7 +144,7 @@ export default function Game() {
     while (i < customers.length) {
       const c = customers[i];
       if (c.role === "buyer" && currentShelf.length === 0) {
-        flash(`${c.name} browsed, but your shelf is empty.`, "info");
+        flash(`${c.emoji} Nothing on your shelf to buy`, "info");
         i++;
         continue;
       }
@@ -229,7 +232,7 @@ export default function Game() {
 
       if (res.action === "walk") {
         record("walk");
-        flash(`${haggle.customer.name} walked out!`, "info");
+        flash(`🚪 ${haggle.customer.name} walked out`, "info");
         return;
       }
       // Deal!
@@ -245,22 +248,23 @@ export default function Game() {
         };
         setShelf((sh) => [...sh, item]);
         record("deal", res.reveal.isFake);
+        setReveal({ emoji: haggle.item.emoji, name: haggle.item.name, fake: res.reveal.isFake, value: res.reveal.trueValue, kind: "bought" });
         if (res.reveal.isFake) {
           const ns = strikes + 1;
           setStrikes(ns);
           setStats((s) => ({ ...s, fakesBought: s.fakesBought + 1 }));
           setShake(true); setTimeout(() => setShake(false), 600);
-          flash(`Appraiser: it's FAKE! Only worth ${fmt(res.reveal.trueValue)}. Strike ${ns}!`, "bad");
+          flash(`💔 Strike ${ns}!`, "bad");
           if (ns >= MAX_STRIKES) setTimeout(() => finishGame(false, newCash), 1200);
         } else {
-          flash(`Appraiser: genuine! Worth about ${fmt(res.reveal.trueValue)}.${quick ? ` +${quick} quick-deal bonus` : ""}`, "good");
+          if (quick) flash(`⚡ +${quick} quick deal`, "good");
         }
       } else if (!isSeller && haggle.shelfItem) {
         setCash((c) => c + res.price);
         const gain = res.price - haggle.shelfItem.paid;
         setShelf((sh) => sh.filter((s) => s.token !== haggle.shelfItem!.token));
         record("deal");
-        flash(`Sold for ${fmt(res.price)} (${gain >= 0 ? "+" : ""}${fmt(gain)} profit)`, gain >= 0 ? "good" : "bad");
+        flash(`💰 Sold! ${gain >= 0 ? "+" : ""}${fmt(gain)} profit`, gain >= 0 ? "good" : "bad");
       }
     } catch (e) {
       flash(e instanceof Error ? e.message : "Something went wrong", "bad");
@@ -279,12 +283,13 @@ export default function Game() {
           mode: "pass", token: haggle.customer.token, sessionId, player, day,
         });
         remember({ role: "seller", category: haggle.item.category, openingPct: haggle.firstOffer ? Math.round((haggle.firstOffer / haggle.firstStanding) * 100) : 0, rounds: haggle.round, outcome: "pass", inspected: haggle.inspected, boughtFake: false });
+        setReveal({ emoji: haggle.item.emoji, name: haggle.item.name, fake: res.reveal.isFake, value: res.reveal.trueValue, kind: "passed" });
         if (res.reveal.isFake) {
           setBonus((b) => b + FAKE_SPOTTED_BONUS);
           setStats((s) => ({ ...s, fakesSpotted: s.fakesSpotted + 1 }));
-          flash(`Good call! It was a fake. +${FAKE_SPOTTED_BONUS} bonus`, "good");
+          flash(`🕵️ +${FAKE_SPOTTED_BONUS} fake spotted`, "good");
         } else {
-          flash("You passed. (It was genuine.)", "info");
+
         }
       } catch (e) {
         flash(e instanceof Error ? e.message : "Something went wrong", "bad");
@@ -323,80 +328,79 @@ export default function Game() {
   }
 
   // ---------- Rendering ----------
-  const hearts = (
-    <span className="tracking-tight" aria-label={`${MAX_STRIKES - strikes} lives left`}>
-      {Array.from({ length: MAX_STRIKES }, (_, i) => (i < MAX_STRIKES - strikes ? "❤️" : "🖤")).join("")}
-    </span>
-  );
-
   return (
-    <main className="min-h-dvh bg-[#2a1d14] text-amber-50 flex justify-center">
-      <div className={`w-full max-w-md px-4 py-5 flex flex-col gap-4 ${shake ? "animate-shake" : ""}`}>
+    <main className="min-h-dvh bg-shop text-amber-50 flex justify-center">
+      <div className={`w-full max-w-md px-3 py-4 flex flex-col gap-3 ${shake ? "animate-shake" : ""}`}>
         {screen === "welcome" && <Welcome player={player} setPlayer={setPlayer} best={best} onStart={startGame} error={errorMsg} />}
 
         {screen === "loading" && (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3 py-24">
-            <div className="text-5xl animate-bounce">🏪</div>
-            <p className="text-amber-200">The Market Master is planning your day…</p>
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 py-24">
+            <div className="text-7xl animate-bounce">🏪</div>
+            <div className="flex gap-2 text-3xl">
+              <span className="animate-pulse">📰</span><span className="animate-pulse [animation-delay:200ms]">🧠</span><span className="animate-pulse [animation-delay:400ms]">🎲</span>
+            </div>
+            <p className="text-amber-200 text-sm">Planning your day…</p>
           </div>
         )}
 
         {screen === "dayIntro" && plan && (
-          <div className="flex flex-col gap-4 py-6">
-            <p className="text-amber-300 text-sm uppercase tracking-widest">Day {plan.day} of 3</p>
-            <h2 className="text-3xl font-bold">{["", "Opening day", "Getting busy", "Forgery season"][plan.day]}</h2>
-            <div className="rounded-2xl bg-amber-50 text-stone-900 p-4">
-              <p className="text-xs font-semibold text-stone-500">📰 MARKET NEWS</p>
-              <p className="text-lg font-semibold leading-snug">{plan.news}</p>
+          <div className="flex flex-col gap-4 py-4 animate-pop">
+            <div className="text-center">
+              <div className="text-7xl">{DAY_ICON[plan.day]}</div>
+              <p className="text-amber-300 text-xs uppercase tracking-[0.3em] mt-2">Day {plan.day} of 3</p>
+              <h2 className="text-3xl font-black">{DAY_TITLE[plan.day]}</h2>
+              <DayTrack current={plan.day} />
             </div>
-            <ThinkingPanel
-              title="Market Master (adaptive difficulty)"
-              info={{ reasoning: plan.reasoning, trace: plan.trace, source: plan.source, error: plan.error }}
-              open={showThinking} setOpen={setShowThinking}
-            />
-            <p className="text-sm text-amber-200">Customers today are patient for about {plan.patience} offers. {plan.day === 3 ? "Watch out for forgeries!" : ""}</p>
-            <button className="btn-primary" onClick={() => { setScreen("shop"); nextCustomer(-1, shelf); }}>Open the shop</button>
+            <div className="rounded-2xl bg-[#f4ead5] text-stone-900 p-4 shadow-lg rotate-[-1deg] border-2 border-stone-800/10">
+              <p className="text-[11px] font-black tracking-widest text-stone-500 border-b border-stone-300 pb-1 mb-2">📰 THE DAILY HAGGLE</p>
+              <p className="text-lg font-bold leading-snug font-serif">{plan.news}</p>
+            </div>
+            <div>
+              <p className="text-xs text-amber-300 mb-2 text-center">Today&apos;s customers</p>
+              <div className="flex justify-center gap-2">
+                {customers.map((c) => (
+                  <div key={c.id} className="flex flex-col items-center">
+                    <div className="text-3xl w-12 h-12 rounded-full bg-amber-900/70 border border-amber-700 flex items-center justify-center">{c.emoji}</div>
+                    <span className="text-sm mt-0.5">{c.role === "seller" ? "📦" : "💰"}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-amber-400 text-center mt-1">📦 brings an item · 💰 wants to buy</p>
+            </div>
+            <ThinkingPanel title="Market Master set today's difficulty" info={{ reasoning: plan.reasoning, trace: plan.trace, source: plan.source, error: plan.error }} open={showThinking} setOpen={setShowThinking} />
+            <button className="btn-primary" onClick={() => { setScreen("shop"); nextCustomer(-1, shelf); }}>🔑 Open the shop</button>
           </div>
         )}
 
         {screen === "shop" && (
           <>
-            <header className="flex items-center justify-between text-sm">
-              <span className="rounded-full bg-amber-900/60 px-3 py-1">Day {day} · Customer {Math.min(idx + 1, customers.length)}/{customers.length}</span>
-              {hearts}
-            </header>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <Stat label="Cash" value={fmt(cash)} />
-              <Stat label="Profit" value={`${profit >= 0 ? "+" : ""}${fmt(profit)}`} tone={profit >= 0 ? "good" : "bad"} />
-              <Stat label="Score" value={fmt(score)} />
-            </div>
+            <Hud day={day} cash={cash} profit={profit} score={score} strikes={strikes} />
+            <CustomerQueue customers={customers} idx={idx} />
 
             {haggle ? (
-              <HaggleView
-                haggle={haggle} offer={offer} setOffer={setOffer} cash={cash} busy={busy}
-                onInspect={inspect} onOffer={makeOffer} onPass={passCustomer}
-              />
+              <HaggleView haggle={haggle} offer={offer} setOffer={setOffer} cash={cash} busy={busy} onInspect={inspect} onOffer={makeOffer} onPass={passCustomer} />
             ) : (
-              <div className="py-16 text-center text-amber-200">{busy ? "A customer is walking in…" : "…"}</div>
+              <div className="py-20 text-center"><div className="text-6xl animate-bounce">🚶</div><p className="text-amber-200 text-sm mt-2">{busy ? "Someone's walking in…" : ""}</p></div>
             )}
 
-            {ai && <ThinkingPanel title={`${haggle?.customer.name ?? "Customer"} is thinking`} info={ai} open={showThinking} setOpen={setShowThinking} />}
-
+            {ai && <ThinkingPanel title={`${haggle?.customer.name ?? "Customer"}'s AI brain`} info={ai} open={showThinking} setOpen={setShowThinking} />}
             <Shelf shelf={shelf} />
           </>
         )}
 
         {screen === "dayEnd" && (
-          <div className="flex flex-col gap-4 py-6">
-            <h2 className="text-3xl font-bold">Day {day} closed 🌙</h2>
-            <div className="grid grid-cols-2 gap-2">
-              <Stat label="Cash" value={fmt(cash)} />
-              <Stat label="Profit" value={`${profit >= 0 ? "+" : ""}${fmt(profit)}`} tone={profit >= 0 ? "good" : "bad"} />
-              <Stat label="Strikes" value={`${strikes}/${MAX_STRIKES}`} tone={strikes ? "bad" : "good"} />
-              <Stat label="Items on shelf" value={String(shelf.length)} />
+          <div className="flex flex-col gap-4 py-6 animate-pop text-center">
+            <div className="text-7xl">🌙</div>
+            <h2 className="text-3xl font-black">Day {day} done!</h2>
+            <DayTrack current={day + 1} />
+            <div className="grid grid-cols-2 gap-2 text-left">
+              <Tile icon="💰" label="Cash" value={fmt(cash)} />
+              <Tile icon={profit >= 0 ? "📈" : "📉"} label="Profit" value={`${profit >= 0 ? "+" : ""}${fmt(profit)}`} tone={profit >= 0 ? "good" : "bad"} />
+              <Tile icon="❤️" label="Lives" value={`${MAX_STRIKES - strikes} / ${MAX_STRIKES}`} tone={strikes ? "bad" : "good"} />
+              <Tile icon="🗄️" label="On shelf" value={String(shelf.length)} />
             </div>
-            <p className="text-amber-200 text-sm">Tomorrow will be harder. The Market Master is watching how you play.</p>
-            <button className="btn-primary" onClick={() => loadDay(day + 1)}>Start Day {day + 1}</button>
+            <p className="text-amber-300 text-sm">⚠️ Tomorrow gets harder</p>
+            <button className="btn-primary" onClick={() => loadDay(day + 1)}>☀️ Start Day {day + 1}</button>
           </div>
         )}
 
@@ -404,8 +408,10 @@ export default function Game() {
           <GameOver won={won} score={finalScore} best={best} stats={stats} strikes={strikes} player={player} sessionId={sessionId} onReplay={startGame} onHome={() => setScreen("welcome")} />
         )}
 
-        {toast && (
-          <div className={`fixed left-1/2 -translate-x-1/2 bottom-6 z-50 max-w-sm w-[90%] rounded-xl px-4 py-3 text-sm font-semibold shadow-lg animate-pop ${toast.tone === "good" ? "bg-emerald-500 text-emerald-950" : toast.tone === "bad" ? "bg-rose-500 text-rose-950" : "bg-amber-200 text-stone-900"}`}>
+        {reveal && <RevealStamp reveal={reveal} onClose={() => setReveal(null)} />}
+
+        {toast && !reveal && (
+          <div className={`fixed left-1/2 -translate-x-1/2 bottom-6 z-40 rounded-full px-5 py-3 text-base font-black shadow-xl animate-pop ${toast.tone === "good" ? "bg-emerald-400 text-emerald-950" : toast.tone === "bad" ? "bg-rose-500 text-white" : "bg-amber-200 text-stone-900"}`}>
             {toast.text}
           </div>
         )}
@@ -414,46 +420,133 @@ export default function Game() {
   );
 }
 
+// ---------- Visual constants ----------
+const DAY_ICON = ["", "🌤️", "⛅", "⛈️"];
+const DAY_TITLE = ["", "Opening day", "Getting busy", "Forgery season"];
+const TOOL_ICON: Record<string, { icon: string; label: string }> = {
+  get_item_truth: { icon: "📦", label: "Item" },
+  get_customer_profile: { icon: "👤", label: "Profile" },
+  evaluate_offer: { icon: "⚖️", label: "Offer" },
+  search_knowledge: { icon: "📚", label: "Guide (RAG)" },
+  recall_player_history: { icon: "🧠", label: "Your habits" },
+  get_player_performance: { icon: "📊", label: "Your results" },
+  get_base_difficulty: { icon: "🎚️", label: "Base level" },
+};
+const moodFace = (left: number, total: number) => {
+  const r = total ? left / total : 0;
+  return r > 0.75 ? "😄" : r > 0.5 ? "🙂" : r > 0.25 ? "😐" : r > 0 ? "😠" : "😤";
+};
+
 // ---------- Small components ----------
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "good" | "bad" }) {
+function DayTrack({ current }: { current: number }) {
   return (
-    <div className="rounded-xl bg-amber-950/60 border border-amber-800/50 px-2 py-2">
-      <div className="text-[11px] text-amber-300">{label}</div>
-      <div className={`text-lg font-bold ${tone === "good" ? "text-emerald-300" : tone === "bad" ? "text-rose-300" : ""}`}>{value}</div>
+    <div className="flex items-center justify-center gap-1 mt-3">
+      {[1, 2, 3].map((d) => (
+        <div key={d} className="flex items-center gap-1">
+          <div className={`flex flex-col items-center rounded-xl px-3 py-1.5 border ${d === current ? "bg-amber-400 text-stone-900 border-amber-300 scale-110" : d < current ? "bg-emerald-700/60 border-emerald-500/50" : "bg-amber-950/60 border-amber-800/60 opacity-70"}`}>
+            <span className="text-lg leading-none">{d < current ? "✅" : DAY_ICON[d]}</span>
+            <span className="text-[10px] font-bold mt-0.5">{"🔥".repeat(d)}</span>
+          </div>
+          {d < 3 && <span className="text-amber-700">›</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Tile({ icon, label, value, tone }: { icon: string; label: string; value: string; tone?: "good" | "bad" }) {
+  return (
+    <div className="rounded-2xl bg-amber-950/70 border border-amber-800/60 px-3 py-2 flex items-center gap-2">
+      <span className="text-2xl">{icon}</span>
+      <div>
+        <div className="text-[10px] uppercase tracking-wider text-amber-400">{label}</div>
+        <div className={`text-lg font-black leading-tight ${tone === "good" ? "text-emerald-300" : tone === "bad" ? "text-rose-300" : ""}`}>{value}</div>
+      </div>
+    </div>
+  );
+}
+
+function Hud({ day, cash, profit, score, strikes }: { day: number; cash: number; profit: number; score: number; strikes: number }) {
+  return (
+    <header className="rounded-2xl bg-black/30 border border-amber-900/60 px-3 py-2 flex items-center justify-between gap-2">
+      <span className="text-xl" title={`Day ${day}`}>{DAY_ICON[day]}<span className="text-xs font-bold align-middle ml-0.5">{day}/3</span></span>
+      <span className="flex items-center gap-1 font-black"><span className="text-lg">💰</span>{fmt(cash)}</span>
+      <span className={`text-sm font-bold ${profit >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{profit >= 0 ? "▲" : "▼"}{fmt(Math.abs(profit))}</span>
+      <span className="flex items-center gap-0.5 text-sm font-bold"><span>⭐</span>{fmt(score)}</span>
+      <span className="text-base tracking-tighter" aria-label={`${MAX_STRIKES - strikes} lives left`}>
+        {Array.from({ length: MAX_STRIKES }, (_, i) => (i < MAX_STRIKES - strikes ? "❤️" : "🖤")).join("")}
+      </span>
+    </header>
+  );
+}
+
+function CustomerQueue({ customers, idx }: { customers: PublicCustomer[]; idx: number }) {
+  return (
+    <div className="flex items-center justify-center gap-1.5">
+      {customers.map((c, i) => (
+        <div key={c.id} className={`rounded-full flex items-center justify-center transition-all ${i === idx ? "w-10 h-10 text-2xl bg-amber-400 ring-2 ring-amber-200" : "w-7 h-7 text-base bg-amber-950/70"} ${i < idx ? "opacity-30 grayscale" : ""}`}>
+          {i < idx ? "✓" : c.emoji}
+        </div>
+      ))}
     </div>
   );
 }
 
 function Welcome({ player, setPlayer, best, onStart, error }: { player: string; setPlayer: (s: string) => void; best: number; onStart: () => void; error: string }) {
+  const rules = [
+    { icon: "🔍", title: "Inspect", text: "Find clues" },
+    { icon: "🤝", title: "Haggle", text: "Buy low, sell high" },
+    { icon: "🕵️", title: "Spot fakes", text: "Con artists lie" },
+    { icon: "❤️❤️❤️", title: "3 lives", text: "Fake bought = −1" },
+  ];
   return (
-    <div className="flex flex-col gap-4 py-4">
-      <div className="text-center">
-        <div className="text-6xl">🏪</div>
-        <h1 className="text-4xl font-black tracking-tight mt-2">Haggle House</h1>
-        <p className="text-amber-200 mt-1">Buy low. Sell high. Don&apos;t get conned.</p>
+    <div className="flex flex-col gap-4 py-2 animate-pop">
+      <div className="text-center rounded-3xl bg-gradient-to-b from-amber-900/80 to-transparent pt-5 pb-2">
+        <div className="flex justify-center gap-0 h-5 mx-10 overflow-hidden rounded-t-lg">
+          {Array.from({ length: 8 }, (_, i) => <div key={i} className={`flex-1 ${i % 2 ? "bg-amber-50" : "bg-rose-600"}`} />)}
+        </div>
+        <div className="text-7xl mt-2">🏪</div>
+        <h1 className="text-4xl font-black tracking-tight mt-1 text-amber-300 drop-shadow">Haggle House</h1>
+        <p className="text-amber-100 mt-1 font-semibold">Buy low · Sell high · Don&apos;t get conned</p>
+        <div className="flex justify-center gap-2 text-3xl mt-3">⌚🎸💍🏺📷</div>
       </div>
-      <div className="rounded-2xl bg-amber-50 text-stone-900 p-4 text-sm leading-relaxed">
-        <p className="font-semibold mb-1">📜 The story</p>
-        <p>Your uncle left you his dusty pawn shop and 5,000 coins. Every customer is an AI with their own personality, and some of them are con artists selling fakes. Survive 3 days and make a profit.</p>
-        <p className="font-semibold mt-3 mb-1">🎯 How to play</p>
-        <ul className="list-disc pl-5 space-y-1">
-          <li><b>Sellers</b> bring items. Tap <b>🔍 Inspect</b> for a clue, slide to your price, tap <b>Offer</b>. Or <b>Pass</b>.</li>
-          <li><b>Buyers</b> want items from your shelf. Slide to your asking price and tap <b>Ask</b>.</li>
-          <li>Customers only tolerate a few offers before walking out.</li>
-        </ul>
-        <p className="font-semibold mt-3 mb-1">❤️ Lives, scoring and winning</p>
-        <ul className="list-disc pl-5 space-y-1">
-          <li>3 lives. Buying a fake costs a life. Lose all 3 and the shop closes.</li>
-          <li>Score = profit + {FAKE_SPOTTED_BONUS} for each fake you pass on + {QUICK_DEAL_BONUS} for deals closed in 2 offers.</li>
-          <li><b>Win:</b> finish Day 3 in profit. Each day is harder than the last.</li>
-        </ul>
+
+      <div className="grid grid-cols-2 gap-2">
+        {rules.map((r) => (
+          <div key={r.title} className="rounded-2xl bg-[#f4ead5] text-stone-900 p-3 text-center shadow">
+            <div className="text-3xl">{r.icon}</div>
+            <div className="font-black mt-1">{r.title}</div>
+            <div className="text-xs text-stone-600">{r.text}</div>
+          </div>
+        ))}
       </div>
-      <label className="text-sm text-amber-200">Your name (for the leaderboard and feedback)</label>
-      <input className="rounded-xl px-4 py-3 text-stone-900 text-lg" placeholder="e.g. Sarth" value={player} maxLength={24} onChange={(e) => setPlayer(e.target.value)} />
-      {error && <p className="text-rose-300 text-sm">{error}</p>}
-      <button className="btn-primary" onClick={onStart}>Open the shop</button>
-      {best > 0 && <p className="text-center text-amber-300 text-sm">🏆 Your best score: {fmt(best)}</p>}
-      <p className="text-center text-[11px] text-amber-400/70">Educational game. Fake in-game coins only, no real money.</p>
+
+      <div className="rounded-2xl bg-black/25 border border-amber-900/60 p-3">
+        <DayTrack current={1} />
+        <p className="text-center text-xs text-amber-200 mt-2">🏆 Survive 3 days and finish in profit</p>
+        <div className="flex justify-center flex-wrap gap-1.5 mt-2 text-xs font-bold">
+          <span className="rounded-full bg-emerald-800/70 px-2 py-1">⭐ = 📈 profit</span>
+          <span className="rounded-full bg-sky-800/70 px-2 py-1">+🕵️ {FAKE_SPOTTED_BONUS} fake passed</span>
+          <span className="rounded-full bg-violet-800/70 px-2 py-1">+⚡ {QUICK_DEAL_BONUS} quick deal</span>
+        </div>
+      </div>
+
+      <details className="rounded-2xl bg-black/20 px-3 py-2 text-sm text-amber-100">
+        <summary className="font-semibold cursor-pointer">📜 Story and full rules</summary>
+        <div className="mt-2 space-y-1.5 text-amber-100/90 text-[13px] leading-snug">
+          <p>Your uncle left you his pawn shop and 5,000 coins. Every customer is an AI with their own personality, and some are con artists selling fakes.</p>
+          <p>📦 <b>Sellers:</b> tap 🔍 for a clue, slide your price, tap 🤝 Offer, or 🚪 Pass.</p>
+          <p>💰 <b>Buyers:</b> want items from your shelf. Slide your asking price and tap 🤝 Ask.</p>
+          <p>😄→😤 Customers lose patience with every offer and may walk out.</p>
+          <p>❤️ Buying a fake costs a life. Lose all 3 and the shop closes. Each day is harder.</p>
+        </div>
+      </details>
+
+      <input className="rounded-2xl px-4 py-3 text-stone-900 text-lg text-center font-semibold" placeholder="✏️ Your name" value={player} maxLength={24} onChange={(e) => setPlayer(e.target.value)} aria-label="Your name" />
+      {error && <p className="text-rose-300 text-sm text-center">{error}</p>}
+      <button className="btn-primary" onClick={onStart}>🔑 Open the shop</button>
+      {best > 0 && <p className="text-center text-amber-300 font-bold">🏆 Best: {fmt(best)}</p>}
+      <p className="text-center text-[11px] text-amber-400/70">Pretend coins only. No real money.</p>
     </div>
   );
 }
@@ -464,95 +557,161 @@ function HaggleView({ haggle, offer, setOffer, cash, busy, onInspect, onOffer, o
 }) {
   const isSeller = haggle.customer.role === "seller";
   const patienceLeft = Math.max(0, haggle.customer.patience - haggle.round);
-  const chatRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight, behavior: "smooth" }); }, [haggle.transcript.length, busy]);
+  const [showChat, setShowChat] = useState(false);
 
   const [min, max] = useMemo(() => {
     if (isSeller) return [round10(haggle.firstStanding * 0.1), Math.max(round10(haggle.firstStanding * 0.1) + 10, Math.min(cash, haggle.standing))];
     const base = Math.max(haggle.standing, haggle.shelfItem?.paid ?? haggle.standing);
     return [haggle.standing, round10(base * 3)];
   }, [isSeller, haggle.firstStanding, haggle.standing, haggle.shelfItem?.paid, cash]);
+  const shown = Math.min(max, Math.max(min, offer));
+  const nudge = (d: number) => setOffer(Math.min(max, Math.max(min, shown + d)));
+
+  const lastCustomer = [...haggle.transcript].reverse().find((l) => l.who === "customer");
 
   return (
-    <section className="rounded-3xl bg-amber-50 text-stone-900 p-4 flex flex-col gap-3 animate-pop">
-      <div className="flex items-center gap-3">
-        <div className="text-4xl">{haggle.customer.emoji}</div>
-        <div className="flex-1">
-          <p className="font-bold leading-tight">{haggle.customer.name}</p>
-          <p className="text-xs text-stone-500">{haggle.customer.tagline}</p>
-        </div>
-        <span className={`text-[11px] font-semibold rounded-full px-2 py-1 ${isSeller ? "bg-sky-100 text-sky-800" : "bg-violet-100 text-violet-800"}`}>{isSeller ? "SELLING" : "BUYING"}</span>
-      </div>
-
-      <div className="flex items-center gap-3 rounded-2xl bg-white p-3 border border-stone-200">
-        <div className="text-5xl">{haggle.item.emoji}</div>
-        <div className="flex-1">
-          <p className="font-semibold leading-tight">{haggle.item.name}</p>
-          <p className="text-sm text-stone-600">{isSeller ? "Asking" : "Their bid"}: <b>{fmt(haggle.standing)}</b></p>
-          <div className="flex flex-wrap gap-1 mt-1">
-            <span className="text-[11px] rounded-full bg-stone-100 px-2 py-0.5">{haggle.item.visibleClue}</span>
-            {isSeller && (haggle.inspected
-              ? <span className="text-[11px] rounded-full bg-amber-100 text-amber-900 px-2 py-0.5">🔍 {haggle.item.hiddenClue}</span>
-              : <span className="text-[11px] rounded-full bg-stone-100 text-stone-400 px-2 py-0.5">Inspect to find a clue</span>)}
+    <section className="rounded-3xl overflow-hidden shadow-2xl animate-pop border-2 border-amber-900/70">
+      {/* The scene: shop wall with the customer */}
+      <div className="bg-wall px-4 pt-3 pb-0 relative">
+        <div className="flex items-start justify-between">
+          <span className={`text-[11px] font-black rounded-full px-2 py-1 ${isSeller ? "bg-sky-200 text-sky-900" : "bg-violet-200 text-violet-900"}`}>{isSeller ? "📦 SELLING TO YOU" : "💰 WANTS TO BUY"}</span>
+          <div className="flex flex-col items-center" aria-label={`Patience: ${patienceLeft} of ${haggle.customer.patience}`}>
+            <span className="text-3xl leading-none">{moodFace(patienceLeft, haggle.customer.patience)}</span>
+            <div className="flex gap-0.5 mt-1">
+              {Array.from({ length: haggle.customer.patience }, (_, i) => (
+                <span key={i} className={`w-3 h-1.5 rounded-full ${i < patienceLeft ? (patienceLeft <= 1 ? "bg-rose-400" : "bg-emerald-400") : "bg-stone-600/50"}`} />
+              ))}
+            </div>
           </div>
         </div>
+
+        {/* Speech bubble */}
+        <div className="relative mx-auto mt-1 max-w-[92%]">
+          <div className={`rounded-2xl bg-white text-stone-900 px-4 py-2.5 text-[15px] font-medium leading-snug shadow ${busy ? "animate-pulse" : ""}`}>
+            {busy ? <span className="text-2xl tracking-widest">💭 …</span> : lastCustomer?.text}
+          </div>
+          <div className="w-4 h-4 bg-white rotate-45 mx-auto -mt-2 shadow" />
+        </div>
+
+        <div className="text-center -mb-3 relative z-10">
+          <div className="text-[80px] leading-none drop-shadow-lg">{haggle.customer.emoji}</div>
+          <p className="font-black text-amber-50 text-sm drop-shadow">{haggle.customer.name}</p>
+        </div>
       </div>
 
-      <div ref={chatRef} className="max-h-44 overflow-y-auto flex flex-col gap-2 pr-1">
-        {haggle.transcript.map((l, i) => (
-          <div key={i} className={`rounded-2xl px-3 py-2 text-sm max-w-[85%] ${l.who === "customer" ? "bg-stone-100 self-start" : "bg-amber-400 self-end"}`}>{l.text}</div>
-        ))}
-        {busy && <div className="rounded-2xl px-3 py-2 text-sm bg-stone-100 self-start animate-pulse">{haggle.customer.emoji} thinking…</div>}
-      </div>
+      {/* The counter with the item and price tags */}
+      <div className="bg-counter px-3 pt-5 pb-3 flex flex-col gap-3">
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <div className="text-6xl w-20 h-20 flex items-center justify-center rounded-2xl bg-amber-50/95 shadow-inner">{haggle.item.emoji}</div>
+            {haggle.inspected && isSeller && <span className="absolute -top-2 -right-2 text-2xl">🔍</span>}
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-black text-amber-50 leading-tight">{haggle.item.name}</p>
+            <div className="flex flex-col gap-1 mt-1">
+              <span className="text-[12px] rounded-lg bg-black/30 text-amber-100 px-2 py-1">👁️ {haggle.item.visibleClue}</span>
+              {isSeller && (haggle.inspected
+                ? <span className="text-[12px] rounded-lg bg-amber-300 text-stone-900 font-semibold px-2 py-1 animate-pop">🔍 {haggle.item.hiddenClue}</span>
+                : <span className="text-[12px] rounded-lg border border-dashed border-amber-200/50 text-amber-200/80 px-2 py-1">🔍 Hidden clue: tap Inspect</span>)}
+            </div>
+          </div>
+        </div>
 
-      {!haggle.done ? (
-        <>
-          <div className="flex items-center justify-between text-xs text-stone-500">
-            <span>Patience: {"🟢".repeat(patienceLeft)}{"⚪".repeat(Math.max(0, haggle.customer.patience - patienceLeft))}</span>
-            <span>{isSeller ? `You have ${fmt(cash)}` : `You paid ${fmt(haggle.shelfItem?.paid ?? 0)}`}</span>
+        {/* Price tags: theirs vs yours */}
+        <div className="grid grid-cols-2 gap-2">
+          <div className="price-tag bg-rose-100 text-rose-900">
+            <span className="text-[10px] font-black tracking-wider">{isSeller ? "🏷️ THEY ASK" : "🏷️ THEY OFFER"}</span>
+            <span className="text-2xl font-black">{fmt(haggle.standing)}</span>
           </div>
-          <div className="flex items-center gap-3">
-            <input type="range" className="flex-1 accent-amber-600 h-8" min={min} max={max} step={10} value={Math.min(max, Math.max(min, offer))} onChange={(e) => setOffer(Number(e.target.value))} aria-label="Your price" />
-            <span className="text-xl font-black w-20 text-right">{fmt(Math.min(max, Math.max(min, offer)))}</span>
+          <div className="price-tag bg-emerald-100 text-emerald-900">
+            <span className="text-[10px] font-black tracking-wider">{isSeller ? "💬 YOU OFFER" : "💬 YOU ASK"}</span>
+            <span className="text-2xl font-black">{fmt(shown)}</span>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            {isSeller
-              ? <button className="btn-secondary" disabled={haggle.inspected || busy} onClick={onInspect}>🔍 Inspect</button>
-              : <button className="btn-secondary" disabled={busy} onClick={() => setOffer(haggle.standing)}>Match bid</button>}
-            <button className="btn-go" disabled={busy} onClick={() => { setOffer(Math.min(max, Math.max(min, offer))); onOffer(); }}>{isSeller ? "Offer" : "Ask"}</button>
-            <button className="btn-secondary" disabled={busy} onClick={onPass}>{isSeller ? "Pass" : "Refuse"}</button>
+        </div>
+
+        {!haggle.done ? (
+          <>
+            <div className="flex items-center gap-2">
+              <button className="btn-round" disabled={busy} onClick={() => nudge(-50)} aria-label="Lower by 50">−</button>
+              <input type="range" className="flex-1 accent-amber-400 h-8" min={min} max={max} step={10} value={shown} onChange={(e) => setOffer(Number(e.target.value))} aria-label="Your price" />
+              <button className="btn-round" disabled={busy} onClick={() => nudge(50)} aria-label="Raise by 50">+</button>
+            </div>
+            <p className="text-center text-[11px] text-amber-200/70 -mt-2">{isSeller ? `💰 You have ${fmt(cash)}` : `🧾 You paid ${fmt(haggle.shelfItem?.paid ?? 0)}`}</p>
+            <div className="grid grid-cols-3 gap-2">
+              {isSeller
+                ? <button className="btn-icon bg-amber-200 text-stone-900" disabled={haggle.inspected || busy} onClick={onInspect}><span className="text-2xl">🔍</span>Inspect</button>
+                : <button className="btn-icon bg-amber-200 text-stone-900" disabled={busy} onClick={() => setOffer(haggle.standing)}><span className="text-2xl">🎯</span>Match</button>}
+              <button className="btn-icon bg-emerald-400 text-emerald-950" disabled={busy} onClick={() => { setOffer(shown); onOffer(); }}><span className="text-2xl">🤝</span>{isSeller ? "Offer" : "Ask"}</button>
+              <button className="btn-icon bg-stone-300 text-stone-800" disabled={busy} onClick={onPass}><span className="text-2xl">🚪</span>{isSeller ? "Pass" : "Refuse"}</button>
+            </div>
+          </>
+        ) : (
+          <button className="btn-primary" onClick={onPass}>👋 Next customer</button>
+        )}
+
+        <button className="text-[11px] text-amber-200/70 underline" onClick={() => setShowChat(!showChat)}>{showChat ? "Hide" : "Show"} full chat ({haggle.transcript.length})</button>
+        {showChat && (
+          <div className="max-h-40 overflow-y-auto flex flex-col gap-1.5">
+            {haggle.transcript.map((l, i) => (
+              <div key={i} className={`rounded-xl px-3 py-1.5 text-xs max-w-[85%] ${l.who === "customer" ? "bg-white text-stone-900 self-start" : "bg-amber-400 text-stone-900 self-end"}`}>{l.text}</div>
+            ))}
           </div>
-        </>
-      ) : (
-        <button className="btn-primary" onClick={onPass}>Next customer →</button>
-      )}
+        )}
+      </div>
     </section>
   );
 }
 
-function ThinkingPanel({ title, info, open, setOpen }: { title: string; info: AIInfo; open: boolean; setOpen: (b: boolean) => void }) {
+function RevealStamp({ reveal, onClose }: { reveal: Reveal; onClose: () => void }) {
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
+  useEffect(() => { const t = setTimeout(() => closeRef.current(), 2800); return () => clearTimeout(t); }, []);
+  const good = reveal.kind === "bought" ? !reveal.fake : reveal.fake; // passing a fake is a good call
+  const headline = reveal.kind === "bought" ? (reveal.fake ? "You got conned!" : "Nice buy!") : (reveal.fake ? "Good call!" : "It was real…");
   return (
-    <div className="rounded-2xl bg-sky-950/70 border border-sky-800/60 p-3 text-sm">
-      <button className="w-full flex items-center justify-between text-left" onClick={() => setOpen(!open)}>
-        <span className="font-semibold text-sky-200">🧠 {title}</span>
-        <span className="text-xs text-sky-300">{open ? "Hide" : "Show"}</span>
+    <button className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-6 animate-pop" onClick={onClose} aria-label="Close">
+      <div className={`relative w-full max-w-xs rounded-3xl p-6 text-center shadow-2xl ${good ? "bg-emerald-50" : "bg-rose-50"}`}>
+        <p className="text-xs font-black tracking-widest text-stone-500">🔎 APPRAISER SAYS</p>
+        <div className="text-[96px] leading-none my-2">{reveal.emoji}</div>
+        <div className={`stamp ${reveal.fake ? "text-rose-600 border-rose-600" : "text-emerald-600 border-emerald-600"}`}>{reveal.fake ? "FAKE" : "GENUINE"}</div>
+        <p className="text-2xl font-black text-stone-900 mt-3">{headline}</p>
+        <p className="text-stone-600 text-sm mt-1">Real value 💰 {fmt(reveal.value)}</p>
+        {reveal.kind === "bought" && reveal.fake && <p className="text-3xl mt-2">💔</p>}
+        {reveal.kind === "passed" && reveal.fake && <p className="text-sm font-black text-emerald-700 mt-2">🕵️ +{FAKE_SPOTTED_BONUS}</p>}
+      </div>
+    </button>
+  );
+}
+
+function ThinkingPanel({ title, info, open, setOpen }: { title: string; info: AIInfo; open: boolean; setOpen: (b: boolean) => void }) {
+  const tools = info.trace ?? [];
+  return (
+    <div className="rounded-2xl bg-sky-950/80 border border-sky-700/60 p-3 text-sm">
+      <button className="w-full flex items-center justify-between gap-2 text-left" onClick={() => setOpen(!open)}>
+        <span className="font-bold text-sky-100">🧠 {title}</span>
+        <span className="flex items-center gap-1">
+          {tools.map((t, i) => <span key={i} className="text-base" title={t.tool}>{TOOL_ICON[t.tool]?.icon ?? "🔧"}</span>)}
+          <span className="text-xs text-sky-300 ml-1">{open ? "▲" : "▼"}</span>
+        </span>
       </button>
       {open && (
-        <div className="mt-2 flex flex-col gap-2 text-sky-100">
-          {info.trace?.length > 0 && (
-            <ol className="flex flex-col gap-1">
-              {info.trace.map((t, i) => (
-                <li key={i} className="text-xs"><span className="font-mono text-sky-300">{t.tool}</span> → {t.note}</li>
+        <div className="mt-3 flex flex-col gap-2 text-sky-100">
+          {tools.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {tools.map((t, i) => (
+                <div key={i} className="rounded-xl bg-sky-900/80 border border-sky-700/50 px-2 py-1.5 text-xs flex items-start gap-1.5 w-full">
+                  <span className="text-lg leading-none">{TOOL_ICON[t.tool]?.icon ?? "🔧"}</span>
+                  <span><b className="text-sky-200">{TOOL_ICON[t.tool]?.label ?? t.tool}</b> · {t.note}</span>
+                </div>
               ))}
-            </ol>
+            </div>
           )}
-          {info.reasoning && <p className="italic">&ldquo;{info.reasoning}&rdquo;</p>}
-          {info.hidden && <p className="text-xs text-sky-300">🔒 Their private reasoning is revealed when the haggle ends.</p>}
-          <p className="text-[11px] text-sky-300">
-            {info.source === "gemini"
-              ? `Decided by Gemini agent${info.model ? ` (${info.model})` : ""}${info.ms ? ` in ${(info.ms / 1000).toFixed(1)}s` : ""}`
-              : `Backup rules used${info.error ? `: ${info.error}` : ""}`}
-            {info.corrected ? ` · Rule check: ${info.corrected}` : ""}
+          {info.reasoning && <p className="rounded-xl bg-white/10 px-3 py-2 italic">💭 &ldquo;{info.reasoning}&rdquo;</p>}
+          {info.hidden && <p className="text-xs text-sky-300">🔒 Secret thoughts revealed when the haggle ends</p>}
+          <p className="text-[11px] text-sky-300 flex flex-wrap gap-x-2">
+            <span>{info.source === "gemini" ? `✨ Gemini${info.model ? ` · ${info.model.replace("google/", "")}` : ""}` : `🛟 Backup rules${info.error ? ` · ${info.error}` : ""}`}</span>
+            {info.ms ? <span>⏱️ {(info.ms / 1000).toFixed(1)}s</span> : null}
+            {info.corrected ? <span>🛡️ {info.corrected}</span> : null}
           </p>
         </div>
       )}
@@ -562,14 +721,16 @@ function ThinkingPanel({ title, info, open, setOpen }: { title: string; info: AI
 
 function Shelf({ shelf }: { shelf: ShelfItem[] }) {
   return (
-    <div className="rounded-2xl bg-amber-950/60 border border-amber-800/50 p-3">
-      <p className="text-xs text-amber-300 mb-2">🗄️ Your shelf ({shelf.length})</p>
-      {shelf.length === 0 ? <p className="text-sm text-amber-200/70">Empty. Buy something to sell later.</p> : (
-        <div className="flex flex-wrap gap-2">
+    <div className="rounded-2xl bg-shelf border border-amber-900/70 p-3">
+      <p className="text-xs font-bold text-amber-200 mb-2">🗄️ Your shelf</p>
+      {shelf.length === 0 ? <p className="text-sm text-amber-200/60 text-center py-2">Empty · buy something to sell later</p> : (
+        <div className="grid grid-cols-4 gap-2">
           {shelf.map((s) => (
-            <span key={s.token} className={`text-xs rounded-full px-2 py-1 ${s.isFake ? "bg-rose-900/60 text-rose-200" : "bg-amber-800/60"}`}>
-              {s.emoji} {s.name} · paid {fmt(s.paid)}{s.isFake ? " · FAKE" : ""}
-            </span>
+            <div key={s.token} className={`relative rounded-xl p-1.5 text-center ${s.isFake ? "bg-rose-950/70 ring-1 ring-rose-500" : "bg-amber-50/10"}`}>
+              <div className="text-3xl">{s.emoji}</div>
+              <div className="text-[10px] font-bold text-amber-100">💰{fmt(s.paid)}</div>
+              {s.isFake && <span className="absolute -top-1.5 -right-1.5 text-[9px] font-black bg-rose-600 text-white rounded px-1">FAKE</span>}
+            </div>
           ))}
         </div>
       )}
@@ -586,9 +747,10 @@ function GameOver({ won, score, best, stats, strikes, player, sessionId, onRepla
   const [issue, setIssue] = useState("");
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState("");
+  const newBest = score > 0 && score >= best;
 
   async function send() {
-    if (!rating) { setErr("Pick a rating first"); return; }
+    if (!rating) { setErr("Tap a star first"); return; }
     setErr("");
     try {
       await post("/api/log", { kind: "feedback", player, sessionId, data: { rating, fun: fun.slice(0, 500), issue: issue.slice(0, 500), won, score } });
@@ -597,36 +759,40 @@ function GameOver({ won, score, best, stats, strikes, player, sessionId, onRepla
   }
 
   return (
-    <div className="flex flex-col gap-4 py-6">
+    <div className="flex flex-col gap-4 py-4 animate-pop">
       <div className="text-center">
-        <div className="text-6xl">{won ? "🏆" : strikes >= MAX_STRIKES ? "🚔" : "📉"}</div>
-        <h2 className="text-3xl font-black mt-2">{won ? "You saved the shop!" : strikes >= MAX_STRIKES ? "Shop closed: too many fakes" : "The shop went under"}</h2>
-        <p className="text-amber-200 mt-1">Final score: <b className="text-amber-50 text-xl">{fmt(score)}</b></p>
-        <p className="text-amber-300 text-sm">🏆 Best score: {fmt(best)}</p>
+        {won && <div className="text-3xl tracking-[0.4em]">🎉✨🎊</div>}
+        <div className="text-[96px] leading-none">{won ? "🏆" : strikes >= MAX_STRIKES ? "🚔" : "📉"}</div>
+        <h2 className="text-3xl font-black mt-2">{won ? "Shop saved!" : strikes >= MAX_STRIKES ? "Too many fakes!" : "Out of business"}</h2>
+        <div className="inline-flex flex-col items-center rounded-3xl bg-amber-400 text-stone-900 px-8 py-3 mt-3 shadow-lg">
+          <span className="text-[11px] font-black tracking-widest">⭐ SCORE</span>
+          <span className="text-4xl font-black">{fmt(score)}</span>
+        </div>
+        <p className="text-amber-300 font-bold mt-2">{newBest ? "🥇 New best score!" : `🏆 Best: ${fmt(best)}`}</p>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <Stat label="Deals" value={String(stats.deals)} />
-        <Stat label="Fakes spotted" value={String(stats.fakesSpotted)} tone="good" />
-        <Stat label="Fakes bought" value={String(stats.fakesBought)} tone={stats.fakesBought ? "bad" : undefined} />
+        <Tile icon="🤝" label="Deals" value={String(stats.deals)} />
+        <Tile icon="🕵️" label="Spotted" value={String(stats.fakesSpotted)} tone="good" />
+        <Tile icon="💔" label="Conned" value={String(stats.fakesBought)} tone={stats.fakesBought ? "bad" : undefined} />
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <button className="btn-primary" onClick={onReplay}>Play again</button>
-        <button className="btn-secondary !bg-amber-900/60 !text-amber-50" onClick={onHome}>Home</button>
+        <button className="btn-primary" onClick={onReplay}>🔁 Play again</button>
+        <button className="btn-primary !bg-amber-900/70 !text-amber-50" onClick={onHome}>🏠 Home</button>
       </div>
 
-      <div className="rounded-2xl bg-amber-50 text-stone-900 p-4 flex flex-col gap-2">
-        <p className="font-semibold">Quick feedback (helps me improve the game)</p>
-        {sent ? <p className="text-emerald-700">Thanks, feedback sent!</p> : (
+      <div className="rounded-2xl bg-[#f4ead5] text-stone-900 p-4 flex flex-col gap-2">
+        <p className="font-black text-center">How was it?</p>
+        {sent ? <p className="text-emerald-700 text-center font-bold">🙏 Thanks!</p> : (
           <>
-            <div className="flex gap-1" role="radiogroup" aria-label="Rating">
+            <div className="flex justify-center gap-1" role="radiogroup" aria-label="Rating">
               {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} onClick={() => { setRating(n); setErr(""); }} className={`text-2xl ${n <= rating ? "" : "opacity-30"}`} aria-label={`${n} stars`}>⭐</button>
+                <button key={n} onClick={() => { setRating(n); setErr(""); }} className={`text-3xl transition ${n <= rating ? "scale-110" : "opacity-30 grayscale"}`} aria-label={`${n} stars`}>⭐</button>
               ))}
             </div>
-            <textarea className="rounded-lg border border-stone-300 p-2 text-sm" rows={2} placeholder="What was most fun?" value={fun} onChange={(e) => setFun(e.target.value)} />
-            <textarea className="rounded-lg border border-stone-300 p-2 text-sm" rows={2} placeholder="Anything confusing or broken?" value={issue} onChange={(e) => setIssue(e.target.value)} />
-            {err && <p className="text-rose-600 text-sm">{err}</p>}
-            <button className="btn-go" onClick={send}>Send feedback</button>
+            <textarea className="rounded-xl border border-stone-300 p-2 text-sm" rows={2} placeholder="😀 Most fun part?" value={fun} onChange={(e) => setFun(e.target.value)} />
+            <textarea className="rounded-xl border border-stone-300 p-2 text-sm" rows={2} placeholder="🐞 Anything confusing or broken?" value={issue} onChange={(e) => setIssue(e.target.value)} />
+            {err && <p className="text-rose-600 text-sm text-center">{err}</p>}
+            <button className="btn-go" onClick={send}>📨 Send</button>
           </>
         )}
       </div>
