@@ -99,6 +99,62 @@ export const CATALOG: CatalogItem[] = [
     realClues: ["Pearls feel gritty against teeth", "Each pearl slightly different"],
     fakeClues: ["Pearls are perfectly identical", "Feels smooth like plastic"],
   },
+  {
+    key: "teaset", name: "Antique silver tea set", emoji: "🫖", category: "antique",
+    minValue: 700, maxValue: 1500,
+    neutralClues: ["Tarnished in places", "One cup is missing"],
+    realClues: ["Silver hallmarks under the base", "Heavy, cold to the touch"],
+    fakeClues: ["Silver colour rubs off to brass", "Hallmark is a blurry stamp"],
+  },
+  {
+    key: "telescope", name: "Brass ship's telescope", emoji: "🔭", category: "antique",
+    minValue: 500, maxValue: 1200,
+    neutralClues: ["Dented barrel", "Lens is dusty"],
+    realClues: ["Maker's name hand-engraved", "Slides smoothly, solid brass"],
+    fakeClues: ["Brass is just paint on plastic", "Engraving is laser-sharp and modern"],
+  },
+  {
+    key: "cricketbat", name: "Signed cricket bat", emoji: "🏏", category: "memorabilia",
+    minValue: 400, maxValue: 1300,
+    neutralClues: ["Handle grip is worn", "Some signatures faded"],
+    realClues: ["Signatures in different pens and pressures", "Certificate from a known dealer"],
+    fakeClues: ["All signatures in the same pen", "Certificate has spelling mistakes"],
+  },
+  {
+    key: "radio", name: "1950s valve radio", emoji: "📻", category: "electronics",
+    minValue: 250, maxValue: 700,
+    neutralClues: ["Fabric grille is torn", "Knob is loose"],
+    realClues: ["Glass valves glow when switched on", "Original wiring and parts"],
+    fakeClues: ["Modern circuit board inside", "Wood is printed plastic"],
+  },
+  {
+    key: "typewriter", name: "Vintage typewriter", emoji: "⌨️", category: "antique",
+    minValue: 300, maxValue: 800,
+    neutralClues: ["Ribbon is dry", "A few keys stick"],
+    realClues: ["Serial number matches the era", "Heavy steel frame"],
+    fakeClues: ["Keys are glued-on plastic", "Frame is lightweight"],
+  },
+  {
+    key: "vinyl", name: "Rare vinyl record collection", emoji: "💿", category: "collectible",
+    minValue: 350, maxValue: 1100,
+    neutralClues: ["Sleeves are worn", "Smells of an old attic"],
+    realClues: ["First pressing codes in the run-out groove", "Original inner sleeves"],
+    fakeClues: ["Run-out groove codes are missing", "Records are suspiciously shiny and new"],
+  },
+  {
+    key: "pocketwatch", name: "Gold pocket watch", emoji: "⏱️", category: "watch",
+    minValue: 900, maxValue: 2000,
+    neutralClues: ["Lid is scratched", "Chain is tangled"],
+    realClues: ["Gold hallmark inside the lid", "Hand-finished movement"],
+    fakeClues: ["Gold is flaking at the edges", "Cheap quartz movement inside"],
+  },
+  {
+    key: "sword", name: "Ornate display sword", emoji: "🗡️", category: "antique",
+    minValue: 600, maxValue: 1600,
+    neutralClues: ["Blade is dull", "Stand is wobbly"],
+    realClues: ["Forge marks along the blade", "Hilt is real gilded metal"],
+    fakeClues: ["Blade is cast in one piece with the hilt", "Gilding is plastic"],
+  },
 ];
 
 export interface Persona {

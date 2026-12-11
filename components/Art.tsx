@@ -5,6 +5,8 @@ const ITEM_ART: Record<string, string> = {
   "⌚": "watch", "🎸": "guitar", "⚽": "football", "💍": "ring", "🏺": "vase", "🎮": "console",
   "🪙": "coin", "🖼️": "painting", "📷": "camera", "📚": "comic", "👟": "sneakers", "📿": "necklace",
   "🧦": "socks", "💡": "lamp", "☕": "mug",
+  "🫖": "teaset", "🔭": "telescope", "🏏": "cricketbat", "📻": "radio", "⌨️": "typewriter", "💿": "vinyl",
+  "⏱️": "pocketwatch", "🗡️": "sword", "🦴": "fossil", "👑": "crown", "📰": "newspapers", "🪴": "flowerpot", "🦆": "duck",
 };
 
 export function ItemArt({ emoji, className = "", style }: { emoji: string; className?: string; style?: React.CSSProperties }) {

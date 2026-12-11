@@ -3,6 +3,7 @@
 // mode "bid":   the player bids; rivals answer instantly using their secret max (no AI wait).
 // mode "settle": the hammer falls; the winner gets the crate and it is opened.
 import { RIVALS, bidStep, clampRivalMax, fallbackRivalMax, generateLot, openingBid, peekIndex, type LotTruth } from "@/lib/game/auction";
+import { containersForDay, type ContainerKey } from "@/lib/game/containers";
 import { runAuctioneerAgent } from "@/lib/ai/auctioneerAgent";
 import { describeError, hasKey, withTimeout } from "@/lib/ai/gemini";
 import { seal, unseal } from "@/lib/server/seal";
@@ -27,7 +28,7 @@ const GLIMPSE: Record<string, string> = {
   antique: "Something old and ornate", art: "A flat frame under a sheet", coin: "A small heavy pouch",
   collectible: "A neat box, kept with care", electronics: "Cables and a plastic case", fashion: "Fabric and a leather tag",
   instrument: "A long curved case", jewellery: "Something tiny that sparkles", memorabilia: "Signed paper in a sleeve",
-  watch: "A little box that ticks", junk: "A soggy, battered box",
+  watch: "A little box that ticks", junk: "A soggy, battered box", treasure: "Something heavy under a velvet cloth. It glints!",
 };
 
 const SHOUTS: Record<string, string[]> = {
@@ -46,7 +47,9 @@ export async function POST(req: Request) {
     const day = Math.min(3, Math.max(1, Number(body.day) || 1));
     const seed = String(body.seed || "seed").slice(0, 64);
     const history: HaggleRecord[] = Array.isArray(body.history) ? body.history.slice(-20) : [];
-    const lot = generateLot(seed, day);
+    const offered = containersForDay(seed, day);
+    const container = (offered.includes(body.container) ? body.container : offered[0]) as ContainerKey;
+    const lot = generateLot(seed, day, container);
 
     const started = Date.now();
     let source: "gemini" | "fallback" = "fallback";
@@ -77,7 +80,7 @@ export async function POST(req: Request) {
     await logEvent("auction", { player: body.player, sessionId: body.sessionId, day, mode, total: lot.total, maxes, source, model, ms: Date.now() - started, error });
 
     return Response.json({
-      label: lot.label, count: lot.items.length,
+      label: lot.label, count: lot.items.length, container,
       peek: { emoji: peek.emoji, name: peek.name },
       peekIndex: peekIndex(lot),
       rivals: RIVALS.map((r) => ({ key: r.key, name: r.name, look: r.look })),
@@ -136,6 +139,7 @@ export async function POST(req: Request) {
       name: i.name, emoji: i.emoji, category: i.category, trueValue: i.trueValue, junk: i.category === "junk",
       paid: i.category === "junk" ? 0 : Math.round((state.high * i.trueValue) / realTotal),
       itemToken: won && i.category !== "junk" ? seal(i) : undefined,
+      jackpot: i.category === "treasure",
     }));
     await logEvent("auction", { player: body.player, sessionId: body.sessionId, day: state.day, mode, won, price: state.high, winner: state.highBy, total: state.lot.total, bids: state.bids });
     return Response.json({

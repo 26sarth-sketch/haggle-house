@@ -3,6 +3,7 @@
 // The Auctioneer AI agent chooses each rival's secret maximum (within those caps).
 import { CATALOG } from "./catalog";
 import { makeRng, type ItemTruth } from "./engine";
+import { CONTAINERS, type ContainerKey } from "./containers";
 
 export interface Rival {
   key: string;
@@ -21,6 +22,15 @@ const JUNK: Omit<ItemTruth, "trueValue">[] = [
   { key: "socks", name: "Box of old socks", emoji: "🧦", category: "junk", claimedValue: 0, isFake: false, visibleClue: "Smells funny", hiddenClue: "Definitely just socks" },
   { key: "lamp", name: "Broken lamp", emoji: "💡", category: "junk", claimedValue: 0, isFake: false, visibleClue: "Wobbly", hiddenClue: "Wiring is fried" },
   { key: "mug", name: "Chipped mug", emoji: "☕", category: "junk", claimedValue: 0, isFake: false, visibleClue: "Says 'World's Best Dad'", hiddenClue: "Big crack" },
+  { key: "newspapers", name: "Bundle of old newspapers", emoji: "📰", category: "junk", claimedValue: 0, isFake: false, visibleClue: "Yellow and crumbly", hiddenClue: "Nothing valuable inside" },
+  { key: "flowerpot", name: "Cracked flower pot", emoji: "🪴", category: "junk", claimedValue: 0, isFake: false, visibleClue: "Dead plant still in it", hiddenClue: "Split down the side" },
+  { key: "duck", name: "Squashed rubber duck", emoji: "🦆", category: "junk", claimedValue: 0, isFake: false, visibleClue: "Squeaks sadly", hiddenClue: "Just a duck" },
+];
+
+// JACKPOT treasures: only found in containers, very rarely.
+const JACKPOTS: (Omit<ItemTruth, "trueValue" | "claimedValue"> & { min: number; max: number })[] = [
+  { key: "fossil", name: "Dinosaur skull fossil", emoji: "🦴", category: "treasure", isFake: false, visibleClue: "Very heavy, wrapped in sacking", hiddenClue: "Museum-grade fossil", min: 3200, max: 5200 },
+  { key: "crown", name: "Jewelled royal crown", emoji: "👑", category: "treasure", isFake: false, visibleClue: "Glints under a velvet cloth", hiddenClue: "Real gold and gemstones", min: 3800, max: 6000 },
 ];
 
 const LABELS = [
@@ -34,25 +44,36 @@ const LABELS = [
 export interface LotTruth {
   id: string;
   label: string;
+  container: ContainerKey;
   items: ItemTruth[];
   total: number; // the real total value of everything inside
 }
 
 const round10 = (n: number) => Math.max(10, Math.round(n / 10) * 10);
 
-export function generateLot(seed: string, day: number): LotTruth {
-  const rng = makeRng(`${seed}:lot${day}`);
-  const junkCount = day === 1 ? (rng() < 0.4 ? 1 : 0) : day === 2 ? 1 : rng() < 0.5 ? 1 : 2;
+export function generateLot(seed: string, day: number, containerKey: ContainerKey = "storage"): LotTruth {
+  const box = CONTAINERS[containerKey] ?? CONTAINERS.storage;
+  const rng = makeRng(`${seed}:lot${day}:${box.key}`);
+  const baseJunk = day === 1 ? (rng() < 0.4 ? 1 : 0) : day === 2 ? 1 : rng() < 0.5 ? 1 : 2;
+  const junkCount = box.key === "vault" ? 0 : Math.min(box.items - 1, baseJunk + box.extraJunk);
   const items: ItemTruth[] = [];
   const pool = [...CATALOG];
-  for (let i = 0; i < 3 - junkCount; i++) {
+  for (let i = 0; i < box.items - junkCount; i++) {
     const cat = pool.splice(Math.floor(rng() * pool.length), 1)[0];
-    const value = round10(cat.minValue + rng() * (cat.maxValue - cat.minValue)) * 0.6; // crate items are a bit worn
+    const value = round10((round10(cat.minValue + rng() * (cat.maxValue - cat.minValue))) * box.valueMult);
     items.push({
       key: cat.key, name: cat.name, emoji: cat.emoji, category: cat.category,
-      claimedValue: round10(value), isFake: false, trueValue: round10(value),
+      claimedValue: value, isFake: false, trueValue: value,
       visibleClue: cat.neutralClues[0], hiddenClue: cat.realClues[0],
     });
+  }
+  // Jackpot! One real item is swapped for a treasure.
+  if (items.length && rng() < box.jackpot) {
+    const j = JACKPOTS[Math.floor(rng() * JACKPOTS.length)];
+    const value = round10(j.min + rng() * (j.max - j.min));
+    const { min: _min, max: _max, ...rest } = j;
+    void _min; void _max;
+    items[Math.floor(rng() * items.length)] = { ...rest, claimedValue: value, trueValue: value };
   }
   const junk = [...JUNK];
   for (let i = 0; i < junkCount; i++) {
@@ -67,6 +88,7 @@ export function generateLot(seed: string, day: number): LotTruth {
   return {
     id: `lot${day}`,
     label: LABELS[Math.floor(rng() * LABELS.length)],
+    container: box.key,
     items,
     total: items.reduce((s, it) => s + it.trueValue, 0),
   };
@@ -95,6 +117,9 @@ export const bidStep = (high: number) => (high < 500 ? 20 : high < 1500 ? 50 : 1
 
 // The peek: you can see one item through a gap in the crate.
 export function peekIndex(lot: LotTruth) {
+  // Prefer an ordinary valuable, so a jackpot stays a surprise.
+  const plain = lot.items.findIndex((i) => i.category !== "junk" && i.category !== "treasure");
+  if (plain >= 0) return plain;
   const real = lot.items.findIndex((i) => i.category !== "junk");
   return real >= 0 ? real : 0;
 }

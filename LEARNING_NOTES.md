@@ -217,3 +217,15 @@ There's no database for game state. The server encrypts each customer's secrets 
 - **Originality check:** the first sneakers had a real brand's logo and the first comic hero looked too much like a famous superhero. Both were redrawn as original designs.
 - **Mood:** a painted face can't change expression, so mood now shows as a small badge (😊 😒 😠 🤔 😏), and an angry character shakes.
 - **Files:** `public/chars/`, `public/items/`, `public/scenes/storage-door.jpg`, `components/Art.tsx` (items) and `components/Face.tsx` (portraits, SVG fallback).
+
+## More items, container choice and jackpots (12 Dec 2026)
+- **Container choice (an idea borrowed from the storage-auction genre):** each morning you choose 1 of 3 containers. There are four types in total (`lib/game/containers.ts`):
+  - **Old Garage:** 4 items, lots of junk, cheap, 5% jackpot chance, low risk.
+  - **Storage Unit:** 3 items, a balanced gamble, 8% jackpot chance.
+  - **Shipping Container:** 5 items, a big haul and a big price, 15% jackpot chance.
+  - **Bank Vault:** only 2 items, but valuable, 30% jackpot chance. Never offered on day 1.
+  Which three you're offered changes each day. Each container has its own painted door.
+- **New items:** a silver tea set, brass telescope, signed cricket bat, 1950s radio, typewriter, vinyl records, gold pocket watch and display sword. They appear in containers **and** in the shop, because customers pick from the same catalog (`lib/game/catalog.ts`). There are also 3 new junk items (newspapers, a cracked pot, a rubber duck).
+- **Jackpots:** a rare treasure (dinosaur fossil or jewelled crown, worth 3,200 to 6,000) can replace one item in a container. Opening it plays a gold "JACKPOT!" banner. If a rival won the container, it says "Missed a jackpot!" instead. The doorway peek never shows the jackpot, so it stays a surprise.
+- **Still fair:** the game code (seeded random numbers) decides what's inside and whether there's a jackpot. The AI only sets how hard the rivals bid.
+- **Art:** 13 more Gemini paintings (10 items and 3 doors), made the same safe way. I dropped two: a handbag that looked too much like a famous brand, and a statue that came out as a religious figure.

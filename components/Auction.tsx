@@ -6,9 +6,10 @@ import Face, { type Mood } from "./Face";
 import { AuctionYard } from "./Scenes";
 import { RARITY_LABEL, rarityFor } from "@/lib/rarity";
 import { sfx } from "@/lib/sound";
+import { CONTAINERS, containersForDay, type ContainerKey, type ContainerType } from "@/lib/game/containers";
 
 interface RivalPublic { key: string; name: string; look: string }
-interface CrateItem { name: string; emoji: string; category: string; trueValue: number; junk: boolean; paid: number; itemToken?: string }
+interface CrateItem { name: string; emoji: string; category: string; trueValue: number; junk: boolean; paid: number; itemToken?: string; jackpot?: boolean }
 export interface AuctionResult { won: boolean; price: number; items: CrateItem[] }
 interface ThinkInfo { reasoning: string; trace: { tool: string; note: string }[]; source: "gemini" | "fallback"; model?: string; ms?: number; error?: string | null; hidden?: boolean }
 
@@ -27,7 +28,8 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   renderThinking: (title: string, info: ThinkInfo) => ReactNode;
   onDone: (r: AuctionResult) => void;
 }) {
-  const [phase, setPhase] = useState<"loading" | "bidding" | "sold" | "open" | "error">("loading");
+  const [phase, setPhase] = useState<"choose" | "loading" | "bidding" | "sold" | "open" | "error">("choose");
+  const [container, setContainer] = useState<ContainerType>(CONTAINERS.storage);
   const [label, setLabel] = useState("");
   const [count, setCount] = useState(3);
   const [peek, setPeek] = useState<{ emoji: string; name: string } | null>(null);
@@ -49,6 +51,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   const [flashMode, setFlashMode] = useState(false);
   const [flash, setFlash] = useState<{ index: number; glimpse: string; clue: string } | null>(null);
   const [lockCut, setLockCut] = useState(false);
+  const [jackpot, setJackpot] = useState<CrateItem | null>(null);
   const tokenRef = useRef("");
   const deadline = useRef<number | null>(null);
   const lastTick = useRef(99);
@@ -93,15 +96,18 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     finally { setBusy(false); }
   }
 
-  // Start the auction once.
-  useEffect(() => {
+  // Start the auction once the player picks a container.
+  function begin(key: ContainerKey) {
     if (started.current) return;
     started.current = true;
+    setContainer(CONTAINERS[key]);
+    setPhase("loading");
+    sfx.tap();
     post<{
       label: string; count: number; peek: { emoji: string; name: string }; peekIndex: number; rivals: RivalPublic[]; hype: string;
       high: number; highBy: string; step: number; shout: string; stateToken: string;
       ai: { source: "gemini" | "fallback"; model: string; ms: number; error: string | null; trace: { tool: string; note: string }[] };
-    }>({ mode: "start", day, seed, history, player, sessionId })
+    }>({ mode: "start", day, seed, history, player, sessionId, container: key })
       .then((r) => {
         tokenRef.current = r.stateToken;
         setLabel(r.label); setCount(r.count); setPeek(r.peek); setPeekIdx(r.peekIndex ?? 0);
@@ -114,7 +120,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         sfx.gavel();
       })
       .catch(() => setPhase("error"));
-  }, [day, seed, history, player, sessionId, demo]);
+  }
 
   // The countdown: "Going once… going twice… SOLD!"
   useEffect(() => {
@@ -163,7 +169,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   useEffect(() => {
     if (phase !== "open" || !result) return;
     if (shown >= result.items.length) { if (result.won) (result.total >= result.price ? sfx.win : sfx.lose)(); return; }
-    const t = setTimeout(() => { setShown((s) => s + 1); const it = result.items[shown]; (it.junk ? sfx.buzzer : sfx.pop)(); }, shown === 0 ? 1300 : 700);
+    const t = setTimeout(() => { setShown((s) => s + 1); const it = result.items[shown]; if (it.jackpot) { sfx.win(); setJackpot(it); } else (it.junk ? sfx.buzzer : sfx.pop)(); }, shown === 0 ? 1300 : 700);
     return () => clearTimeout(t);
   }, [phase, result, shown]);
 
@@ -180,11 +186,43 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   const canBid2 = cash >= high + step * 3;
   const winnerName = result ? (result.winner === "player" ? "You" : rivals.find((r) => r.key === result.winner)?.name ?? "A rival") : "";
 
+  if (phase === "choose") {
+    const offered = containersForDay(seed, day);
+    return (
+      <div className="flex flex-col gap-3 animate-pop">
+        <div className="text-center">
+          <h2 className="game-title text-3xl -rotate-1">🔨 Morning Auction</h2>
+          <p className="text-sm font-bold text-amber-100 drop-shadow">Pick one to bid on today</p>
+        </div>
+        {offered.map((k) => {
+          const c = CONTAINERS[k];
+          const riskColor = { Low: "bg-emerald-400", Medium: "bg-amber-300", High: "bg-orange-400", "Very high": "bg-rose-400" }[c.risk];
+          return (
+            <button key={k} onClick={() => begin(k)} className="panel !p-0 overflow-hidden flex items-stretch text-left active:scale-95 transition hover:scale-[1.02]">
+              <div className="w-28 shrink-0 bg-cover bg-center border-r-[3px] border-stone-900" style={{ backgroundImage: `url(${c.door})` }} />
+              <div className="flex-1 p-3 bg-gradient-to-b from-stone-800 to-stone-900">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-display text-lg text-amber-200">{c.name}</span>
+                  <span className={`text-[10px] font-black text-stone-900 px-2 py-0.5 rounded-full whitespace-nowrap border-2 border-stone-900 ${riskColor}`}>{c.risk} risk</span>
+                </div>
+                <p className="text-xs text-amber-50/90 mt-0.5">{c.tagline}</p>
+                <div className="flex gap-3 mt-2 text-xs font-bold text-amber-100">
+                  <span>📦 {c.items} items</span>
+                  <span>💎 {Math.round(c.jackpot * 100)}% jackpot</span>
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
   if (phase === "loading") {
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-4 py-24">
         <div className="text-7xl animate-gavel origin-bottom-right">🔨</div>
-        <p className="text-amber-200 text-sm">The auctioneer is setting up…</p>
+        <p className="text-amber-200 text-sm">The auctioneer is heading to the {container.name.toLowerCase()}…</p>
       </div>
     );
   }
@@ -216,7 +254,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
 
       {/* The storage unit */}
       <StorageUnit
-        label={label} count={count} peekIdx={peekIdx} peek={peek} door={door} phase={phase}
+        box={container} label={label} count={count} peekIdx={peekIdx} peek={peek} door={door} phase={phase}
         flash={flash} flashMode={flashMode} onShine={shine}
         items={phase === "open" && result ? result.items : null} shown={shown}
         locked={phase === "sold" && !lockCut}
@@ -228,9 +266,21 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       </div>
       </AuctionYard>
 
+      {jackpot && (
+        <div className="relative rounded-3xl border-[3px] border-stone-900 p-3 text-center animate-pop overflow-hidden" style={{ background: result?.won ? "radial-gradient(circle at 50% 30%, #fff7c2, #fbbf24 45%, #b45309)" : "radial-gradient(circle at 50% 30%, #e7e5e4, #a8a29e 50%, #57534e)" }}>
+          <div className="absolute inset-0 pointer-events-none text-2xl">
+            {result?.won && Array.from({ length: 10 }, (_, i) => <span key={i} className="absolute animate-float-up" style={{ left: `${8 + i * 9}%`, top: `${30 + (i % 3) * 20}%`, animationDelay: `${i * 0.12}s` }}>{i % 2 ? "✨" : "💰"}</span>)}
+          </div>
+          <p className="game-title text-4xl">{result?.won ? "💎 JACKPOT!" : "💔 Missed a jackpot!"}</p>
+          <ItemArt emoji={jackpot.emoji} className="w-24 h-24 mx-auto my-1 text-6xl animate-bob" />
+          <p className="font-black text-stone-900">{jackpot.name}</p>
+          <p className="game-num text-2xl text-emerald-900">💰 {fmt(jackpot.trueValue)}</p>
+        </div>
+      )}
+
       {/* Crate contents after opening */}
       {phase === "open" && result && shown > 0 && (
-        <div className="grid grid-cols-3 gap-2">
+        <div className={`grid gap-2 ${result.items.length >= 4 ? "grid-cols-4" : result.items.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
           {result.items.map((it, i) => (
             <div key={i} className={`relative rounded-2xl p-2 pt-3 text-center text-stone-900 transition-all duration-500 ${i < shown ? "opacity-100 translate-y-0 scale-100" : "opacity-0 translate-y-6 scale-75"} ${it.junk ? "bg-stone-600 text-stone-200 ring-[3px] ring-stone-900" : `rarity-${rarityFor(it.trueValue)}`}`}>
               {!it.junk && <span className={`absolute -top-2 left-1/2 -translate-x-1/2 font-display text-[9px] px-1.5 rounded border-2 border-stone-900 ${RARITY_LABEL[rarityFor(it.trueValue)].color}`}>{RARITY_LABEL[rarityFor(it.trueValue)].text}</span>}
@@ -324,8 +374,8 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
 
 // A storage unit with a roll-up door. Before the auction you can only see in from the
 // doorway: one item is visible, the rest are dark boxes you can shine a flashlight on.
-function StorageUnit({ label, count, peekIdx, peek, door, phase, flash, flashMode, onShine, items, shown, locked }: {
-  label: string; count: number; peekIdx: number; peek: { emoji: string; name: string } | null; door: number; phase: string;
+function StorageUnit({ box, label, count, peekIdx, peek, door, phase, flash, flashMode, onShine, items, shown, locked }: {
+  box: ContainerType; label: string; count: number; peekIdx: number; peek: { emoji: string; name: string } | null; door: number; phase: string;
   flash: { index: number; glimpse: string; clue: string } | null; flashMode: boolean; onShine: (i: number) => void;
   items: CrateItem[] | null; shown: number; locked: boolean;
 }) {
@@ -334,10 +384,10 @@ function StorageUnit({ label, count, peekIdx, peek, door, phase, flash, flashMod
   return (
     <div className={`relative mx-auto w-full max-w-[330px] ${phase === "sold" ? "animate-shake" : ""}`}>
       {/* Metal frame */}
-      <div className="rounded-t-lg p-2 pb-0" style={{ background: "linear-gradient(180deg,#f08a3c,#c9651f)", boxShadow: "0 5px 0 rgba(0,0,0,0.45)", border: "3px solid #1c1917" }}>
+      <div className="rounded-t-lg p-2 pb-0" style={{ background: `linear-gradient(180deg,${box.frame[0]},${box.frame[1]})`, boxShadow: "0 5px 0 rgba(0,0,0,0.45)", border: "3px solid #1c1917" }}>
         <div className="flex items-center justify-between px-1 pb-1">
-          <span className="bg-stone-900 text-amber-300 font-display text-xs px-2 rounded">UNIT {unitNo}</span>
-          <span className="text-[9px] font-black text-orange-950/80 truncate ml-2">{label.toUpperCase().slice(0, 30)}</span>
+          <span className="bg-stone-900 text-amber-300 font-display text-xs px-2 rounded">{box.plate} {unitNo}</span>
+          <span className="text-[9px] font-black text-white/85 truncate ml-2 drop-shadow">{label.toUpperCase().slice(0, 30)}</span>
         </div>
         {/* Doorway */}
         <div className="relative h-44 overflow-hidden rounded-t-sm border-[3px] border-b-0 border-stone-900" style={{ backgroundImage: "url(/scenes/storage-inside.jpg)", backgroundSize: "cover", backgroundPosition: "center 62%" }}>
@@ -359,18 +409,18 @@ function StorageUnit({ label, count, peekIdx, peek, door, phase, flash, flashMod
                   type="button"
                   onClick={() => onShine(i)}
                   disabled={!canShine}
-                  className={`relative w-[30%] h-20 flex flex-col items-center justify-end rounded-lg transition ${canShine ? "ring-[3px] ring-yellow-300 animate-pulse cursor-pointer" : ""}`}
+                  className={`relative ${count >= 5 ? "w-[19%]" : count === 4 ? "w-[23%]" : count === 2 ? "w-[40%]" : "w-[30%]"} h-20 flex flex-col items-center justify-end rounded-lg transition ${canShine ? "ring-[3px] ring-yellow-300 animate-pulse cursor-pointer" : ""}`}
                 >
                   {isFlash && !open && <div className="absolute -inset-3 rounded-full pointer-events-none" style={{ background: "radial-gradient(circle, rgba(255,240,170,0.55) 0%, rgba(255,240,170,0.15) 45%, transparent 70%)" }} />}
                   {revealed ? (
-                    <ItemArt emoji={item!.emoji} className="w-16 h-16 text-4xl animate-pop" />
+                    <ItemArt emoji={item!.emoji} className="w-full max-w-16 h-16 text-4xl animate-pop" />
                   ) : isPeek && peek ? (
-                    <ItemArt emoji={peek.emoji} className="w-16 h-16 text-4xl" style={{ filter: open ? "none" : "brightness(0.7)" }} />
+                    <ItemArt emoji={peek.emoji} className="w-full max-w-16 h-16 text-4xl" style={{ filter: open ? "none" : "brightness(0.7)" }} />
                   ) : (
                     <span className="text-5xl" style={{ filter: isFlash ? "brightness(0.9) sepia(0.6)" : "brightness(0.12)" }}>📦</span>
                   )}
                   {!open && !isPeek && !isFlash && <span className="absolute top-3 text-lg font-black text-white/50">?</span>}
-                  {isPeek && !open && <span className="absolute -top-1 text-[9px] font-black bg-black/70 text-amber-200 rounded px-1">👀 {peek?.name}</span>}
+                  {isPeek && !open && <span className="absolute -top-1 text-[9px] font-black bg-black/70 text-amber-200 rounded px-1 max-w-full truncate">👀{count <= 3 ? ` ${peek?.name}` : ""}</span>}
                 </button>
               );
             })}
@@ -378,7 +428,7 @@ function StorageUnit({ label, count, peekIdx, peek, door, phase, flash, flashMod
           {/* The roll-up door */}
           <div
             className="absolute inset-x-0 top-0 transition-[height] duration-[1200ms] ease-in-out pointer-events-none"
-            style={{ height: `${door}%`, backgroundImage: "url(/scenes/storage-door.jpg)", backgroundSize: "100% auto", backgroundPosition: "center bottom", boxShadow: "0 5px 8px rgba(0,0,0,0.7)" }}
+            style={{ height: `${door}%`, backgroundImage: `url(${box.door})`, backgroundSize: "100% auto", backgroundPosition: "center bottom", boxShadow: "0 5px 8px rgba(0,0,0,0.7)" }}
           >
             {locked && door >= 100 && (
               <div className="absolute bottom-3 left-1/2 -translate-x-1/2 text-4xl animate-pop drop-shadow">🔒</div>
