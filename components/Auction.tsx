@@ -6,6 +6,7 @@ import Face, { type Mood } from "./Face";
 import { AuctionYard } from "./Scenes";
 import { RARITY_LABEL, rarityFor } from "@/lib/rarity";
 import { sfx } from "@/lib/sound";
+import { PowerBar, type PowerKey, type Powers } from "./Powers";
 import { CONTAINERS, containersForDay, type ContainerKey, type ContainerType } from "@/lib/game/containers";
 
 interface RivalPublic { key: string; name: string; look: string }
@@ -23,10 +24,11 @@ async function post<T>(body: unknown): Promise<T> {
   return json as T;
 }
 
-export default function Auction({ day, seed, sessionId, player, history, cash, demo, renderThinking, onDone }: {
+export default function Auction({ day, seed, sessionId, player, history, cash, demo, renderThinking, onDone, powers, spendPower }: {
   day: number; seed: string; sessionId: string; player: string; history: unknown[]; cash: number; demo: boolean;
   renderThinking: (title: string, info: ThinkInfo) => ReactNode;
   onDone: (r: AuctionResult) => void;
+  powers: Powers; spendPower: (k: PowerKey) => boolean;
 }) {
   const [phase, setPhase] = useState<"choose" | "loading" | "bidding" | "sold" | "open" | "error">("choose");
   const [container, setContainer] = useState<ContainerType>(CONTAINERS.storage);
@@ -50,6 +52,9 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   const [door, setDoor] = useState(100); // % of the doorway the roll-up door covers
   const [flashMode, setFlashMode] = useState(false);
   const [flash, setFlash] = useState<{ index: number; glimpse: string; clue: string } | null>(null);
+  const [flash2, setFlash2] = useState<{ index: number; glimpse: string; clue: string } | null>(null);
+  const [extraFlash, setExtraFlash] = useState(false); // Flashlight+ power-up in use
+  const [frozen, setFrozen] = useState(false);
   const [lockCut, setLockCut] = useState(false);
   const [jackpot, setJackpot] = useState<CrateItem | null>(null);
   const tokenRef = useRef("");
@@ -77,6 +82,20 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     }
   }, [player, sessionId]);
 
+  function usePower(k: PowerKey) {
+    if (phase !== "bidding" || busy) return;
+    if (k === "freeze") {
+      if (!deadline.current || !spendPower("freeze")) return;
+      deadline.current += 5000;
+      setFrozen(true); sfx.whoosh();
+      setTimeout(() => setFrozen(false), 1500);
+    }
+    if (k === "flash") {
+      if (!flash || flash2 || extraFlash || !spendPower("flash")) return;
+      setExtraFlash(true); setFlashMode(true); sfx.tap();
+    }
+  }
+
   function openDoor() {
     setLockCut(true);
     sfx.whoosh();
@@ -84,13 +103,15 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   }
 
   async function shine(index: number) {
-    if (!flashMode || flash || busy || phase !== "bidding" || index === peekIdx) return;
+    const second = extraFlash && !!flash;
+    if (!flashMode || (flash && !second) || busy || phase !== "bidding" || index === peekIdx || index === flash?.index) return;
     setFlashMode(false);
     setBusy(true);
     try {
-      const r = await post<{ index: number; glimpse: string; clue: string; stateToken: string }>({ mode: "flash", stateToken: tokenRef.current, index });
+      const r = await post<{ index: number; glimpse: string; clue: string; stateToken: string }>({ mode: "flash", stateToken: tokenRef.current, index, extra: second });
       tokenRef.current = r.stateToken;
-      setFlash({ index: r.index, glimpse: r.glimpse, clue: r.clue });
+      if (second) { setFlash2({ index: r.index, glimpse: r.glimpse, clue: r.clue }); setExtraFlash(false); }
+      else setFlash({ index: r.index, glimpse: r.glimpse, clue: r.clue });
       sfx.pop();
     } catch { /* flashlight flickered out: no clue */ }
     finally { setBusy(false); }
@@ -255,7 +276,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       {/* The storage unit */}
       <StorageUnit
         box={container} label={label} count={count} peekIdx={peekIdx} peek={peek} door={door} phase={phase}
-        flash={flash} flashMode={flashMode} onShine={shine}
+        flash={flash} flash2={flash2} flashMode={flashMode} canShineMore={extraFlash} onShine={shine}
         items={phase === "open" && result ? result.items : null} shown={shown}
         locked={phase === "sold" && !lockCut}
       />
@@ -309,7 +330,8 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       {phase === "bidding" && (
         <>
           {/* High bid and countdown */}
-          <div className="panel !rounded-3xl bg-gradient-to-b from-stone-800 to-stone-900 p-3 flex items-center gap-3">
+          <div className={`relative panel !rounded-3xl p-3 flex items-center gap-3 transition-colors ${frozen ? "bg-gradient-to-b from-sky-300 to-sky-600" : "bg-gradient-to-b from-stone-800 to-stone-900"}`}>
+            {frozen && <span className="absolute right-3 top-2 text-2xl animate-pop">🧊 +5s</span>}
             <div className="relative w-16 h-16 shrink-0">
               <svg viewBox="0 0 36 36" className="w-16 h-16 -rotate-90">
                 <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="3.5" />
@@ -326,11 +348,11 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
           </div>
 
           <button
-            className={`rounded-2xl border-[3px] border-stone-900 px-3 py-2 text-sm font-black flex items-center justify-center gap-2 transition ${flash ? "bg-stone-700 text-stone-400" : flashMode ? "bg-yellow-200 text-stone-900 animate-pulse" : "bg-stone-900 text-yellow-200"}`}
-            disabled={!!flash || busy}
+            className={`rounded-2xl border-[3px] border-stone-900 px-3 py-2 text-sm font-black flex items-center justify-center gap-2 transition ${flashMode ? "bg-yellow-200 text-stone-900 animate-pulse" : flash ? "bg-stone-700 text-stone-400" : flashMode ? "bg-yellow-200 text-stone-900 animate-pulse" : "bg-stone-900 text-yellow-200"}`}
+            disabled={(!!flash && !extraFlash) || busy}
             onClick={() => { sfx.tap(); setFlashMode((m) => !m); }}
           >
-            🔦 {flash ? "Flashlight used" : flashMode ? "Tap a dark box to shine on it" : "Use your flashlight (1 left)"}
+            🔦 {flashMode ? "Tap a dark box to shine on it" : flash ? "Flashlight used" : "Use your flashlight (1 left)"}
           </button>
           <div className="grid grid-cols-3 gap-2">
             <button className="btn-icon bg-emerald-400 text-emerald-950" disabled={busy || highBy === "player" || !canBid1} onClick={() => bid(high + step)}>
@@ -343,6 +365,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
               <span className="text-xl">🙅</span>{highBy === "player" ? "Hold" : "Let go"}
             </button>
           </div>
+          <PowerBar powers={powers} where="auction" onUse={usePower} disabled={busy} used={{ flash: !flash || !!flash2 || extraFlash }} />
           
         </>
       )}
@@ -374,9 +397,10 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
 
 // A storage unit with a roll-up door. Before the auction you can only see in from the
 // doorway: one item is visible, the rest are dark boxes you can shine a flashlight on.
-function StorageUnit({ box, label, count, peekIdx, peek, door, phase, flash, flashMode, onShine, items, shown, locked }: {
+function StorageUnit({ box, label, count, peekIdx, peek, door, phase, flash, flash2, flashMode, canShineMore, onShine, items, shown, locked }: {
   box: ContainerType; label: string; count: number; peekIdx: number; peek: { emoji: string; name: string } | null; door: number; phase: string;
-  flash: { index: number; glimpse: string; clue: string } | null; flashMode: boolean; onShine: (i: number) => void;
+  flash: { index: number; glimpse: string; clue: string } | null; flash2: { index: number; glimpse: string; clue: string } | null;
+  flashMode: boolean; canShineMore: boolean; onShine: (i: number) => void;
   items: CrateItem[] | null; shown: number; locked: boolean;
 }) {
   const unitNo = 10 + (label.length * 7) % 80;
@@ -401,8 +425,8 @@ function StorageUnit({ box, label, count, peekIdx, peek, door, phase, flash, fla
               const item = items?.[i];
               const revealed = !!item && i < shown;
               const isPeek = i === peekIdx;
-              const isFlash = flash?.index === i;
-              const canShine = flashMode && !flash && !isPeek;
+              const isFlash = flash?.index === i || flash2?.index === i;
+              const canShine = flashMode && (!flash || canShineMore) && !isPeek && !isFlash;
               return (
                 <button
                   key={i}
@@ -435,8 +459,12 @@ function StorageUnit({ box, label, count, peekIdx, peek, door, phase, flash, fla
             )}
           </div>
           {flash && !open && phase === "bidding" && (
-            <div className="absolute top-2 inset-x-2 z-20 rounded-xl bg-yellow-100 text-stone-900 text-xs font-bold leading-snug px-2 py-1.5 shadow-lg animate-pop text-center border-2 border-stone-900">
-              🔦 Box {flash.index + 1}: {flash.glimpse}. <i className="font-semibold">&ldquo;{flash.clue}&rdquo;</i>
+            <div className="absolute top-2 inset-x-2 z-20 flex flex-col gap-1">
+              {[flash, flash2].filter(Boolean).map((f) => (
+                <div key={f!.index} className="rounded-xl bg-yellow-100 text-stone-900 text-xs font-bold leading-snug px-2 py-1 shadow-lg animate-pop text-center border-2 border-stone-900">
+                  🔦 Box {f!.index + 1}: {f!.glimpse}. <i className="font-semibold">&ldquo;{f!.clue}&rdquo;</i>
+                </div>
+              ))}
             </div>
           )}
           {phase === "sold" && (

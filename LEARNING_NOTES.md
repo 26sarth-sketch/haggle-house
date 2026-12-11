@@ -229,3 +229,14 @@ There's no database for game state. The server encrypts each customer's secrets 
 - **Jackpots:** a rare treasure (dinosaur fossil or jewelled crown, worth 3,200 to 6,000) can replace one item in a container. Opening it plays a gold "JACKPOT!" banner. If a rival won the container, it says "Missed a jackpot!" instead. The doorway peek never shows the jackpot, so it stays a surprise.
 - **Still fair:** the game code (seeded random numbers) decides what's inside and whether there's a jackpot. The AI only sets how hard the rivals bid.
 - **Art:** 13 more Gemini paintings (10 items and 3 doors), made the same safe way. I dropped two: a handbag that looked too much like a famous brand, and a statue that came out as a religious figure.
+
+## Power-ups, lucky wheel and streaks (12 Dec 2026)
+- **4 power-ups** (`components/Powers.tsx`). You start each game with 1 X-Ray, 1 Charm and 1 Freeze.
+  - 🔬 **X-Ray** (shop, sellers only): tells you for certain whether the item is fake. The server checks the sealed item and returns only `isFake` (`mode: "xray"` in `/api/customer`).
+  - 💬 **Charm** (shop): the customer goes 10% further on price and stays one round longer. The server saves `charmed: true` inside the sealed haggle token, and the AI agent is then given the softer secret limit. So Gemini really does become more flexible, and the rule checker uses the same limit.
+  - 🔦 **Flashlight+** (auction): a second flashlight look. The server allows 2 looks only when this is used.
+  - 🧊 **Freeze** (auction): adds 5 seconds to the countdown.
+- **Daily Lucky Wheel:** one free spin every morning on the day screen. It can land on a power-up, coins (+100, +300, +600) or +150 score.
+- **Deal streaks:** every good deal in a row (buying a genuine item, or selling at a profit) adds to your 🔥 streak. Every 3 in a row pays a free power-up and bonus points. Buying a fake or selling at a loss breaks it.
+- **Viva line:** "Power-ups change what the AI agent is told, not just the screen. Charm lowers the secret limit the Customer agent sees, so Gemini itself bargains differently."
+- **Honest limitation:** power-up counts live on the phone, so a determined cheater could edit them. That's fine for a single-player game. The item's value and fake status never leave the server.

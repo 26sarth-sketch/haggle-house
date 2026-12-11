@@ -3,6 +3,7 @@
 // It never knows the secret values; it only shows what the server sends back.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ItemArt } from "./Art";
+import { LuckyWheel, PowerBar, POWER_INFO, START_POWERS, randomPower, type PowerKey, type Powers, type Prize } from "./Powers";
 import Face, { type Mood } from "./Face";
 import Auction, { type AuctionResult } from "./Auction";
 import { loadMuted, setMuted as saveMuted, sfx } from "@/lib/sound";
@@ -43,6 +44,8 @@ interface Haggle {
   done: boolean;
   firstOffer?: number;
   outcome?: "deal" | "walk";
+  xray?: boolean; // X-Ray result: true = fake
+  charmed?: boolean;
 }
 
 type Screen = "welcome" | "loading" | "dayIntro" | "auction" | "shop" | "dayEnd" | "gameOver";
@@ -95,6 +98,10 @@ export default function Game() {
   const [finalScore, setFinalScore] = useState(0);
   const [errorMsg, setErrorMsg] = useState("");
   const historyRef = useRef<HaggleRecord[]>([]);
+  const [powers, setPowers] = useState<Powers>(START_POWERS);
+  const [streak, setStreak] = useState(0);
+  const [spun, setSpun] = useState(false);
+  const [streakPop, setStreakPop] = useState<string | null>(null);
 
   useEffect(() => {
     setBest(Number(localStorage.getItem("hh_best") || 0));
@@ -146,6 +153,7 @@ export default function Game() {
     const begin = START_CASH + levelFor(xp).startBonus; // shop-level perk: more starting cash
     setStartCash(begin); setXpGain(null);
     setDay(1); setCash(begin); setStrikes(0); setBonus(0); setShelf([]);
+    setPowers(START_POWERS); setStreak(0);
     setStats({ fakesBought: 0, fakesSpotted: 0, deals: 0, auctionsWon: 0 });
     await loadDay(1, s, sid, name, { cash: begin, profit: 0, strikes: 0, fakesBought: 0, fakesSpotted: 0, deals: 0 });
   }
@@ -163,6 +171,7 @@ export default function Game() {
       setCustomers(res.customers);
       setIdx(-1);
       setDay(d);
+      setSpun(false);
       setScreen("dayIntro");
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : "Could not load the day");
@@ -225,6 +234,61 @@ export default function Game() {
   const cashRef = () => cashRefValue.current;
 
   // ---------- Player actions ----------
+  // ---------- Power-ups, lucky wheel and streaks ----------
+  function addPower(k: PowerKey, n = 1) { setPowers((p) => ({ ...p, [k]: p[k] + n })); }
+  function spendPower(k: PowerKey): boolean {
+    if (powers[k] <= 0) return false;
+    setPowers((p) => ({ ...p, [k]: p[k] - 1 }));
+    return true;
+  }
+  function onPrize(p: Prize, label: string) {
+    setTimeout(() => setSpun(true), 2200); // let the player see where it landed
+    if (p.kind === "power") addPower(p.power);
+    else if (p.kind === "cash") setCash((c) => c + p.amount);
+    else setBonus((b) => b + p.amount);
+    flash(`🎡 You won ${label}!`, "good");
+  }
+  // A good deal (bought genuine, or sold at a profit) grows your streak; every 3 in a row pays out.
+  function goodDeal(good: boolean) {
+    if (!good) { if (streak >= 2) flash(`💔 Streak of ${streak} broken`, "bad"); setStreak(0); return; }
+    const n = streak + 1;
+    setStreak(n);
+    if (n % 3 === 0) {
+      const k = randomPower();
+      addPower(k);
+      const extra = 50 * n;
+      setBonus((b) => b + extra);
+      setStreakPop(`🔥 ${n} IN A ROW! +${extra} ⭐ and ${POWER_INFO[k].icon} ${POWER_INFO[k].name}`);
+      sfx.win();
+      setTimeout(() => setStreakPop(null), 2600);
+    }
+  }
+  async function usePower(k: PowerKey) {
+    if (!haggle || haggle.done || busy) return;
+    if (k === "xray") {
+      if (haggle.customer.role !== "seller" || haggle.xray !== undefined || !spendPower("xray")) return;
+      setBusy(true);
+      try {
+        const r = await post<{ isFake: boolean }>("/api/customer", { mode: "xray", token: haggle.customer.token, sessionId, player, day });
+        sfx.whoosh();
+        setHaggle((h) => h && { ...h, xray: r.isFake, transcript: [...h.transcript, { who: "player", text: "🔬 *scans the item with X-Ray specs*" }] });
+        flash(r.isFake ? "🔬 X-Ray: it's a FAKE!" : "🔬 X-Ray: it's GENUINE", r.isFake ? "bad" : "good");
+      } catch (e) { addPower("xray"); flash(e instanceof Error ? e.message : "X-Ray failed", "bad"); }
+      finally { setBusy(false); }
+    }
+    if (k === "charm") {
+      if (haggle.charmed || !spendPower("charm")) return;
+      setBusy(true);
+      try {
+        const r = await post<{ stateToken: string; reply: string }>("/api/customer", { mode: "charm", token: haggle.customer.token, itemToken: haggle.shelfItem?.token, stateToken: haggle.stateToken, sessionId, player, day });
+        sfx.coin();
+        setHaggle((h) => h && { ...h, charmed: true, stateToken: r.stateToken, transcript: [...h.transcript, { who: "player", text: "💬 *turns on the charm*" }, { who: "customer", text: r.reply }] });
+        flash("💬 Charmed! They'll give you a better price", "good");
+      } catch (e) { addPower("charm"); flash(e instanceof Error ? e.message : "Charm failed", "bad"); }
+      finally { setBusy(false); }
+    }
+  }
+
   function inspect() {
     if (!haggle || haggle.inspected) return;
     sfx.pop();
@@ -285,6 +349,7 @@ export default function Game() {
         setShelf((sh) => [...sh, item]);
         record("deal", res.reveal.isFake);
         setReveal({ emoji: haggle.item.emoji, name: haggle.item.name, fake: res.reveal.isFake, value: res.reveal.trueValue, kind: "bought" });
+        goodDeal(!res.reveal.isFake);
         if (res.reveal.isFake) {
           const ns = strikes + 1;
           setStrikes(ns);
@@ -303,6 +368,7 @@ export default function Game() {
         const gain = res.price - haggle.shelfItem.paid;
         setShelf((sh) => sh.filter((s) => s.token !== haggle.shelfItem!.token));
         record("deal");
+        goodDeal(gain > 0);
         flash(`💰 Sold! ${gain >= 0 ? "+" : ""}${fmt(gain)} profit`, gain >= 0 ? "good" : "bad");
       }
     } catch (e) {
@@ -417,6 +483,7 @@ export default function Game() {
               </div>
               <p className="text-[11px] text-amber-400 text-center mt-1">📦 brings an item · 💰 wants to buy</p>
             </div>
+            {!spun && <LuckyWheel onPrize={onPrize} />}
             <ThinkingPanel title="Market Master set today's difficulty" info={{ reasoning: plan.reasoning, trace: plan.trace, source: plan.source, error: plan.error }} open={showThinking} setOpen={setShowThinking} />
             <button className="btn-primary" onClick={() => { sfx.gavel(); setScreen("auction"); }}>🔨 Go to the morning auction</button>
           </div>
@@ -429,6 +496,7 @@ export default function Game() {
               key={`${seed}-${day}`} day={day} seed={seed} sessionId={sessionId} player={player} history={historyRef.current} cash={cash} demo={isDemo()}
               renderThinking={(title, info) => <ThinkingPanel title={title} info={info} open={showThinking} setOpen={setShowThinking} />}
               onDone={onAuctionDone}
+              powers={powers} spendPower={spendPower}
             />
           </>
         )}
@@ -437,9 +505,23 @@ export default function Game() {
           <>
             <Hud day={day} cash={cash} profit={profit} score={score} strikes={strikes} muted={muted} onMute={toggleMute} level={shopLevel} />
             <CustomerQueue customers={customers} idx={idx} />
+            {streak >= 2 && (
+              <div key={streak} className="self-center -my-1 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 border-[3px] border-stone-900 px-3 py-0.5 text-sm font-black text-white animate-pop shadow-[0_3px_0_#1c1917]">🔥 {streak}-deal streak{streak % 3 === 2 ? " · 1 more for a reward!" : ""}</div>
+            )}
+            {streakPop && (
+              <div className="fixed inset-x-0 top-1/3 z-50 flex justify-center pointer-events-none">
+                <div className="mx-4 rounded-3xl border-[4px] border-stone-900 bg-gradient-to-b from-yellow-300 to-orange-500 px-5 py-4 text-center font-display text-xl text-stone-900 animate-pop shadow-[0_6px_0_#1c1917]">{streakPop}</div>
+              </div>
+            )}
 
             {haggle ? (
-              <HaggleView level={shopLevel} haggle={haggle} offer={offer} setOffer={setOffer} cash={cash} busy={busy} onInspect={inspect} onOffer={makeOffer} onPass={passCustomer} />
+              <>
+                <HaggleView level={shopLevel} haggle={haggle} offer={offer} setOffer={setOffer} cash={cash} busy={busy} onInspect={inspect} onOffer={makeOffer} onPass={passCustomer} />
+                {!haggle.done && (
+                  <PowerBar powers={powers} where="shop" onUse={usePower} disabled={busy}
+                    used={{ xray: haggle.customer.role !== "seller" || haggle.xray !== undefined, charm: !!haggle.charmed }} />
+                )}
+              </>
             ) : (
               <div className="py-20 text-center"><div className="text-6xl animate-bounce">🚶</div><p className="text-amber-200 text-sm mt-2">{busy ? "Someone's walking in…" : ""}</p></div>
             )}
@@ -735,6 +817,9 @@ function HaggleView({ level, haggle, offer, setOffer, cash, busy, onInspect, onO
             <div className={`shine text-6xl w-20 h-20 flex items-center justify-center rounded-2xl rarity-${rarity}`}><ItemArt emoji={haggle.item.emoji} className="w-[70px] h-[70px]" /></div>
             <span className={`absolute -bottom-2 left-1/2 -translate-x-1/2 font-display text-[10px] px-1.5 rounded border-2 border-stone-900 whitespace-nowrap ${RARITY_LABEL[rarity].color}`}>{RARITY_LABEL[rarity].text}</span>
             {haggle.inspected && isSeller && <span className="absolute -top-2 -right-2 text-2xl">🔍</span>}
+            {haggle.xray !== undefined && (
+              <span className={`absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border-2 border-stone-900 px-1.5 text-[10px] font-black animate-pop ${haggle.xray ? "bg-rose-500 text-white" : "bg-emerald-400 text-stone-900"}`}>{haggle.xray ? "❌ FAKE" : "✅ REAL"}</span>
+            )}
           </div>
           <div className="flex-1 min-w-0">
             <p className="font-display text-lg text-amber-50 leading-tight drop-shadow">{haggle.item.name}</p>

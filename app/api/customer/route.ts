@@ -17,6 +17,7 @@ interface HaggleState {
   standing: number;
   round: number;
   done: boolean;
+  charmed?: boolean; // the Charm power-up was used: the customer softens a little
 }
 
 export async function POST(req: Request) {
@@ -30,7 +31,6 @@ export async function POST(req: Request) {
     return Response.json({ error: "Invalid or tampered game data" }, { status: 400 });
   }
   const isSeller = customer.role === "seller";
-  const limit = isSeller ? customer.floor! : buyerCeiling(item, customer.generosity!);
 
   let state: HaggleState;
   try {
@@ -41,6 +41,21 @@ export async function POST(req: Request) {
   }
 
   const mode = String(body.mode || "offer");
+  // POWER-UP Charm: sellers will go 10% lower, buyers 10% higher, and patience lasts one extra round.
+  const baseLimit = isSeller ? customer.floor! : buyerCeiling(item, customer.generosity!);
+  const limit = state.charmed ? Math.round(isSeller ? baseLimit * 0.9 : baseLimit * 1.1) : baseLimit;
+
+  // POWER-UP X-Ray: tells the player for certain whether a seller's item is fake.
+  if (mode === "xray") {
+    if (!isSeller) return Response.json({ error: "X-Ray only works on items you are buying" }, { status: 400 });
+    await logEvent("ai_decision", { player: body.player, sessionId: body.sessionId, day: body.day, customer: customer.persona.name, mode: "xray" });
+    return Response.json({ isFake: item.isFake });
+  }
+  if (mode === "charm") {
+    if (state.done || state.charmed) return Response.json({ error: "Can't charm this customer now" }, { status: 400 });
+    state.charmed = true;
+    return Response.json({ stateToken: seal(state), reply: `${customer.persona.name} smiles. "Oh, you're nice. Fine, I'll be a bit more flexible."` });
+  }
 
   // A buyer walks in and makes an opening bid.
   if (mode === "open") {
@@ -65,7 +80,7 @@ export async function POST(req: Request) {
 
   const ctx: HaggleContext = {
     role: customer.role, offer, standing: state.standing, round: state.round + 1,
-    patience: customer.patience, limit,
+    patience: customer.patience + (state.charmed ? 1 : 0), limit,
   };
   const history: HaggleRecord[] = Array.isArray(body.history) ? body.history.slice(-20) : [];
   const transcript: ChatLine[] = Array.isArray(body.transcript) ? body.transcript.slice(-6) : [];
@@ -106,6 +121,7 @@ export async function POST(req: Request) {
     standing: decision.action === "counter" ? decision.price : state.standing,
     round: ctx.round,
     done: decision.action !== "counter",
+    charmed: state.charmed,
   };
 
   // If the rule check changed the price, make the spoken reply say the corrected price too.

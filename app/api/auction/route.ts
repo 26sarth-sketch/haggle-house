@@ -20,7 +20,7 @@ interface AuctionState {
   bids: number;
   done: boolean;
   reasoning: string;
-  flashUsed?: boolean;
+  flashes?: number; // flashlight uses so far (1 free, +1 with the Extra Flashlight power-up)
 }
 
 // What the flashlight shows: a vague glimpse of one box, never its value.
@@ -120,11 +120,12 @@ export async function POST(req: Request) {
   if (mode === "flash") {
     // One flashlight per auction: a glimpse of one unseen box.
     const index = Math.round(Number(body.index));
-    if (state.flashUsed) return Response.json({ error: "Flashlight already used" }, { status: 400 });
+    const allowed = body.extra === true ? 2 : 1;
+    if ((state.flashes ?? 0) >= allowed) return Response.json({ error: "Flashlight already used" }, { status: 400 });
     if (!Number.isInteger(index) || index < 0 || index >= state.lot.items.length || index === peekIndex(state.lot)) {
       return Response.json({ error: "Pick a box you can't already see" }, { status: 400 });
     }
-    state.flashUsed = true;
+    state.flashes = (state.flashes ?? 0) + 1;
     const it = state.lot.items[index];
     return Response.json({ index, glimpse: GLIMPSE[it.category] ?? "Hard to tell", clue: it.visibleClue, stateToken: seal(state) });
   }
