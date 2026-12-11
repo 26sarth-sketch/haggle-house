@@ -197,3 +197,9 @@ There's no database for game state. The server encrypts each customer's secrets 
 - **Perks:** each level adds starting cash (+250 per level) and changes the shop's look: wall colour, gold trim and decorations. A "SHOP UPGRADED!" celebration pops up on level-up.
 - **Why it matters for marks:** it gives players a reason to replay (retention), which shows up in the usage numbers for Milestone 4.
 - **Graphics:** drawn SVG scenes (`components/Scenes.tsx`): a shop front with an awning and sign, an auction yard with storage units and bunting, and shelves behind the counter. Chunky cartoon font (Lilita One), outlined 3D buttons, and item **rarity frames** (Common, Rare, Epic, Legendary) based on how valuable an item *looks*, so a fake can still glow "Legendary". That's the con.
+
+## Painted scenes made with Gemini (11 Dec 2026)
+- **What:** 5 painted, semi-realistic backgrounds in `public/scenes/`: shop front, shop interior, auction yard, inside a storage unit (shown when the crate opens) and the night street (day end and game over).
+- **How they were made:** with Google's Gemini image model (`google/gemini-3.1-flash-image`, through OpenRouter and Mesa's key). The key stayed on Vercel: a temporary, password-protected server route generated the images, and it was then deleted. The prompts asked for "no people, no text, no logos", so the cartoon characters sit on top cleanly.
+- **Why it's original:** the scenes are inspired by the storage-auction genre, but they're our own generated art. No art, characters or logos from any existing game.
+- **Viva line:** "Gemini doesn't just play the characters. It also painted the world they live in."

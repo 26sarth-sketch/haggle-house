@@ -58,39 +58,11 @@ export function ShopFront({ children }: { children?: ReactNode }) {
   );
 }
 
-// The auction yard: storage units with roll-up doors, bunting, sun.
-export function AuctionYard({ children }: { children?: ReactNode }) {
+// The auction yard: a painted scene (generated with Gemini) behind the auction.
+export function AuctionYard({ children, scene = "/scenes/auction-yard.jpg" }: { children?: ReactNode; scene?: string }) {
   return (
-    <div className="relative rounded-3xl overflow-hidden border-[3px] border-stone-900" style={{ boxShadow: "0 5px 0 rgba(0,0,0,0.45)" }}>
-      <svg viewBox="0 0 360 220" className="absolute inset-0 w-full h-full" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <defs>
-          <linearGradient id="ysky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#7dd3fc" /><stop offset="1" stopColor="#e0f2fe" /></linearGradient>
-        </defs>
-        <rect width="360" height="220" fill="url(#ysky)" />
-        <circle cx="50" cy="34" r="20" fill="#fde047" />
-        <ellipse cx="250" cy="30" rx="34" ry="10" fill="#fff" opacity="0.9" />
-        <ellipse cx="275" cy="24" rx="20" ry="9" fill="#fff" opacity="0.9" />
-        {/* storage units */}
-        {[0, 1, 2, 3].map((i) => (
-          <g key={i} transform={`translate(${-10 + i * 95} 70)`}>
-            <rect width="90" height="100" fill="#f97316" stroke="#1c1917" strokeWidth="3" />
-            <rect x="8" y="12" width="74" height="88" fill={i === 1 ? "#1c1917" : "#d1d5db"} stroke="#1c1917" strokeWidth="2.5" />
-            {i !== 1 && Array.from({ length: 8 }, (_, k) => <path key={k} d={`M8 ${22 + k * 10} H82`} stroke="#9ca3af" strokeWidth="2" />)}
-            <rect x="30" y="2" width="30" height="8" rx="2" fill="#fff" stroke="#1c1917" strokeWidth="1.5" />
-            <text x="45" y="9" textAnchor="middle" fontSize="7" fontFamily="var(--font-display)">{`#${24 + i}`}</text>
-          </g>
-        ))}
-        {/* bunting */}
-        <path d="M0 58 Q180 82 360 58" fill="none" stroke="#1c1917" strokeWidth="2" />
-        {Array.from({ length: 12 }, (_, i) => {
-          const x = 10 + i * 30;
-          const y = 58 + Math.sin((i / 11) * Math.PI) * 12;
-          return <path key={i} d={`M${x} ${y} L${x + 16} ${y + 1} L${x + 8} ${y + 16} Z`} fill={["#e63946", "#ffd54f", "#2a9d8f", "#7b4fa0"][i % 4]} stroke="#1c1917" strokeWidth="1.5" />;
-        })}
-        {/* ground */}
-        <rect y="168" width="360" height="52" fill="#a8a29e" />
-        <path d="M0 168 H360" stroke="#1c1917" strokeWidth="3" />
-      </svg>
+    <div className="relative rounded-3xl overflow-hidden border-[3px] border-stone-900 bg-cover transition-[background-image] duration-700" style={{ boxShadow: "0 5px 0 rgba(0,0,0,0.45)", backgroundImage: `url(${scene})`, backgroundPosition: "center 55%" }}>
+      <div className="absolute inset-0 bg-gradient-to-b from-black/0 via-black/0 to-black/25" />
       <div className="relative">{children}</div>
     </div>
   );

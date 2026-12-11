@@ -174,7 +174,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         <h2 className="game-title text-3xl -rotate-1">🔨 Morning Auction</h2>
       </div>
 
-      <AuctionYard>
+      <AuctionYard scene={phase === "open" ? "/scenes/storage-inside.jpg" : "/scenes/auction-yard.jpg"}>
       <div className="p-3 flex flex-col gap-2">
       {/* Auctioneer */}
       <div className="flex items-end gap-2">

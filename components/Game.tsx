@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Face, { type Mood } from "./Face";
 import Auction, { type AuctionResult } from "./Auction";
 import { loadMuted, setMuted as saveMuted, sfx } from "@/lib/sound";
-import { ShopFront, ShopShelves } from "./Scenes";
 import { RARITY_LABEL, rarityFor } from "@/lib/rarity";
 import { LEVELS, levelFor, levelProgress, nextLevel, xpForGame, type ShopLevel, type XpBreakdown } from "@/lib/levels";
 
@@ -375,8 +374,12 @@ export default function Game() {
 
   // ---------- Rendering ----------
   return (
-    <main className="min-h-dvh bg-shop text-amber-50 flex justify-center">
-      <div className={`w-full max-w-md px-3 py-4 flex flex-col gap-3 ${shake ? "animate-shake" : ""}`}>
+    <main className="relative min-h-dvh bg-shop text-amber-50 flex justify-center">
+      <div className="fixed inset-0 -z-0 pointer-events-none">
+        <div className="absolute inset-0 bg-cover bg-center transition-[background-image] duration-700" style={{ backgroundImage: `url(${SCENE_FOR[screen]})` }} />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/55 to-black/80" />
+      </div>
+      <div className={`relative w-full max-w-md px-3 py-4 flex flex-col gap-3 ${shake ? "animate-shake" : ""}`}>
         {screen === "welcome" && <Welcome xp={xp} player={player} setPlayer={setPlayer} best={best} onStart={() => { sfx.register(); startGame(); }} error={errorMsg} muted={muted} onMute={toggleMute} />}
 
         {screen === "loading" && (
@@ -478,6 +481,16 @@ export default function Game() {
 }
 
 // ---------- Visual constants ----------
+// Painted backgrounds, generated with Google's Gemini image model (see LEARNING_NOTES.md).
+const SCENE_FOR: Record<Screen, string> = {
+  welcome: "/scenes/shop-front.jpg",
+  loading: "/scenes/shop-front.jpg",
+  dayIntro: "/scenes/shop-front.jpg",
+  auction: "/scenes/auction-yard.jpg",
+  shop: "/scenes/shop-interior.jpg",
+  dayEnd: "/scenes/night-street.jpg",
+  gameOver: "/scenes/night-street.jpg",
+};
 const DAY_ICON = ["", "🌤️", "⛅", "⛈️"];
 const DAY_TITLE = ["", "Opening day", "Getting busy", "Forgery season"];
 const TOOL_ICON: Record<string, { icon: string; label: string }> = {
@@ -605,11 +618,12 @@ function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute }:
   return (
     <div className="flex flex-col gap-4 py-1 animate-pop">
       <div className="relative rounded-3xl overflow-hidden border-[3px] border-stone-900" style={{ boxShadow: "0 6px 0 rgba(0,0,0,0.5)" }}>
-        <ShopFront>
+        <div className="relative h-72 bg-cover" style={{ backgroundImage: "url(/scenes/shop-front.jpg)", backgroundPosition: "center 35%" }}>
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/40" />
           <div className="absolute bottom-1 inset-x-0 flex justify-center items-end -space-x-3">
-            {["rose", "vinnie", "hank", "tiffany", "cordelia"].map((k, i) => <Face key={k} k={k} mood={i === 1 ? "smug" : "happy"} size={i === 2 ? 70 : 56} className="drop-shadow-lg" />)}
+            {["rose", "vinnie", "hank", "tiffany", "cordelia"].map((k, i) => <Face key={k} k={k} mood={i === 1 ? "smug" : "happy"} size={i === 2 ? 76 : 60} className="drop-shadow-[0_6px_6px_rgba(0,0,0,0.6)]" />)}
           </div>
-        </ShopFront>
+        </div>
         <button className="absolute top-2 left-2 w-9 h-9 rounded-full bg-black/50 text-lg" onClick={onMute} aria-label={muted ? "Sound on" : "Mute"}>{muted ? "🔇" : "🔊"}</button>
       </div>
       <div className="text-center -mt-1">
@@ -681,8 +695,9 @@ function HaggleView({ level, haggle, offer, setOffer, cash, busy, onInspect, onO
   return (
     <section className="rounded-3xl overflow-hidden shadow-2xl animate-pop border-2 border-amber-900/70">
       {/* The scene: shop wall with the customer */}
-      <div className="px-4 pt-3 pb-0 relative overflow-hidden" style={{ background: `repeating-linear-gradient(90deg, rgba(0,0,0,0.08) 0 2px, transparent 2px 48px), ${level.wall}` }}>
-        <ShopShelves />
+      <div className="px-4 pt-3 pb-0 relative overflow-hidden bg-cover" style={{ backgroundImage: "url(/scenes/shop-interior.jpg)", backgroundPosition: "center 30%" }}>
+        <div className="absolute inset-0 mix-blend-multiply opacity-40" style={{ background: level.wall }} />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/10 to-black/30" />
         <div className="absolute inset-x-0 top-14 flex justify-between px-2 pointer-events-none opacity-90">
           {level.decor.map((d, i) => <span key={i} className={`text-2xl ${i % 2 ? "mt-6" : ""}`}>{d}</span>)}
         </div>
