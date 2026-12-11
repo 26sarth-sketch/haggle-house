@@ -178,3 +178,16 @@ There's no database for game state. The server encrypts each customer's secrets 
 - **Validator caught a real mistake:** Hank countered 675, which is below the rules' minimum step, so the rule check moved it to 680. The reply text now shows the corrected price too.
 - **Fix made after testing:** the "AI thinking" panel was showing the customer's secret limit and fake status mid-haggle, which would let players cheat. Now that reasoning stays hidden until the haggle ends. Add `?demo=1` to the URL to show it live for the Loom video.
 - **Wrong-key test:** the game switched to the backup rules and logged "API key problem". It never crashed.
+
+## The morning auction (added 11 Dec 2026)
+- **What:** each day starts with an auction for a mystery crate (3 items, some may be junk, 1 visible through a gap). You bid against 3 AI rivals: Big Bruno (aggressive), Penny Pam (careful) and Duchess Dot (rich, stubborn). A 6-second countdown runs: "Going once… going twice… SOLD!"
+- **Where the AI is:** a third agent, the **Auctioneer** (`lib/ai/auctioneerAgent.ts`). Before the auction it calls tools (`get_crate_truth`, `get_rivals`, `recall_player_history`, `search_knowledge`), then `set_rival_bids` to secretly choose how high each rival will go, plus the hype line.
+- **Why rivals answer instantly:** Gemini decides the rivals' strategy *once*, at the start. The live bidding uses those secret limits, so nobody waits 3 seconds for an AI call in the middle of a countdown.
+- **Engine rules (validator):** rival limits are clamped between 35% and about 105–115% of the crate's true value (higher each day), so the auction gets harder but never impossible (`lib/game/auction.ts`).
+- **Fallback:** if Gemini fails, a formula sets the rivals (Bruno about 85–100%, Pam about 50–70%, Dot about 70–95% of the true value).
+- **Viva line:** "Gemini plans the rivals' strategy like a coach before a match; the engine referees the live bidding."
+
+## Visual upgrade (11 Dec 2026)
+- **Cartoon faces** (`components/Face.tsx`): every character is drawn in SVG code, no image files. The expression changes with mood: happy, neutral, annoyed, angry, thinking, smug. The customer's face gets angrier as their patience runs out.
+- **Money effects:** cash rolls up and down, coins burst when you earn, and a +/− amount floats up.
+- **Sound** (`lib/sound.ts`): generated in the browser (cash register, gavel, buzzer, coin). There's a mute button 🔊 at the top.

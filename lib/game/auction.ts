@@ -1,0 +1,100 @@
+// THE AUCTION ROUND: each morning a mystery crate is auctioned.
+// The engine decides what is really inside and caps how high rivals may bid.
+// The Auctioneer AI agent chooses each rival's secret maximum (within those caps).
+import { CATALOG } from "./catalog";
+import { makeRng, type ItemTruth } from "./engine";
+
+export interface Rival {
+  key: string;
+  name: string;
+  style: string;
+  look: "bruno" | "pam" | "dot";
+}
+
+export const RIVALS: Rival[] = [
+  { key: "bruno", name: "Big Bruno", style: "loud, aggressive, bids fast and big, hates losing", look: "bruno" },
+  { key: "pam", name: "Penny Pam", style: "careful, counts every coin, drops out early if it gets pricey", look: "pam" },
+  { key: "dot", name: "Duchess Dot", style: "rich and stubborn, bids slowly but goes high for shiny things", look: "dot" },
+];
+
+const JUNK: Omit<ItemTruth, "trueValue">[] = [
+  { key: "socks", name: "Box of old socks", emoji: "🧦", category: "junk", claimedValue: 0, isFake: false, visibleClue: "Smells funny", hiddenClue: "Definitely just socks" },
+  { key: "lamp", name: "Broken lamp", emoji: "💡", category: "junk", claimedValue: 0, isFake: false, visibleClue: "Wobbly", hiddenClue: "Wiring is fried" },
+  { key: "mug", name: "Chipped mug", emoji: "☕", category: "junk", claimedValue: 0, isFake: false, visibleClue: "Says 'World's Best Dad'", hiddenClue: "Big crack" },
+];
+
+const LABELS = [
+  "From a retired musician's attic",
+  "Unclaimed storage locker #27",
+  "A collector's house clearance",
+  "Lost luggage from the airport",
+  "A rich aunt's garage",
+];
+
+export interface LotTruth {
+  id: string;
+  label: string;
+  items: ItemTruth[];
+  total: number; // the real total value of everything inside
+}
+
+const round10 = (n: number) => Math.max(10, Math.round(n / 10) * 10);
+
+export function generateLot(seed: string, day: number): LotTruth {
+  const rng = makeRng(`${seed}:lot${day}`);
+  const junkCount = day === 1 ? (rng() < 0.4 ? 1 : 0) : day === 2 ? 1 : rng() < 0.5 ? 1 : 2;
+  const items: ItemTruth[] = [];
+  const pool = [...CATALOG];
+  for (let i = 0; i < 3 - junkCount; i++) {
+    const cat = pool.splice(Math.floor(rng() * pool.length), 1)[0];
+    const value = round10(cat.minValue + rng() * (cat.maxValue - cat.minValue)) * 0.6; // crate items are a bit worn
+    items.push({
+      key: cat.key, name: cat.name, emoji: cat.emoji, category: cat.category,
+      claimedValue: round10(value), isFake: false, trueValue: round10(value),
+      visibleClue: cat.neutralClues[0], hiddenClue: cat.realClues[0],
+    });
+  }
+  const junk = [...JUNK];
+  for (let i = 0; i < junkCount; i++) {
+    const j = junk.splice(Math.floor(rng() * junk.length), 1)[0];
+    items.push({ ...j, trueValue: 10 + Math.round(rng() * 2) * 10 });
+  }
+  // shuffle
+  for (let i = items.length - 1; i > 0; i--) {
+    const k = Math.floor(rng() * (i + 1));
+    [items[i], items[k]] = [items[k], items[i]];
+  }
+  return {
+    id: `lot${day}`,
+    label: LABELS[Math.floor(rng() * LABELS.length)],
+    items,
+    total: items.reduce((s, it) => s + it.trueValue, 0),
+  };
+}
+
+// The engine's limits on rival bids: rivals can't bid absurdly, and they get
+// bolder each day (so the auction also gets harder).
+export function rivalBidBand(day: number, total: number) {
+  return { min: round10(total * 0.35), max: round10(total * (1.0 + day * 0.05)) };
+}
+
+export function clampRivalMax(day: number, total: number, value: number) {
+  const { min, max } = rivalBidBand(day, total);
+  return round10(Math.min(max, Math.max(min, Number(value) || min)));
+}
+
+// Built-in formula used if the Auctioneer agent fails.
+export function fallbackRivalMax(day: number, total: number, key: string, seed: string): number {
+  const rng = makeRng(`${seed}:rival${key}${day}`);
+  const base = key === "bruno" ? 0.85 + rng() * 0.15 : key === "pam" ? 0.5 + rng() * 0.2 : 0.7 + rng() * 0.25;
+  return clampRivalMax(day, total, total * (base + (day - 1) * 0.05));
+}
+
+export const openingBid = (total: number) => round10(total * 0.15);
+export const bidStep = (high: number) => (high < 500 ? 20 : high < 1500 ? 50 : 100);
+
+// The peek: you can see one item through a gap in the crate.
+export function peekIndex(lot: LotTruth) {
+  const real = lot.items.findIndex((i) => i.category !== "junk");
+  return real >= 0 ? real : 0;
+}

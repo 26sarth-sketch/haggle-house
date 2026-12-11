@@ -2,10 +2,14 @@
 // THE FRONTEND: everything the player sees and taps on their phone.
 // It never knows the secret values; it only shows what the server sends back.
 import { useEffect, useMemo, useRef, useState } from "react";
+import Face, { type Mood } from "./Face";
+import Auction, { type AuctionResult } from "./Auction";
+import { loadMuted, setMuted as saveMuted, sfx } from "@/lib/sound";
 
 // ---------- Types matching the server's responses ----------
 interface PublicCustomer {
   id: string;
+  key: string;
   role: "seller" | "buyer";
   name: string;
   emoji: string;
@@ -35,9 +39,10 @@ interface Haggle {
   inspected: boolean;
   done: boolean;
   firstOffer?: number;
+  outcome?: "deal" | "walk";
 }
 
-type Screen = "welcome" | "loading" | "dayIntro" | "shop" | "dayEnd" | "gameOver";
+type Screen = "welcome" | "loading" | "dayIntro" | "auction" | "shop" | "dayEnd" | "gameOver";
 
 const START_CASH = 5000;
 const MAX_STRIKES = 3;
@@ -76,6 +81,7 @@ export default function Game() {
   const [ai, setAi] = useState<AIInfo | null>(null);
   const [showThinking, setShowThinking] = useState(false);
   const [reveal, setReveal] = useState<Reveal | null>(null);
+  const [muted, setMutedState] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone: "good" | "bad" | "info" } | null>(null);
   const [shake, setShake] = useState(false);
   const [best, setBest] = useState(0);
@@ -89,10 +95,27 @@ export default function Game() {
     setPlayer(localStorage.getItem("hh_name") || "");
     try { historyRef.current = JSON.parse(localStorage.getItem("hh_history") || "[]"); } catch { historyRef.current = []; }
     setShowThinking(isDemo());
+    setMutedState(loadMuted());
   }, []);
 
   const profit = cash - START_CASH;
   const score = profit + bonus;
+
+  function toggleMute() { const m = !muted; saveMuted(m); setMutedState(m); if (!m) sfx.tap(); }
+  function onAuctionDone(r: AuctionResult) {
+    let newShelf = shelf;
+    if (r.won) {
+      setCash((c) => c - r.price);
+      const items: ShelfItem[] = r.items.filter((i) => !i.junk && i.itemToken).map((i) => ({
+        token: i.itemToken!, name: i.name, emoji: i.emoji, category: i.category, paid: i.paid, isFake: false, trueValue: i.trueValue,
+      }));
+      newShelf = [...shelf, ...items];
+      setShelf(newShelf);
+      setStats((st) => ({ ...st, deals: st.deals + 1 }));
+    }
+    setScreen("shop");
+    nextCustomer(-1, newShelf);
+  }
 
   function flash(text: string, tone: "good" | "bad" | "info" = "info") {
     setToast({ text, tone });
@@ -194,6 +217,7 @@ export default function Game() {
   // ---------- Player actions ----------
   function inspect() {
     if (!haggle || haggle.inspected) return;
+    sfx.pop();
     setHaggle({ ...haggle, inspected: true, transcript: [...haggle.transcript, { who: "player", text: "🔍 *inspects the item closely*" }] });
   }
 
@@ -225,13 +249,15 @@ export default function Game() {
         });
 
       if (res.action === "counter") {
+        sfx.rival();
         setHaggle({ ...haggle, transcript: t2, firstOffer, standing: res.price, stateToken: res.stateToken, round: res.round });
         return;
       }
-      setHaggle({ ...haggle, transcript: t2, firstOffer, stateToken: res.stateToken, round: res.round, done: true });
+      setHaggle({ ...haggle, transcript: t2, firstOffer, stateToken: res.stateToken, round: res.round, done: true, outcome: res.action === "walk" ? "walk" : "deal" });
 
       if (res.action === "walk") {
         record("walk");
+        sfx.whoosh();
         flash(`🚪 ${haggle.customer.name} walked out`, "info");
         return;
       }
@@ -254,13 +280,16 @@ export default function Game() {
           setStrikes(ns);
           setStats((s) => ({ ...s, fakesBought: s.fakesBought + 1 }));
           setShake(true); setTimeout(() => setShake(false), 600);
+          sfx.buzzer();
           flash(`💔 Strike ${ns}!`, "bad");
           if (ns >= MAX_STRIKES) setTimeout(() => finishGame(false, newCash), 1200);
         } else {
+          sfx.register();
           if (quick) flash(`⚡ +${quick} quick deal`, "good");
         }
       } else if (!isSeller && haggle.shelfItem) {
         setCash((c) => c + res.price);
+        sfx.coin();
         const gain = res.price - haggle.shelfItem.paid;
         setShelf((sh) => sh.filter((s) => s.token !== haggle.shelfItem!.token));
         record("deal");
@@ -288,6 +317,7 @@ export default function Game() {
           setBonus((b) => b + FAKE_SPOTTED_BONUS);
           setStats((s) => ({ ...s, fakesSpotted: s.fakesSpotted + 1 }));
           flash(`🕵️ +${FAKE_SPOTTED_BONUS} fake spotted`, "good");
+          sfx.win();
         } else {
 
         }
@@ -321,6 +351,7 @@ export default function Game() {
     setFinalScore(s);
     if (s > best) { localStorage.setItem("hh_best", String(s)); setBest(s); }
     setScreen("gameOver");
+    (didWin ? sfx.win : sfx.lose)();
     post("/api/log", {
       kind: "session_end", player, sessionId,
       data: { won: didWin, dayReached: day, score: s, finalCash, strikes, ...stats },
@@ -331,7 +362,7 @@ export default function Game() {
   return (
     <main className="min-h-dvh bg-shop text-amber-50 flex justify-center">
       <div className={`w-full max-w-md px-3 py-4 flex flex-col gap-3 ${shake ? "animate-shake" : ""}`}>
-        {screen === "welcome" && <Welcome player={player} setPlayer={setPlayer} best={best} onStart={startGame} error={errorMsg} />}
+        {screen === "welcome" && <Welcome player={player} setPlayer={setPlayer} best={best} onStart={() => { sfx.register(); startGame(); }} error={errorMsg} muted={muted} onMute={toggleMute} />}
 
         {screen === "loading" && (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 py-24">
@@ -360,7 +391,7 @@ export default function Game() {
               <div className="flex justify-center gap-2">
                 {customers.map((c) => (
                   <div key={c.id} className="flex flex-col items-center">
-                    <div className="text-3xl w-12 h-12 rounded-full bg-amber-900/70 border border-amber-700 flex items-center justify-center">{c.emoji}</div>
+                    <div className="w-12 h-12 rounded-full bg-amber-900/70 border border-amber-700 flex items-end justify-center overflow-hidden"><Face k={c.key} mood="neutral" size={44} /></div>
                     <span className="text-sm mt-0.5">{c.role === "seller" ? "📦" : "💰"}</span>
                   </div>
                 ))}
@@ -368,13 +399,24 @@ export default function Game() {
               <p className="text-[11px] text-amber-400 text-center mt-1">📦 brings an item · 💰 wants to buy</p>
             </div>
             <ThinkingPanel title="Market Master set today's difficulty" info={{ reasoning: plan.reasoning, trace: plan.trace, source: plan.source, error: plan.error }} open={showThinking} setOpen={setShowThinking} />
-            <button className="btn-primary" onClick={() => { setScreen("shop"); nextCustomer(-1, shelf); }}>🔑 Open the shop</button>
+            <button className="btn-primary" onClick={() => { sfx.gavel(); setScreen("auction"); }}>🔨 Go to the morning auction</button>
           </div>
+        )}
+
+        {screen === "auction" && (
+          <>
+            <Hud day={day} cash={cash} profit={profit} score={score} strikes={strikes} muted={muted} onMute={toggleMute} />
+            <Auction
+              key={`${seed}-${day}`} day={day} seed={seed} sessionId={sessionId} player={player} history={historyRef.current} cash={cash} demo={isDemo()}
+              renderThinking={(title, info) => <ThinkingPanel title={title} info={info} open={showThinking} setOpen={setShowThinking} />}
+              onDone={onAuctionDone}
+            />
+          </>
         )}
 
         {screen === "shop" && (
           <>
-            <Hud day={day} cash={cash} profit={profit} score={score} strikes={strikes} />
+            <Hud day={day} cash={cash} profit={profit} score={score} strikes={strikes} muted={muted} onMute={toggleMute} />
             <CustomerQueue customers={customers} idx={idx} />
 
             {haggle ? (
@@ -466,16 +508,57 @@ function Tile({ icon, label, value, tone }: { icon: string; label: string; value
   );
 }
 
-function Hud({ day, cash, profit, score, strikes }: { day: number; cash: number; profit: number; score: number; strikes: number }) {
+// Counts smoothly from the old number to the new one (money "rolling" effect).
+function AnimatedNumber({ value }: { value: number }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = performance.now();
+    const a = from.current;
+    let raf = 0;
+    const step = (t: number) => {
+      const p = Math.min(1, (t - start) / 700);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setShown(Math.round(a + (value - a) * eased));
+      if (p < 1) raf = requestAnimationFrame(step); else from.current = value;
+    };
+    raf = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(raf); from.current = value; };
+  }, [value]);
+  return <>{fmt(shown)}</>;
+}
+
+function Hud({ day, cash, profit, score, strikes, muted, onMute }: { day: number; cash: number; profit: number; score: number; strikes: number; muted: boolean; onMute: () => void }) {
+  const prev = useRef(cash);
+  const [delta, setDelta] = useState<{ n: number; id: number } | null>(null);
+  useEffect(() => {
+    if (cash !== prev.current) {
+      setDelta({ n: cash - prev.current, id: Date.now() });
+      prev.current = cash;
+      const t = setTimeout(() => setDelta(null), 1600);
+      return () => clearTimeout(t);
+    }
+  }, [cash]);
   return (
-    <header className="rounded-2xl bg-black/30 border border-amber-900/60 px-3 py-2 flex items-center justify-between gap-2">
+    <header className="relative rounded-2xl bg-black/30 border border-amber-900/60 px-3 py-2 flex items-center justify-between gap-2">
       <span className="text-xl" title={`Day ${day}`}>{DAY_ICON[day]}<span className="text-xs font-bold align-middle ml-0.5">{day}/3</span></span>
-      <span className="flex items-center gap-1 font-black"><span className="text-lg">💰</span>{fmt(cash)}</span>
+      <span className="relative flex items-center gap-1 font-black">
+        <span className={`text-lg ${delta && delta.n > 0 ? "animate-coin-spin" : ""}`}>💰</span><AnimatedNumber value={cash} />
+        {delta && (
+          <span key={delta.id} className={`absolute left-6 -bottom-6 text-sm font-black animate-float-up ${delta.n > 0 ? "text-emerald-300" : "text-rose-300"}`}>
+            {delta.n > 0 ? "+" : "−"}{fmt(Math.abs(delta.n))}
+          </span>
+        )}
+        {delta && delta.n > 0 && Array.from({ length: 6 }, (_, i) => (
+          <span key={`${delta.id}-${i}`} className="absolute text-base animate-coin-burst pointer-events-none" style={{ left: 8, top: 0, ["--dx" as string]: `${(i - 2.5) * 14}px`, animationDelay: `${i * 40}ms` }}>🪙</span>
+        ))}
+      </span>
       <span className={`text-sm font-bold ${profit >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{profit >= 0 ? "▲" : "▼"}{fmt(Math.abs(profit))}</span>
-      <span className="flex items-center gap-0.5 text-sm font-bold"><span>⭐</span>{fmt(score)}</span>
+      <span className="flex items-center gap-0.5 text-sm font-bold"><span>⭐</span><AnimatedNumber value={score} /></span>
       <span className="text-base tracking-tighter" aria-label={`${MAX_STRIKES - strikes} lives left`}>
         {Array.from({ length: MAX_STRIKES }, (_, i) => (i < MAX_STRIKES - strikes ? "❤️" : "🖤")).join("")}
       </span>
+      <button className="text-base" onClick={onMute} aria-label={muted ? "Sound on" : "Mute"}>{muted ? "🔇" : "🔊"}</button>
     </header>
   );
 }
@@ -484,36 +567,40 @@ function CustomerQueue({ customers, idx }: { customers: PublicCustomer[]; idx: n
   return (
     <div className="flex items-center justify-center gap-1.5">
       {customers.map((c, i) => (
-        <div key={c.id} className={`rounded-full flex items-center justify-center transition-all ${i === idx ? "w-10 h-10 text-2xl bg-amber-400 ring-2 ring-amber-200" : "w-7 h-7 text-base bg-amber-950/70"} ${i < idx ? "opacity-30 grayscale" : ""}`}>
-          {i < idx ? "✓" : c.emoji}
+        <div key={c.id} className={`rounded-full flex items-end justify-center overflow-hidden transition-all ${i === idx ? "w-11 h-11 bg-amber-400 ring-2 ring-amber-200" : "w-8 h-8 bg-amber-950/70"} ${i < idx ? "opacity-30 grayscale" : ""}`}>
+          {i < idx ? <span className="self-center text-sm">✓</span> : <Face k={c.key} mood="neutral" size={i === idx ? 40 : 30} />}
         </div>
       ))}
     </div>
   );
 }
 
-function Welcome({ player, setPlayer, best, onStart, error }: { player: string; setPlayer: (s: string) => void; best: number; onStart: () => void; error: string }) {
+function Welcome({ player, setPlayer, best, onStart, error, muted, onMute }: { player: string; setPlayer: (s: string) => void; best: number; onStart: () => void; error: string; muted: boolean; onMute: () => void }) {
   const rules = [
     { icon: "🔍", title: "Inspect", text: "Find clues" },
     { icon: "🤝", title: "Haggle", text: "Buy low, sell high" },
     { icon: "🕵️", title: "Spot fakes", text: "Con artists lie" },
+    { icon: "🔨", title: "Auctions", text: "Outbid AI rivals" },
     { icon: "❤️❤️❤️", title: "3 lives", text: "Fake bought = −1" },
   ];
   return (
     <div className="flex flex-col gap-4 py-2 animate-pop">
-      <div className="text-center rounded-3xl bg-gradient-to-b from-amber-900/80 to-transparent pt-5 pb-2">
+      <div className="relative text-center rounded-3xl bg-gradient-to-b from-amber-900/80 to-transparent pt-5 pb-2">
+        <button className="absolute top-2 right-2 text-xl" onClick={onMute} aria-label={muted ? "Sound on" : "Mute"}>{muted ? "🔇" : "🔊"}</button>
         <div className="flex justify-center gap-0 h-5 mx-10 overflow-hidden rounded-t-lg">
           {Array.from({ length: 8 }, (_, i) => <div key={i} className={`flex-1 ${i % 2 ? "bg-amber-50" : "bg-rose-600"}`} />)}
         </div>
         <div className="text-7xl mt-2">🏪</div>
         <h1 className="text-4xl font-black tracking-tight mt-1 text-amber-300 drop-shadow">Haggle House</h1>
         <p className="text-amber-100 mt-1 font-semibold">Buy low · Sell high · Don&apos;t get conned</p>
-        <div className="flex justify-center gap-2 text-3xl mt-3">⌚🎸💍🏺📷</div>
+        <div className="flex justify-center items-end -space-x-2 mt-3">
+          {["rose", "vinnie", "hank", "tiffany", "cordelia"].map((k, i) => <Face key={k} k={k} mood={i === 1 ? "smug" : "happy"} size={i === 2 ? 64 : 52} />)}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        {rules.map((r) => (
-          <div key={r.title} className="rounded-2xl bg-[#f4ead5] text-stone-900 p-3 text-center shadow">
+        {rules.map((r, i) => (
+          <div key={r.title} className={`rounded-2xl bg-[#f4ead5] text-stone-900 p-3 text-center shadow ${i === rules.length - 1 ? "col-span-2" : ""}`}>
             <div className="text-3xl">{r.icon}</div>
             <div className="font-black mt-1">{r.title}</div>
             <div className="text-xs text-stone-600">{r.text}</div>
@@ -534,6 +621,7 @@ function Welcome({ player, setPlayer, best, onStart, error }: { player: string; 
       <details className="rounded-2xl bg-black/20 px-3 py-2 text-sm text-amber-100">
         <summary className="font-semibold cursor-pointer">📜 Story and full rules</summary>
         <div className="mt-2 space-y-1.5 text-amber-100/90 text-[13px] leading-snug">
+          <p>🔨 <b>Each morning:</b> bid against 3 AI rivals for a mystery crate. Its items go on your shelf.</p>
           <p>Your uncle left you his pawn shop and 5,000 coins. Every customer is an AI with their own personality, and some are con artists selling fakes.</p>
           <p>📦 <b>Sellers:</b> tap 🔍 for a clue, slide your price, tap 🤝 Offer, or 🚪 Pass.</p>
           <p>💰 <b>Buyers:</b> want items from your shelf. Slide your asking price and tap 🤝 Ask.</p>
@@ -568,6 +656,10 @@ function HaggleView({ haggle, offer, setOffer, cash, busy, onInspect, onOffer, o
   const nudge = (d: number) => setOffer(Math.min(max, Math.max(min, shown + d)));
 
   const lastCustomer = [...haggle.transcript].reverse().find((l) => l.who === "customer");
+  const ratio = haggle.customer.patience ? patienceLeft / haggle.customer.patience : 0;
+  const haggleMood: Mood = haggle.done
+    ? (haggle.outcome === "walk" ? "angry" : haggle.customer.key === "vinnie" || haggle.customer.key === "cordelia" || haggle.customer.key === "jack" ? "smug" : "happy")
+    : busy ? "thinking" : ratio > 0.6 ? "happy" : ratio > 0.3 ? "neutral" : ratio > 0 ? "annoyed" : "angry";
 
   return (
     <section className="rounded-3xl overflow-hidden shadow-2xl animate-pop border-2 border-amber-900/70">
@@ -593,8 +685,8 @@ function HaggleView({ haggle, offer, setOffer, cash, busy, onInspect, onOffer, o
           <div className="w-4 h-4 bg-white rotate-45 mx-auto -mt-2 shadow" />
         </div>
 
-        <div className="text-center -mb-3 relative z-10">
-          <div className="text-[80px] leading-none drop-shadow-lg">{haggle.customer.emoji}</div>
+        <div className="text-center -mb-2 relative z-10">
+          <div className={`flex justify-center drop-shadow-lg ${busy ? "animate-bob" : ""}`}><Face k={haggle.customer.key} mood={haggleMood} size={118} /></div>
           <p className="font-black text-amber-50 text-sm drop-shadow">{haggle.customer.name}</p>
         </div>
       </div>

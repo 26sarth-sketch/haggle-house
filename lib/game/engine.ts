@@ -147,6 +147,7 @@ export function generateDay(seed: string, plan: Omit<DayPlan, "news" | "reasonin
 // What the phone is allowed to see (no secrets).
 export interface PublicCustomer {
   id: string;
+  key: string; // persona key, used to draw the cartoon face
   role: Role;
   name: string;
   emoji: string;
@@ -158,7 +159,7 @@ export interface PublicCustomer {
 
 export function toPublic(c: CustomerTruth): PublicCustomer {
   return {
-    id: c.id, role: c.role, name: c.persona.name, emoji: c.persona.emoji,
+    id: c.id, key: c.persona.key, role: c.role, name: c.persona.name, emoji: c.persona.emoji,
     tagline: c.persona.tagline, patience: c.patience,
     item: c.item && {
       name: c.item.name, emoji: c.item.emoji, category: c.item.category,

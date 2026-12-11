@@ -3,7 +3,7 @@
 // If a Supabase database is configured, it is also saved there for analysis (Milestone 4).
 import "server-only";
 
-export type LogKind = "ai_decision" | "day_plan" | "session_end" | "feedback" | "error";
+export type LogKind = "ai_decision" | "day_plan" | "auction" | "session_end" | "feedback" | "error";
 
 export async function logEvent(kind: LogKind, data: Record<string, unknown>) {
   const row = { kind, created_at: new Date().toISOString(), ...data };
