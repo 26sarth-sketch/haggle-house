@@ -52,9 +52,9 @@ AI sits in three places in the game:
 
 ### The AI architecture
 
-- **Model:** Google Gemini, called from a secure server-side function (a Vercel serverless API route). The API key is stored only in a server environment variable, never in the game's code that runs on the phone.
-  - A fast Gemini "Flash" model for customer replies, so the game feels responsive. The exact model version will be confirmed against the official Gemini API documentation during the build.
-  - A Gemini embedding model for RAG.
+- **Model:** Google Gemini, accessed through OpenRouter (the AI gateway Mesa provided) from a secure server-side function (a Vercel serverless API route). The API key is stored only in a server environment variable, never in the game's code that runs on the phone.
+  - `google/gemini-3.6-flash`, a fast Gemini Flash model, for customer replies so the game feels responsive, with `google/gemini-3.5-flash-lite` as a backup model.
+  - `google/gemini-embedding-2`, a Gemini embedding model, for RAG.
 - **AI agent:** each customer is a Gemini agent that **reasons and calls tools in a loop** (Gemini function calling) before it replies. It does not just produce one text reply.
 - **RAG (retrieval-augmented generation):** before deciding, the agent searches two small knowledge bases using Gemini embeddings:
   1. **Appraisal and haggling guide:** short notes on item prices, how to spot fakes, and negotiation tactics.
@@ -102,6 +102,6 @@ Every session is recorded: player name, day reached, score, the AI's decisions, 
 
 ### Tech stack
 
-Next.js (React) web app, deployed on Vercel with a live mobile-friendly link · Vercel serverless API route for the Gemini agent · Google Gemini (function calling + embeddings) · a small database for usage logs · code on GitHub.
+Next.js (React) web app, deployed on Vercel with a live mobile-friendly link · Vercel serverless API route for the Gemini agent · Google Gemini via OpenRouter (function calling + embeddings) · a small database for usage logs · code on GitHub.
 
 *Educational game using fake in-game coins only. No real money is involved.*

@@ -64,7 +64,7 @@ Language models can make things up (this is called **hallucination**). So the **
 
 ## Concept: Why keep the API key on the server?
 
-Anything in the frontend code can be seen by anyone who opens the website, so a key there could be stolen and abused. We keep `GEMINI_API_KEY` in a **Vercel environment variable** that only the server-side API route can read.
+Anything in the frontend code can be seen by anyone who opens the website, so a key there could be stolen and abused. We keep `OPENROUTER_API_KEY` in a **Vercel environment variable** that only the server-side API route can read.
 
 - **Analogy:** the till key stays in the back office, not on the shop counter.
 
@@ -78,19 +78,21 @@ Player taps Offer → frontend sends the offer → API route (holds the key) →
 
 ---
 
-## Decision 2: Model choice (checked against the official Gemini docs on 11 Dec 2026)
+## Decision 2: Model choice (checked against Google's Gemini docs and OpenRouter's live model list, 11 Dec 2026)
+
+**How we reach Gemini:** Mesa gave us an **OpenRouter** key (it starts with `sk-or-v1-`). OpenRouter is an AI gateway: one key, many models, with an OpenAI-style API. We call **Google's Gemini models through OpenRouter**, so the whole AI still runs on Gemini.
 
 | Job | Model | Why |
 |---|---|---|
-| Customer agents and the day planner | `gemini-3.6-flash` | A stable (not preview) Flash model, which means fast and cheap. It supports tool calling. Thinking is set to **minimal**, which the docs say gives the lowest latency, so customers reply in a few seconds. |
-| Backup model | `gemini-3.5-flash-lite` | The docs call it the fastest, most cost-effective stable model. Used automatically if the main model isn't available to our key. |
-| RAG embeddings | `gemini-embedding-2` | Google's latest embedding model. We use 768 numbers per note (the docs' recommended size). |
+| Customer agents and the day planner | `google/gemini-3.6-flash` | A stable (not preview) Flash model, which means fast and cheap. It supports tool calling. Reasoning is set to **minimal effort** (`reasoning: { effort: "minimal" }`) for the lowest latency, so customers reply in a few seconds. |
+| Backup model | `google/gemini-3.5-flash-lite` | The docs call it the fastest, most cost-effective stable model. Used automatically if the main model isn't available to our key. |
+| RAG embeddings | `google/gemini-embedding-2` | Google's latest embedding model, via OpenRouter's embeddings endpoint. Each note becomes 3,072 numbers. |
 
 **Why not the biggest model?** Haggling needs quick replies, not deep research. A slow customer would kill the fun, and our tools already give the agent the facts it needs. **Speed beats raw intelligence here.**
 
 All three can be changed in Vercel settings (`GEMINI_MODEL` etc.) without touching code.
 
-**Note:** Google's docs now also describe a newer "Interactions API". We use the classic `generateContent` function-calling API from the same official SDK (`@google/genai` v3.9), because it is simpler to explain: we send the whole conversation each time and run the tools ourselves.
+**How the call works:** our server sends a plain HTTPS request to `https://openrouter.ai/api/v1/chat/completions` with the model name, the conversation and the list of tools. No SDK is needed. We send the whole conversation each time and run the tools ourselves. Embeddings go to `/api/v1/embeddings`. All of this lives in `lib/ai/gemini.ts`.
 
 ---
 
@@ -113,7 +115,7 @@ All three can be changed in Vercel settings (`GEMINI_MODEL` etc.) without touchi
 ## Concept: The agent loop in our code (`lib/ai/agent.ts`)
 
 1. We send Gemini the customer's instructions, the conversation, and the list of tools.
-2. We set **function-calling mode to ANY**, which means Gemini must call a tool every turn and can't just chat.
+2. We set **`tool_choice: "required"`**, which means Gemini must call a tool every turn and can't just chat.
 3. **Turn 1:** Gemini calls the information tools, often several at once: `get_item_truth`, `get_customer_profile`, `evaluate_offer`, `recall_player_history` and `search_knowledge` (RAG).
 4. Our code runs those tools and sends the results back.
 5. **Turn 2:** Gemini calls `make_decision` with accept, counter or walk, a price, an in-character reply, and its reasoning.
@@ -144,10 +146,27 @@ There's no database for game state. The server encrypts each customer's secrets 
 
 ## Concept: Environment variables
 
-- `.env.local` holds secrets on your Mac (`GEMINI_API_KEY`, `GAME_SECRET`). It's ignored by git, so it never reaches GitHub.
+- `.env.local` holds secrets on your Mac (`OPENROUTER_API_KEY`, `GAME_SECRET`). It's ignored by git, so it never reaches GitHub.
 - On Vercel, the same values go in Project → Settings → Environment Variables.
 - `/api/health` tells you whether the key is set (true or false). It never shows the key itself.
 
 ---
 
-*More sections will be added as we go: testing with real players, deployment, the Loom script and troubleshooting drills.*
+---
+
+## Deployment (Vercel), set up 11 Dec 2026
+
+- **Live link:** https://haggle-house.vercel.app (public, works on phones)
+- **How it works:** the Vercel project `haggle-house` is linked to the GitHub repo `26sarth-sketch/haggle-house`. **Every push to `main` automatically rebuilds and updates the live site** in about a minute.
+- **Environment variables on Vercel** (Project → Settings → Environment Variables):
+  - `GAME_SECRET`: a random 64-character secret that seals the game data (set as "Sensitive").
+  - `OPENROUTER_API_KEY`: your Mesa OpenRouter key (you add this yourself, also as "Sensitive").
+- **Why the long URLs ask for a Vercel login:** Vercel protects each build's unique address (Deployment Protection). The main short address is public, so always share **haggle-house.vercel.app**.
+- **Check the AI is connected:** open https://haggle-house.vercel.app/api/health and look for `"hasKey":true`.
+- **Where to see logs:** Vercel → haggle-house → Logs. Search for `[haggle-log]` to see every AI decision, its source (Gemini or backup) and any errors.
+
+**Analogy:** GitHub is the recipe book, Vercel is the restaurant kitchen. Whenever you update the recipe, the kitchen automatically starts cooking the new version.
+
+---
+
+*More sections will be added as we go: testing with real players, the Loom script and troubleshooting drills.*

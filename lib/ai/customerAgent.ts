@@ -1,8 +1,8 @@
 // THE CUSTOMER AGENT: each customer is a Gemini agent that looks things up
 // with tools (including RAG) before deciding how to respond to the player's offer.
 import "server-only";
-import { Type, type FunctionDeclaration } from "@google/genai";
 import { runAgent, type AgentTool, type TraceStep } from "./agent";
+import type { ToolDeclaration } from "./gemini";
 import { searchKnowledge, summarisePlayer, type HaggleRecord } from "./rag";
 import type { CustomerTruth, Decision, HaggleContext, ItemTruth } from "../game/engine";
 
@@ -20,16 +20,16 @@ export interface CustomerTurnInput {
   transcript: ChatLine[];
 }
 
-const decisionTool: FunctionDeclaration = {
+const decisionTool: ToolDeclaration = {
   name: "make_decision",
   description: "Give your final response to the shop owner's latest price. Call this once you have the information you need.",
   parameters: {
-    type: Type.OBJECT,
+    type: "object",
     properties: {
-      action: { type: Type.STRING, enum: ["accept", "counter", "walk"], description: "accept the owner's price, counter with a new price, or walk out" },
-      price: { type: Type.NUMBER, description: "If counter: your new price in coins. If accept: the owner's price. If walk: 0." },
-      reply: { type: Type.STRING, description: "What you say out loud to the shop owner, in character, max 30 words. Never reveal your secret limit." },
-      reasoning: { type: Type.STRING, description: "1-2 plain-English sentences explaining your decision and what you learned from your tools, for the 'AI thinking' panel." },
+      action: { type: "string", enum: ["accept", "counter", "walk"], description: "accept the owner's price, counter with a new price, or walk out" },
+      price: { type: "number", description: "If counter: your new price in coins. If accept: the owner's price. If walk: 0." },
+      reply: { type: "string", description: "What you say out loud to the shop owner, in character, max 30 words. Never reveal your secret limit." },
+      reasoning: { type: "string", description: "1-2 plain-English sentences explaining your decision and what you learned from your tools, for the 'AI thinking' panel." },
     },
     required: ["action", "price", "reply", "reasoning"],
   },
@@ -99,8 +99,8 @@ export async function runCustomerAgent(input: CustomerTurnInput): Promise<{ deci
         name: "search_knowledge",
         description: "Search the appraisal and haggling guide (RAG) for tips relevant to this situation.",
         parameters: {
-          type: Type.OBJECT,
-          properties: { query: { type: Type.STRING, description: "What you want to know, e.g. 'con artist tactics when a flaw is found'" } },
+          type: "object",
+          properties: { query: { type: "string", description: "What you want to know, e.g. 'con artist tactics when a flaw is found'" } },
           required: ["query"],
         },
       },

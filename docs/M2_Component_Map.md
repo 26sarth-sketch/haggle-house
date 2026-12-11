@@ -30,7 +30,7 @@ Drawing tips: use a ruler. Use one pen colour for the main flow and a second col
  ┌──────────────────────────────┐        ┌──────────────────────────┐
  │  API ROUTE /api/customer     │        │  GAME ENGINE (rules)     │
  │  (Vercel serverless)         │◄──────►│  • True item value       │
- │  • Holds GEMINI_API_KEY      │        │  • Fake or real?         │
+ │  • Holds OPENROUTER key      │        │  • Fake or real?         │
  │    (secret, server only)     │        │  • Customer budget/floor │
  │  • Runs the agent loop       │        │  • Scoring, lives        │
  └──────┬──────────────┬────────┘        └──────────────────────────┘
@@ -43,7 +43,7 @@ Drawing tips: use a ruler. Use one pen colour for the main flow and a second col
         │      └────────────┬──────────────┘
         ▼                   │
  ┌──────────────────────────────────────────────┐
- │  GEMINI AGENT (Flash model, function calling)│
+ │  GEMINI AGENT via OpenRouter (Flash, tools)  │
  │                                              │
  │   4. THINK → CALL TOOL → READ RESULT → REPEAT│
  │                                              │

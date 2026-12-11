@@ -2,8 +2,8 @@
 // and chooses the difficulty (adaptive difficulty). The engine then clamps its
 // choices so each day is always harder than the last.
 import "server-only";
-import { Type, type FunctionDeclaration } from "@google/genai";
 import { runAgent, type AgentTool, type TraceStep } from "./agent";
+import type { ToolDeclaration } from "./gemini";
 import { searchKnowledge, summarisePlayer, type HaggleRecord } from "./rag";
 import { BASE_PLANS } from "../game/engine";
 
@@ -17,18 +17,18 @@ export interface Performance {
   deals: number;
 }
 
-const planTool: FunctionDeclaration = {
+const planTool: ToolDeclaration = {
   name: "set_day_plan",
   description: "Set tomorrow's difficulty and the morning market news headline.",
   parameters: {
-    type: Type.OBJECT,
+    type: "object",
     properties: {
-      conRate: { type: Type.NUMBER, description: "Chance (0-1) that a seller is a con artist." },
-      patience: { type: Type.NUMBER, description: "How many offers customers tolerate (2-5)." },
-      sellerMarkup: { type: Type.NUMBER, description: "How much sellers inflate asking prices (1.2-1.8)." },
-      buyerGenerosity: { type: Type.NUMBER, description: "How much buyers pay relative to true value (0.8-1.3)." },
-      news: { type: Type.STRING, description: "A fun one-line 'market news' headline for the day, hinting at the difficulty. Max 18 words." },
-      reasoning: { type: Type.STRING, description: "1-2 plain-English sentences: why you chose this difficulty for this player." },
+      conRate: { type: "number", description: "Chance (0-1) that a seller is a con artist." },
+      patience: { type: "number", description: "How many offers customers tolerate (2-5)." },
+      sellerMarkup: { type: "number", description: "How much sellers inflate asking prices (1.2-1.8)." },
+      buyerGenerosity: { type: "number", description: "How much buyers pay relative to true value (0.8-1.3)." },
+      news: { type: "string", description: "A fun one-line 'market news' headline for the day, hinting at the difficulty. Max 18 words." },
+      reasoning: { type: "string", description: "1-2 plain-English sentences: why you chose this difficulty for this player." },
     },
     required: ["conRate", "patience", "sellerMarkup", "buyerGenerosity", "news", "reasoning"],
   },
@@ -56,7 +56,7 @@ export async function runPlannerAgent(perf: Performance, history: HaggleRecord[]
       declaration: {
         name: "search_knowledge",
         description: "Search the haggling guide (RAG).",
-        parameters: { type: Type.OBJECT, properties: { query: { type: Type.STRING } }, required: ["query"] },
+        parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
       },
       run: async (args) => ({ notes: (await searchKnowledge(String(args.query ?? ""))).notes.map((n) => n.text) }),
       summarise: (args) => `Searched the guide (RAG): "${String(args.query ?? "")}".`,

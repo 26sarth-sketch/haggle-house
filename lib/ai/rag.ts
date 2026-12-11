@@ -4,7 +4,7 @@
 // 3. Find the notes whose numbers are closest (cosine similarity), return the top 3.
 // If the embedding service fails, fall back to simple keyword matching.
 import "server-only";
-import { getClient, EMBEDDING_MODEL } from "./gemini";
+import { embed } from "./gemini";
 import { KNOWLEDGE, type Note } from "./knowledge";
 
 let noteVectors: number[][] | null = null; // cached in memory after the first request
@@ -17,17 +17,6 @@ function cosine(a: number[], b: number[]) {
     nb += b[i] * b[i];
   }
   return dot / (Math.sqrt(na) * Math.sqrt(nb) || 1);
-}
-
-async function embed(texts: string[]): Promise<number[][]> {
-  const res = await getClient().models.embedContent({
-    model: EMBEDDING_MODEL,
-    contents: texts,
-    config: { outputDimensionality: 768 },
-  });
-  const vectors = (res.embeddings ?? []).map((e) => e.values ?? []);
-  if (vectors.length !== texts.length) throw new Error("Embedding count mismatch");
-  return vectors;
 }
 
 async function getNoteVectors() {
