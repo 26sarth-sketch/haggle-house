@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --animate-shake: shake 0.5s ease-in-out;
+  --animate-pop: pop 0.25s ease-out;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-8px); }
+  40%, 80% { transform: translateX(8px); }
+}
+@keyframes pop {
+  from { transform: scale(0.96); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+body {
+  background: #2a1d14;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .btn-primary {
+    @apply w-full rounded-2xl bg-amber-400 px-4 py-4 text-lg font-bold text-stone-900 active:scale-[0.98] transition disabled:opacity-50;
+  }
+  .btn-go {
+    @apply rounded-xl bg-emerald-500 px-3 py-3 font-bold text-emerald-950 active:scale-[0.97] transition disabled:opacity-50;
+  }
+  .btn-secondary {
+    @apply rounded-xl bg-stone-200 px-3 py-3 font-semibold text-stone-800 active:scale-[0.97] transition disabled:opacity-40;
+  }
+}

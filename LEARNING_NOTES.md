@@ -1,0 +1,153 @@
+# Learning notes: Haggle House
+
+Your revision file for the viva. Every key concept and decision goes here in plain English. Read it the night before and the morning of the viva.
+
+---
+
+## Key deadlines
+
+The handbook and the launch slides give different times. Plan for the **earlier** one and check Nexus daily.
+
+| Milestone | Handbook | Slides | Plan for |
+|---|---|---|---|
+| M1 MVP document | Fri 11 Dec, 10:00 PM | Fri 11 Dec, 1:00 PM | ASAP |
+| M2 Component map | Sat 12 Dec, 11:59 PM | Sat 12 Dec, 12:00 PM | Sat noon |
+| M3 First players | Mon 14 Dec, 11:59 PM | Mon 14 Dec, 8:00 PM | Mon 8 PM |
+| M4 Agent walkthrough | Tue 15 Dec, 11:59 PM | Tue 15 Dec, 8:00 PM | Tue 8 PM |
+| M5 Go live | Thu 17 Dec, 11:59 PM | Thu 17 Dec, 8:00 PM | Thu 8 PM |
+| Final submission | Fri 18 Dec, 11:59 PM | Fri 18 Dec, 11:59 PM | Fri 11:59 PM |
+| Viva | Mon 21 / Tue 22 Dec, 9:30 AM–1 PM | same | |
+
+---
+
+## Decision 1: Why Haggle House?
+
+We compared 16 ideas, including trading, fighting, platformer, trap, detective and negotiation games.
+
+**Why this one won:**
+- **Haggling and lying are language skills.** That makes the answer to "why do you need Gemini?" obvious. A formula can produce a number, but it can't play a convincing con artist or adapt to how you bargain.
+- **It uses all 3 AI types the handbook lists:** a smart opponent (customers), generated challenges (each day's customers) and adaptive difficulty.
+- **It's turn-based,** so Gemini's 1–3 second response time doesn't matter.
+- **The game code owns the truth** (real values, fakes), which keeps it fair and checkable.
+- **It fits a business school:** pricing, negotiation, margins.
+
+**Why we rejected real-time games (Mario-style, fighting games):** they need reactions about 60 times a second, but Gemini takes 1–3 seconds. Gemini couldn't control the action, so the AI would be a side feature. The physics and animation would also take up the week.
+
+---
+
+## Concept: What is an AI agent?
+
+An **agent** is an AI that doesn't just answer once. It works in a loop: **think → use a tool → read the result → think again → decide.**
+
+- In Haggle House, each customer is an agent. Before replying to your offer, it checks the item's true value, its own budget and your habits, then decides.
+- **Function calling** is how Gemini uses tools. We describe each tool (name, what it does, its inputs) to Gemini. Gemini replies "please run `evaluate_offer` with these inputs", our code runs it and sends back the result, and Gemini continues.
+- **Analogy:** a salesperson who checks the price list and the customer file before answering, instead of guessing.
+
+## Concept: What is RAG?
+
+**RAG = retrieval-augmented generation.** Before the AI answers, it looks things up in *our* notes and uses what it finds.
+
+1. We write short notes (appraisal tips, haggling tactics) and store the player's past haggles.
+2. **Embeddings:** Gemini turns each note into a list of numbers that captures its meaning. Notes with similar meanings get similar numbers.
+3. When the agent needs help, its question is turned into numbers too, and we find the closest notes. This is called **similarity search**.
+4. The top 3 notes are given to Gemini to use in its decision.
+
+- **Why:** it makes the AI's answers grounded in facts we control, and personal to the player.
+- **Analogy:** an open-book exam. The AI flips to the right page before answering.
+
+## Concept: Why does the game code own the truth?
+
+Language models can make things up (this is called **hallucination**). So the **game engine** decides the real value of each item and whether it's fake. Gemini decides the personality, the haggling and the lying, **within limits the code sets.**
+
+- **Validator:** checks every AI decision against the rules (for example, no price below the customer's minimum, and the player can't spend money they don't have).
+- **Fallback:** if Gemini fails, is slow (over 4 seconds) or hits a rate limit, a simple formula and pre-written lines take over, so the demo never breaks.
+
+## Concept: Why keep the API key on the server?
+
+Anything in the frontend code can be seen by anyone who opens the website, so a key there could be stolen and abused. We keep `GEMINI_API_KEY` in a **Vercel environment variable** that only the server-side API route can read.
+
+- **Analogy:** the till key stays in the back office, not on the shop counter.
+
+---
+
+## Milestone 2: How a single tap flows through the system
+
+Player taps Offer → frontend sends the offer → API route (holds the key) → Gemini agent loop (tools + RAG) → validator checks it → log saved → reply shown on the phone with the "AI thinking" panel.
+
+---
+
+---
+
+## Decision 2: Model choice (checked against the official Gemini docs on 11 Dec 2026)
+
+| Job | Model | Why |
+|---|---|---|
+| Customer agents and the day planner | `gemini-3.6-flash` | A stable (not preview) Flash model, which means fast and cheap. It supports tool calling. Thinking is set to **minimal**, which the docs say gives the lowest latency, so customers reply in a few seconds. |
+| Backup model | `gemini-3.5-flash-lite` | The docs call it the fastest, most cost-effective stable model. Used automatically if the main model isn't available to our key. |
+| RAG embeddings | `gemini-embedding-2` | Google's latest embedding model. We use 768 numbers per note (the docs' recommended size). |
+
+**Why not the biggest model?** Haggling needs quick replies, not deep research. A slow customer would kill the fun, and our tools already give the agent the facts it needs. **Speed beats raw intelligence here.**
+
+All three can be changed in Vercel settings (`GEMINI_MODEL` etc.) without touching code.
+
+**Note:** Google's docs now also describe a newer "Interactions API". We use the classic `generateContent` function-calling API from the same official SDK (`@google/genai` v3.9), because it is simpler to explain: we send the whole conversation each time and run the tools ourselves.
+
+---
+
+## How the build is organised (what each file does)
+
+| File | What it does | Analogy |
+|---|---|---|
+| `components/Game.tsx` | Everything you see and tap on the phone | The shop counter |
+| `app/api/day/route.ts` | Plans each day (adaptive difficulty) and creates the customers | The morning manager |
+| `app/api/customer/route.ts` | Receives your offer, runs the customer agent, checks the answer, logs it | The back office |
+| `lib/game/engine.ts` | The rules: real values, fakes, price limits, validator, backup formula, scoring | The rulebook and referee |
+| `lib/game/catalog.ts` | The items (with clues) and the customer characters | The stock list and cast |
+| `lib/ai/agent.ts` | The reusable agent loop: think → call tool → read result → repeat | The salesperson's brain |
+| `lib/ai/customerAgent.ts` | The customer's tools and instructions (prompt) | The salesperson's training |
+| `lib/ai/plannerAgent.ts` | The Market Master agent that sets each day's difficulty | The store manager |
+| `lib/ai/rag.ts` + `knowledge.ts` | RAG search with embeddings, plus the player's habit summary | The notebook |
+| `lib/server/seal.ts` | Encrypts secrets so the phone can carry them but not read them | A sealed envelope |
+| `lib/server/log.ts` | Records every AI decision, game result and feedback form | The CCTV and the logbook |
+
+## Concept: The agent loop in our code (`lib/ai/agent.ts`)
+
+1. We send Gemini the customer's instructions, the conversation, and the list of tools.
+2. We set **function-calling mode to ANY**, which means Gemini must call a tool every turn and can't just chat.
+3. **Turn 1:** Gemini calls the information tools, often several at once: `get_item_truth`, `get_customer_profile`, `evaluate_offer`, `recall_player_history` and `search_knowledge` (RAG).
+4. Our code runs those tools and sends the results back.
+5. **Turn 2:** Gemini calls `make_decision` with accept, counter or walk, a price, an in-character reply, and its reasoning.
+6. Safety limit: at most 4 turns. On the last turn, only `make_decision` is allowed.
+
+## Concept: The validator (`validateDecision` in `engine.ts`)
+
+The AI's decision is checked before the player sees it:
+- If the player met the customer's price, the customer **must** accept.
+- The AI can't accept a price beyond the customer's secret limit; that becomes a counter-offer.
+- A counter-offer must sit between the two prices and never pass the secret limit. If not, the price is adjusted.
+- Once patience runs out, the customer walks away (or accepts if the offer is fine).
+
+If anything is corrected, the "AI thinking" panel shows "Rule check: …", which proves the safety net works.
+
+## Concept: The backup plan (fallback)
+
+If there's no key, Gemini errors, it hits a rate limit, or it takes over 9 seconds:
+- Customers use `fallbackDecision`: accept if the offer is close enough and within the limit, otherwise counter at the midpoint, and walk when patience runs out.
+- The Market Master uses the standard settings for that day.
+- The thinking panel says "Backup rules used: [reason]", and the reason is logged.
+
+**Tested on 11 Dec with no API key:** the whole game played end to end on backup rules, and tampered data was rejected.
+
+## Concept: Sealed envelopes (`seal.ts`)
+
+There's no database for game state. The server encrypts each customer's secrets (true value, fake or not, price limit) with AES-256-GCM and hands the phone the scrambled text. The phone sends it back with each offer, and only the server can open it. If anyone edits it, opening fails ("Invalid or tampered game data"). The haggle's progress (current price, round) is sealed the same way, so players can't cheat by faking the customer's price.
+
+## Concept: Environment variables
+
+- `.env.local` holds secrets on your Mac (`GEMINI_API_KEY`, `GAME_SECRET`). It's ignored by git, so it never reaches GitHub.
+- On Vercel, the same values go in Project → Settings → Environment Variables.
+- `/api/health` tells you whether the key is set (true or false). It never shows the key itself.
+
+---
+
+*More sections will be added as we go: testing with real players, deployment, the Loom script and troubleshooting drills.*
