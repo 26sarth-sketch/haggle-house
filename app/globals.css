@@ -148,3 +148,22 @@ h1, h2, .font-display { font-family: var(--font-display); }
 @keyframes shine { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
 .shine { position: relative; overflow: hidden; }
 .shine::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent); animation: shine 2.8s ease-in-out infinite; }
+
+/* Auction: values floating up, cash falling, lock cutting */
+@keyframes float-label {
+  0% { transform: translate(-50%, 12px) scale(0.6); opacity: 0; }
+  15% { transform: translate(-50%, 0) scale(1.15); opacity: 1; }
+  75% { transform: translate(-50%, -14px) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -34px) scale(1); opacity: 0; }
+}
+.animate-float-label { animation: float-label 2s ease-out forwards; }
+@keyframes cash-fall {
+  0% { transform: translateY(-30px) rotate(0); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translateY(300px) rotate(var(--rot, 200deg)); opacity: 0; }
+}
+.animate-cash-fall { animation: cash-fall 1.7s ease-in forwards; }
+@keyframes snip { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-22deg) translateX(-4px); } }
+.animate-snip { animation: snip 0.8s ease-in-out infinite; }
+@keyframes lock-drop { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(70px) rotate(60deg); opacity: 0; } }
+.animate-lock-drop { animation: lock-drop 0.7s ease-in forwards; }

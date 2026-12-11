@@ -4,7 +4,7 @@
 // the rivals open with a bidding war, then you Bid or Leave while the auctioneer
 // calls "Going once… going twice… SOLD!". Win it, and you choose what goes in your
 // van to the shop. Everything else is sold right there at the yard.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ItemArt } from "./Art";
 import Face, { type Mood } from "./Face";
 import { RARITY_LABEL, rarityFor } from "@/lib/rarity";
@@ -38,7 +38,18 @@ async function post<T>(body: unknown): Promise<T> {
   return json as T;
 }
 
-type Phase = "loading" | "inspect" | "war" | "bidding" | "sold" | "open" | "error";
+type Phase = "loading" | "inspect" | "war" | "bidding" | "sold" | "open" | "reel" | "van" | "intro" | "standings" | "error";
+
+// The auctioneer never says the same thing twice in a row.
+const ASKS = [(n: string) => `Do I hear ${n}?`, (n: string) => `Now ${n}?`, (n: string) => `Who'll make it ${n}?`, (n: string) => `Anyone for ${n}?`];
+const ask = (n: number) => ASKS[Math.floor(Math.random() * ASKS.length)](fmt(n));
+// What each rival says when you meet them in the morning.
+const TAUNTS: Record<string, string> = {
+  bruno: "Stay outta my way, rookie. These boxes are MINE.",
+  pam: "I never overpay. Not once. Not ever.",
+  dot: "Darling, I simply buy whatever sparkles.",
+};
+const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 export default function Auction({ day, seed, sessionId, player, history, cash, demo, renderThinking, onLot, onDone, powers, spendPower }: {
   day: number; seed: string; sessionId: string; player: string; history: unknown[]; cash: number; demo: boolean;
@@ -56,6 +67,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   const [step, setStep] = useState(50);
   const [call, setCall] = useState("");
   const [shouts, setShouts] = useState<Record<string, string>>({});
+  const [bidAmt, setBidAmt] = useState<Record<string, number>>({});
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [timeLeft, setTimeLeft] = useState(INSPECT_SECONDS);
   const [busy, setBusy] = useState(false);
@@ -73,10 +85,12 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   const [jackpot, setJackpot] = useState<CrateItem | null>(null);
   const [keep, setKeep] = useState<Record<number, boolean>>({});
   const [vanLeft, setVanLeft] = useState(VAN_SPACE);
+  const [tally, setTally] = useState<Record<string, number>>({}); // profit per bidder today
   const tokenRef = useRef("");
   const deadline = useRef<number | null>(null);
   const lastTick = useRef(99);
   const callStage = useRef(0);
+  const highRef = useRef(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const lots = useRef<Record<number, Promise<StartResp>>>({});
   const started = useRef(false);
@@ -99,7 +113,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   async function startLot(n: number) {
     timers.current.forEach(clearTimeout); timers.current = [];
     deadline.current = null; callStage.current = 0; lastTick.current = 99;
-    setLotNo(n); setPhase("loading"); setData(null); setResult(null); setShown(0); setShouts({}); setFolded({});
+    setLotNo(n); setPhase("loading"); setData(null); setResult(null); setShown(0); setShouts({}); setBidAmt({}); setFolded({});
     setInspected({}); setInspecting(null); setFlashMode(false); setFlashes({}); setLockCut(false); setJackpot(null); setKeep({});
     setDoor(100); setHigh(0); setHighBy(""); setBusy(false);
     try {
@@ -109,14 +123,18 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       setData(r);
       setStep(r.step);
       setAi({ reasoning: "", trace: r.ai.trace, source: r.ai.source, model: r.ai.model, ms: r.ai.ms, error: r.ai.error, hidden: !demo });
-      setCall(`Lot ${n} of ${LOTS}: ${CONTAINERS[r.container].name}! You've got ${INSPECT_SECONDS} seconds. Tap things to check them!`);
-      setPhase("inspect");
-      later(() => { setDoor(0); sfx.whoosh(); }, 300); // the roll-up door goes up
-      say(`Lot ${n}! ${INSPECT_SECONDS} seconds to inspect!`);
-      deadline.current = Date.now() + INSPECT_SECONDS * 1000 + 800;
+      if (n === 1) setPhase("intro"); // meet today's rivals first
+      else beginInspect(n);
     } catch {
       setPhase("error");
     }
+  }
+
+  function beginInspect(n: number) {
+    setPhase("inspect");
+    later(() => { setDoor(0); sfx.whoosh(); }, 300); // the roll-up door goes up
+    say(`Lot ${n}! Auction starts in ${INSPECT_SECONDS} seconds!`);
+    deadline.current = Date.now() + INSPECT_SECONDS * 1000 + 800;
   }
 
   useEffect(() => {
@@ -136,13 +154,13 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     setCall("Bidding starts NOW!");
     say("Bidding starts now!");
     data.war.forEach((w, i) => later(() => {
-      setHigh(w.bid); setHighBy(w.key); setShouts({ [w.key]: w.line }); setBump((b) => b + 1);
-      setCall(`${fmt(w.bid)} from ${nameOf(w.key)}!`);
+      setHigh(w.bid); setHighBy(w.key); setShouts({ [w.key]: w.line }); setBidAmt({ [w.key]: w.bid }); setBump((b) => b + 1);
+      setCall(i === 0 ? `We open at ${fmt(w.bid)}!` : ask(w.bid + data.step));
       sfx.rival();
     }, 700 + i * 850));
     later(() => {
       setHigh(data.high); setHighBy(data.highBy); setStep(data.step);
-      setCall(`I have ${fmt(data.high)}! Do I hear ${fmt(data.high + data.step)}?`);
+      setCall(ask(data.high + data.step));
       say(`Do I hear ${data.high + data.step}?`);
       callStage.current = 0;
       setPhase("bidding");
@@ -156,6 +174,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     try {
       const r = await post<SettleResp>({ mode: "settle", stateToken: tokenRef.current, player, sessionId });
       setResult(r);
+      setTally((t) => ({ ...t, [r.winner]: (t[r.winner] ?? 0) + r.total - r.price }));
       setHigh(r.price); setHighBy(r.winner);
       setPhase("sold");
       setFlashMode(false);
@@ -172,7 +191,14 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     }
   }
 
-  useEffect(() => { actions.current = { runWar, settle }; });
+  useEffect(() => { actions.current = { runWar, settle }; highRef.current = high; });
+
+  // Seen enough? Skip the rest of the 5-second look.
+  function skip() {
+    if (phase !== "inspect") return;
+    deadline.current = null;
+    runWar();
+  }
 
   // One clock for both the inspection and the bidding.
   useEffect(() => {
@@ -188,8 +214,9 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         const stage = left > 4 ? 0 : left > 2 ? 1 : left > 0 ? 2 : 3;
         if (stage !== callStage.current && stage < 3) {
           callStage.current = stage;
-          if (stage === 1) { setCall("Going once…"); say("Going once!"); }
-          if (stage === 2) { setCall("Going twice…"); say("Going twice!"); }
+          const h = fmt(highRef.current);
+          if (stage === 1) { setCall(pick([`At ${h}, going once…`, `${h} once…`])); say("Going once!"); }
+          if (stage === 2) { setCall(pick([`At ${h}, going twice…`, `${h} twice…`])); say("Going twice!"); }
         }
       }
       if (left <= 0) {
@@ -241,6 +268,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     setBusy(true);
     sfx.bid();
     setHigh(amount); setHighBy("player"); setBump((b) => b + 1);
+    setShouts({ player: "Me!" }); setBidAmt({ player: amount });
     setCall(`${fmt(amount)} from YOU!`);
     try {
       const r = await post<{ high: number; highBy: string; step: number; rival: { key: string; bid: number; line: string } | null; folded: { key: string; line: string }[]; stateToken: string }>({ mode: "bid", stateToken: tokenRef.current, amount });
@@ -248,15 +276,16 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       const fresh: Record<string, string> = {};
       r.folded.forEach((f) => { fresh[f.key] = f.line; });
       setFolded((old) => { const n = { ...old }; r.folded.forEach((f) => { n[f.key] = true; }); return n; });
-      setShouts(fresh);
+      setShouts({ ...fresh, player: "Me!" });
       if (r.rival) {
         await new Promise((res) => setTimeout(res, 650)); // a dramatic pause before the rival shouts
         setShouts({ ...fresh, [r.rival.key]: r.rival.line });
+        setBidAmt({ [r.rival.key]: r.rival.bid });
         sfx.rival();
         setBump((b) => b + 1);
       }
       setHigh(r.high); setHighBy(r.highBy); setStep(r.step);
-      setCall(r.highBy === "player" ? `I have ${fmt(r.high)} from YOU! Anyone else?` : `${fmt(r.high)} from ${nameOf(r.highBy)}! Do I hear ${fmt(r.high + r.step)}?`);
+      setCall(r.highBy === "player" ? pick([`I have ${fmt(r.high)}! Anyone else?`, `${fmt(r.high)} from YOU! ${ask(r.high + r.step)}`]) : ask(r.high + r.step));
       say(r.highBy === "player" ? `${r.high}! Anyone else?` : `${r.high}! Do I hear ${r.high + r.step}?`);
     } catch { /* keep going */ }
     callStage.current = 0;
@@ -267,14 +296,26 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   function openDoor() {
     setLockCut(true);
     sfx.whoosh();
-    later(() => { setDoor(0); setPhase("open"); }, 350);
+    later(() => { setDoor(0); setPhase("open"); }, 700);
   }
 
-  // Opening: everything comes out one by one.
+  // Opening. Your container: tap to pull each thing out. A rival's: it empties by itself.
+  function revealOne() {
+    if (!result || shown >= result.items.length) return;
+    const it = result.items[shown];
+    setShown((x) => Math.min(x + 1, result.items.length));
+    if (it.jackpot) { sfx.win(); setJackpot(it); } else (it.junk ? sfx.buzzer : result.won ? sfx.coin : sfx.pop)();
+  }
+  function revealAll() { if (result) { setShown(result.items.length); sfx.coin(); } }
   useEffect(() => {
     if (phase !== "open" || !result) return;
-    if (shown >= result.items.length) { if (result.won) (result.total >= result.price ? sfx.win : sfx.lose)(); return; }
-    const t = setTimeout(() => { setShown((s) => s + 1); const it = result.items[shown]; if (it.jackpot) { sfx.win(); setJackpot(it); } else (it.junk ? sfx.buzzer : sfx.pop)(); }, shown === 0 ? 1100 : 550);
+    if (shown >= result.items.length) {
+      if (!result.won) return;
+      const t = setTimeout(() => { (result.total >= result.price ? sfx.win : sfx.lose)(); setPhase("reel"); }, 1300);
+      return () => clearTimeout(t);
+    }
+    if (result.won) return;
+    const t = setTimeout(() => { const it = result.items[shown]; setShown((x) => x + 1); if (it.jackpot) setJackpot(it); (it.junk ? sfx.buzzer : sfx.pop)(); }, shown === 0 ? 1100 : 450);
     return () => clearTimeout(t);
   }, [phase, result, shown]);
 
@@ -296,7 +337,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       setVanLeft((v) => v - kept.length);
       if (yardCash > 0) sfx.coin();
     }
-    if (lotNo < LOTS) startLot(lotNo + 1); else onDone();
+    if (lotNo < LOTS) startLot(lotNo + 1); else { setJackpot(null); setPhase("standings"); sfx.whoosh(); }
   }
 
   const moodFor = (key: string): Mood => {
@@ -330,8 +371,45 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     );
   }
 
-  const callText = phase === "inspect" ? `🔍 ${Math.ceil(timeLeft)}s to inspect! Tap the items to check them.`
+  const callText = phase === "inspect" ? `Auction starts in ${Math.ceil(timeLeft)} seconds! Tap items to check them.`
     : phase === "open" ? (result?.won ? "Let's see what you got!" : `Let's see what ${nameOf(result?.winner ?? "")} got…`) : call;
+  const collect = (phase === "open" || phase === "reel") && !!result?.won;
+  const valueSoFar = result ? result.items.slice(0, shown).reduce((t, it) => t + it.trueValue, 0) : 0;
+
+  // End of the day: who made the most money at the yard?
+  if (phase === "standings") {
+    const people = [...rivals.map((r) => ({ key: r.key, name: r.name, look: r.look })), { key: "player", name: "YOU", look: "" }]
+      .map((p) => ({ ...p, profit: tally[p.key] ?? 0, bought: p.key in tally }))
+      .sort((x, y) => y.profit - x.profit);
+    const top = Math.max(1, ...people.map((p) => Math.abs(p.profit)));
+    const place = (i: number) => 1 + people.filter((p) => p.profit > people[i].profit).length;
+    const ord = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
+    return (
+      <div className="flex flex-col gap-3 animate-pop">
+        <Panel title="🏁 Today's yard results">
+          <div className="flex flex-col gap-2.5">
+            {people.map((p, i) => (
+              <div key={p.key} className="flex items-center gap-2 animate-pop" style={{ animationDelay: `${i * 0.15}s` }}>
+                <span className="w-9 font-display text-lg text-white text-right">{ord(place(i))}</span>
+                <div className={`relative shrink-0 w-12 h-12 rounded-xl border-[3px] overflow-hidden flex items-end justify-center ${p.key === "player" ? "border-emerald-400 bg-emerald-900" : "border-sky-400 bg-slate-800"}`}>
+                  {p.key === "player" ? <span className="font-display text-yellow-300 text-sm -rotate-6 self-center">YOU</span> : <Face k={p.look} mood={p.profit > 0 ? "happy" : p.profit < 0 ? "annoyed" : "neutral"} size={46} />}
+                  {place(i) === 1 && p.profit > 0 && <span className="absolute -top-1 left-1/2 -translate-x-1/2 text-base">👑</span>}
+                </div>
+                <div className="relative flex-1 h-10 rounded-xl bg-stone-950 border-2 border-stone-600 overflow-hidden">
+                  {p.profit !== 0 && <div className={`absolute inset-y-0 left-0 ${p.profit > 0 ? "bg-gradient-to-b from-lime-400 to-emerald-600" : "bg-gradient-to-b from-rose-400 to-rose-700"}`} style={{ width: `${Math.max(18, (Math.abs(p.profit) / top) * 100)}%` }} />}
+                  <span className="relative px-2 leading-10 font-black text-white drop-shadow-[0_2px_0_#1c1917]">
+                    {!p.bought ? "Bought nothing" : p.profit === 0 ? "Broke even" : `${p.profit > 0 ? "+" : "−"}💰${fmt(Math.abs(p.profit))}`}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-sky-100/80 text-center mt-3">Profit = what the containers were worth − what was paid. Your van items still need selling in the shop!</p>
+        </Panel>
+        <button className="btn-go mx-auto" onClick={onDone}>🔑 Open the shop</button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-2.5 animate-pop">
@@ -340,22 +418,25 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         <span className="font-display text-amber-200 text-lg drop-shadow">{box.name}</span>
       </div>
 
-      <Stage
-        box={box} slots={data.slots} door={door} phase={phase} lotNo={lotNo}
-        inspected={inspected} inspecting={inspecting} onInspect={inspectItem}
-        flashes={flashes} flashMode={flashMode} onShine={shine}
-        items={phase === "open" && result ? result.items : null} shown={shown}
-        locked={phase === "sold" && !lockCut}
-        rivals={rivals} highBy={highBy} high={high} shouts={bidding ? shouts : {}} folded={bidding ? folded : {}} bump={bump} moodFor={moodFor}
-        winner={result?.winner ?? null} call={callText} timeLeft={timeLeft} totalSeconds={totalSeconds} frozen={frozen} busy={busy}
-      />
-
-      {phase === "sold" && result?.won && !lockCut && (
-        <button className="btn-go animate-pop mx-auto" onClick={openDoor}>✂️ Cut the lock and open it!</button>
+      {phase !== "van" && (
+        <Stage
+          box={box} slots={data.slots} door={door} phase={phase} lotNo={lotNo}
+          inspected={inspected} inspecting={inspecting} onInspect={inspectItem}
+          flashes={flashes} flashMode={flashMode} onShine={shine}
+          items={(phase === "open" || phase === "reel") && result ? result.items : null} shown={shown}
+          lock={phase === "sold" ? (lockCut ? "cut" : "locked") : "none"} canCut={!!result?.won && !lockCut} onCut={openDoor}
+          collect={collect} onCollect={revealOne} paid={result?.price ?? 0} value={valueSoFar}
+          rivals={rivals} highBy={highBy} high={high} shouts={bidding ? shouts : {}} bidAmt={bidding ? bidAmt : {}} folded={bidding ? folded : {}} bump={bump} moodFor={moodFor}
+          winner={result?.winner ?? null} call={callText} timeLeft={timeLeft} totalSeconds={totalSeconds} frozen={frozen} busy={busy}
+        />
       )}
-      {phase === "sold" && !result?.won && <p className="text-center text-sm font-bold text-amber-100 drop-shadow">{nameOf(result?.winner ?? "")} is cutting the lock…</p>}
 
-      {jackpot && (
+      {phase === "sold" && !result?.won && <p className="text-center text-sm font-bold text-amber-100 drop-shadow">{nameOf(result?.winner ?? "")} is cutting the lock…</p>}
+      {phase === "open" && result?.won && shown < result.items.length && (
+        <button className="text-xs font-black text-amber-200 underline mx-auto" onClick={revealAll}>⏩ Pull everything out</button>
+      )}
+
+      {jackpot && phase !== "van" && (
         <div className="relative rounded-3xl border-[3px] border-stone-900 p-3 text-center animate-pop overflow-hidden" style={{ background: result?.won ? "radial-gradient(circle at 50% 30%, #fff7c2, #fbbf24 45%, #b45309)" : "radial-gradient(circle at 50% 30%, #e7e5e4, #a8a29e 50%, #57534e)" }}>
           <div className="absolute inset-0 pointer-events-none text-2xl">
             {result?.won && Array.from({ length: 10 }, (_, i) => <span key={i} className="absolute animate-float-up" style={{ left: `${8 + i * 9}%`, top: `${30 + (i % 3) * 20}%`, animationDelay: `${i * 0.12}s` }}>{i % 2 ? "✨" : "💰"}</span>)}
@@ -367,14 +448,14 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         </div>
       )}
 
-      {/* LEAVE · power-ups · BID */}
+      {/* SKIP/LEAVE · power-ups · BID */}
       {bidding && (
         <>
           <div className="grid grid-cols-[1fr_auto_1fr] gap-2 items-center">
             <button className="h-[68px] rounded-2xl border-[4px] border-stone-900 bg-gradient-to-b from-rose-400 to-rose-700 text-white shadow-[0_5px_0_#1c1917] active:translate-y-1 active:shadow-none transition disabled:opacity-40 disabled:saturate-50"
-              disabled={phase !== "bidding" || busy || highBy === "player"} onClick={() => { sfx.tap(); settle(); }}>
-              <span className="block font-display text-2xl leading-none drop-shadow-[0_2px_0_#1c1917]">LEAVE</span>
-              <span className="text-[10px] font-black opacity-90">drop out</span>
+              disabled={phase === "inspect" ? false : phase !== "bidding" || busy || highBy === "player"} onClick={() => { sfx.tap(); if (phase === "inspect") skip(); else settle(); }}>
+              <span className="block font-display text-2xl leading-none drop-shadow-[0_2px_0_#1c1917]">{phase === "inspect" ? "SKIP" : "LEAVE"}</span>
+              <span className="text-[10px] font-black opacity-90">{phase === "inspect" ? "start bidding" : "drop out"}</span>
             </button>
             <PowerBar compact powers={powers} where="auction" onUse={usePower} disabled={busy || phase === "war"}
               used={{ flash: flashMode || Object.keys(flashes).length >= 2 || data.slots.every((s, i) => s.visible || flashes[i]), freeze: phase !== "bidding" }} />
@@ -397,69 +478,176 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         </>
       )}
 
-      {/* After the reveal */}
-      {phase === "open" && result && shown >= result.items.length && (
-        <div className="flex flex-col gap-3 animate-pop">
-          <div className={`rounded-2xl p-3 text-center ${result.won ? (result.total >= result.price ? "bg-emerald-500/90 text-emerald-950" : "bg-rose-500/90 text-white") : "bg-black/40"}`}>
-            {result.won ? (
-              <>
-                <p className="text-2xl font-black">{result.total >= result.price ? "🎉 Great container!" : "😬 You overpaid!"}</p>
-                <p className="text-sm font-bold">Paid 💰{fmt(result.price)} · Worth 💰{fmt(result.total)} · {result.total >= result.price ? "+" : ""}{fmt(result.total - result.price)}</p>
-              </>
-            ) : (
-              <>
-                <p className="text-xl font-black">{nameOf(result.winner)} won it for 💰{fmt(result.price)}</p>
-                <p className="text-sm">{result.total >= result.price ? "😩 It was worth " : "😅 Lucky escape. It was only worth "}💰{fmt(result.total)}</p>
-              </>
-            )}
-          </div>
-
-          {result.won ? (
-            <div className="panel bg-gradient-to-b from-stone-800 to-stone-900 p-3 flex flex-col gap-2">
-              <p className="font-display text-amber-200 text-lg text-center">🚐 Load your van</p>
-              <p className="text-xs text-amber-50/90 text-center -mt-1">
-                {vanLeft > 0 ? <>Tap up to <b>{vanLeft}</b> item{vanLeft === 1 ? "" : "s"} to sell in your shop. The yard buys the rest now for {Math.round(YARD_RATE * 100)}% of value.</> : <>Your van is full for today. The yard buys everything for {Math.round(YARD_RATE * 100)}% of value.</>}
-              </p>
-              <div className={`grid gap-2 ${result.items.length >= 6 ? "grid-cols-4" : "grid-cols-3"}`}>
-                {result.items.map((it, i) => {
-                  const r = rarityFor(it.trueValue);
-                  const on = !!keep[i];
-                  return (
-                    <button key={i} onClick={() => toggleKeep(i)} disabled={it.junk}
-                      className={`relative rounded-2xl p-1.5 pt-2.5 text-center transition active:scale-90 ${it.junk ? "bg-stone-600 text-stone-200 ring-[3px] ring-stone-900 opacity-80" : `rarity-${r} text-stone-900`} ${on ? "ring-[4px] ring-emerald-400 scale-105" : ""}`}>
-                      {!it.junk && <span className={`absolute -top-2 left-1/2 -translate-x-1/2 font-display text-[8px] px-1 rounded border-2 border-stone-900 ${RARITY_LABEL[r].color}`}>{RARITY_LABEL[r].text}</span>}
-                      {on && <span className="absolute -top-2 -right-1 text-lg animate-pop">🚐</span>}
-                      <ItemArt emoji={it.emoji} className="w-11 h-11 mx-auto text-3xl" />
-                      <div className="text-[9px] font-bold leading-tight mt-0.5 line-clamp-2">{it.name}</div>
-                      <div className={`text-sm game-num ${it.junk ? "text-rose-300" : "text-emerald-800"}`}>{it.junk ? "JUNK" : fmt(it.trueValue)}</div>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="flex justify-between text-sm font-black text-amber-100 px-1">
-                <span>🚐 Taking {keptIdx.length}</span>
-                <span>🏷️ Yard pays 💰{fmt(yardCash)}</span>
-              </div>
-              <button className="btn-primary" onClick={next}>{lotNo < LOTS ? `✅ Load van · next container (${lotNo + 1}/${LOTS})` : "✅ Load van · open the shop"}</button>
-            </div>
-          ) : (
-            <>
-              <div className={`grid gap-2 ${result.items.length >= 6 ? "grid-cols-4" : "grid-cols-3"}`}>
-                {result.items.map((it, i) => (
-                  <div key={i} className={`rounded-2xl p-1.5 text-center ${it.junk ? "bg-stone-600 text-stone-200" : `rarity-${rarityFor(it.trueValue)} text-stone-900`}`}>
-                    <ItemArt emoji={it.emoji} className="w-10 h-10 mx-auto text-3xl" />
-                    <div className="text-[9px] font-bold leading-tight line-clamp-2">{it.name}</div>
-                    <div className="text-xs game-num">{it.junk ? "JUNK" : fmt(it.trueValue)}</div>
+      {/* Meet today's rivals */}
+      {phase === "intro" && (
+        <Overlay>
+          <Panel title="Today's rivals">
+            <div className="flex flex-col gap-2.5">
+              {rivals.map((r, i) => (
+                <div key={r.key} className="flex items-center gap-3 animate-pop" style={{ animationDelay: `${i * 0.15}s` }}>
+                  <div className="shrink-0 w-16 h-16 rounded-2xl border-[3px] border-sky-400 bg-gradient-to-b from-slate-600 to-slate-800 overflow-hidden flex items-end justify-center"><Face k={r.look} mood="smug" size={62} /></div>
+                  <div className="relative flex-1 rounded-xl bg-white border-[3px] border-stone-900 px-2.5 py-1.5 text-stone-900">
+                    <p className="font-display text-lg leading-tight">{r.name}</p>
+                    <p className="text-[13px] font-bold leading-snug">{TAUNTS[r.key] ?? "Let's do this."}</p>
+                    <span className="absolute -left-[9px] top-4 w-3 h-3 bg-white border-l-[3px] border-b-[3px] border-stone-900 rotate-45" />
                   </div>
-                ))}
-              </div>
-              <button className="btn-primary" onClick={next}>{lotNo < LOTS ? `➡️ Next container (${lotNo + 1}/${LOTS})` : "🔑 Open the shop"}</button>
-            </>
-          )}
+                </div>
+              ))}
+            </div>
+            {data.hype && <p className="text-center text-sm font-bold text-amber-200 mt-3">🎙️ &ldquo;{data.hype}&rdquo;</p>}
+          </Panel>
+          <button className="btn-go mx-auto mt-3 text-2xl px-10" onClick={() => { sfx.tap(); beginInspect(1); }}>START ▶</button>
+        </Overlay>
+      )}
+
+      {/* The profit reel */}
+      {phase === "reel" && result && (
+        <Overlay>
+          <Panel title={result.total >= result.price ? "💰 Container result" : "💸 Container result"}>
+            <ProfitReel paid={result.price} worth={result.total} />
+            <p className="text-center text-sm font-bold text-sky-100 mt-2">Paid 💰{fmt(result.price)} · Worth 💰{fmt(result.total)}</p>
+          </Panel>
+          <button className="btn-go mx-auto mt-3 text-2xl px-10" onClick={() => { sfx.tap(); setPhase("van"); }}>OK!</button>
+        </Overlay>
+      )}
+
+      {/* Choose what goes in the van */}
+      {phase === "van" && result && (
+        <VanPicker items={result.items} keep={keep} keptIdx={keptIdx} vanLeft={vanLeft} yardCash={yardCash} onToggle={toggleKeep}
+          onDone={next} doneLabel={lotNo < LOTS ? `DONE · next container (${lotNo + 1}/${LOTS})` : "DONE · today's results"} />
+      )}
+
+      {/* A rival's container: see what they got */}
+      {phase === "open" && result && !result.won && shown >= result.items.length && (
+        <div className="flex flex-col gap-3 animate-pop">
+          <div className="rounded-2xl p-3 text-center bg-black/40">
+            <p className="text-xl font-black">{nameOf(result.winner)} won it for 💰{fmt(result.price)}</p>
+            <p className="text-sm">{result.total >= result.price ? "😩 It was worth " : "😅 Lucky escape. It was only worth "}💰{fmt(result.total)}</p>
+          </div>
+          <button className="btn-primary" onClick={next}>{lotNo < LOTS ? `➡️ Next container (${lotNo + 1}/${LOTS})` : "🏁 Today's results"}</button>
         </div>
       )}
 
       {ai && renderThinking("Auctioneer AI set the rivals", ai)}
+    </div>
+  );
+}
+
+// A dark backdrop with a pop-up in the middle.
+function Overlay({ children }: { children: ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-[80] bg-black/75 flex flex-col items-center justify-center p-4 animate-pop">
+      <div className="w-full max-w-md flex flex-col">{children}</div>
+    </div>
+  );
+}
+
+// Our pop-up card: a riveted blue header plate over a dark panel.
+function Panel({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="rounded-3xl border-[4px] border-stone-900 overflow-hidden shadow-[0_8px_0_#1c1917] bg-gradient-to-b from-sky-950 to-slate-950">
+      <div className="relative bg-gradient-to-b from-sky-500 to-sky-700 border-b-[4px] border-stone-900 py-2 text-center font-display text-2xl text-white drop-shadow-[0_2px_0_#1c1917]">
+        {["left-2 top-2", "right-2 top-2", "left-2 bottom-2", "right-2 bottom-2"].map((c) => <span key={c} className={`absolute ${c} w-2 h-2 rounded-full bg-slate-300 border border-slate-500`} />)}
+        {title}
+      </div>
+      <div className="p-4">{children}</div>
+    </div>
+  );
+}
+
+// Profit (or loss) rolls into place like a fruit-machine counter.
+function ProfitReel({ paid, worth }: { paid: number; worth: number }) {
+  const profit = worth - paid;
+  const [go, setGo] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setGo(true), 200);
+    const ticks = Array.from({ length: 6 }, (_, i) => setTimeout(() => sfx.tick(), 300 + i * 220));
+    return () => { clearTimeout(t); ticks.forEach(clearTimeout); };
+  }, []);
+  const color = profit >= 0 ? "#16a34a" : "#dc2626";
+  const chars = [profit >= 0 ? "+" : "−", "💰", ...fmt(Math.abs(profit))];
+  return (
+    <div className="mx-auto flex gap-1 rounded-2xl border-[4px] border-stone-900 bg-gradient-to-b from-yellow-200 via-amber-300 to-amber-500 p-1.5 w-fit">
+      {chars.map((ch, i) => <ReelCell key={i} ch={ch} go={go} delay={i * 200} color={color} />)}
+    </div>
+  );
+}
+function ReelCell({ ch, go, delay, color }: { ch: string; go: boolean; delay: number; color: string }) {
+  const H = 56;
+  const digit = /\d/.test(ch);
+  const narrow = ch === ",";
+  return (
+    <div className={`relative overflow-hidden rounded-lg border-2 border-stone-900 ${narrow ? "w-4" : "w-10"}`} style={{ height: H, background: "linear-gradient(180deg,#d6d3d1,#fffdf5 30%,#fffdf5 70%,#d6d3d1)" }}>
+      {digit ? (
+        <div className="absolute inset-x-0 top-0 transition-transform ease-out" style={{ transform: `translateY(-${(go ? 20 + Number(ch) : 0) * H}px)`, transitionDuration: "1500ms", transitionDelay: `${delay}ms` }}>
+          {Array.from({ length: 30 }, (_, i) => <div key={i} className="flex items-center justify-center font-display text-4xl" style={{ height: H, color, WebkitTextStroke: "1.5px #1c1917" }}>{i % 10}</div>)}
+        </div>
+      ) : (
+        <div className="h-full flex items-center justify-center font-display text-3xl" style={{ color, WebkitTextStroke: ch === "💰" ? undefined : "1.5px #1c1917" }}>{ch}</div>
+      )}
+    </div>
+  );
+}
+
+// "Choose items to take": up to the van's free space goes to the shop, the yard buys the rest.
+function VanPicker({ items, keep, keptIdx, vanLeft, yardCash, onToggle, onDone, doneLabel }: {
+  items: CrateItem[]; keep: Record<number, boolean>; keptIdx: number[]; vanLeft: number; yardCash: number;
+  onToggle: (i: number) => void; onDone: () => void; doneLabel: string;
+}) {
+  const used = VAN_SPACE - vanLeft;
+  const sorted = items.map((it, i) => ({ it, i })).sort((a, b) => Number(a.it.junk) - Number(b.it.junk) || b.it.trueValue - a.it.trueValue);
+  const vanValue = keptIdx.reduce((t, i) => t + items[i].trueValue, 0);
+  return (
+    <div className="flex flex-col gap-3 animate-pop">
+      <Panel title="Choose items to take">
+        {/* The van */}
+        <div className="rounded-2xl border-[3px] border-stone-900 bg-gradient-to-b from-lime-500 to-emerald-700 p-2">
+          <div className="flex items-center gap-2 font-display text-white text-lg drop-shadow-[0_2px_0_#1c1917]">
+            <span className="text-3xl">🚐</span> Take to shop
+            <span className="ml-auto text-sm">worth 💰{fmt(vanValue)}</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 mt-1.5">
+            {Array.from({ length: VAN_SPACE }, (_, s) => {
+              if (s < used) return <div key={s} className="h-[66px] rounded-xl border-[3px] border-stone-900 bg-stone-700 flex flex-col items-center justify-center text-stone-300"><span className="text-2xl">🔒</span><span className="text-[9px] font-black">full today</span></div>;
+              const idx = keptIdx[s - used];
+              if (idx === undefined) return <div key={s} className="h-[66px] rounded-xl border-[3px] border-dashed border-white/70 bg-black/20 flex items-center justify-center text-3xl text-white/70">📦</div>;
+              const it = items[idx];
+              return (
+                <button key={s} onClick={() => onToggle(idx)} className="h-[66px] rounded-xl border-[3px] border-stone-900 bg-amber-100 flex flex-col items-center justify-center animate-pop">
+                  <ItemArt emoji={it.emoji} className="w-9 h-9 text-2xl" />
+                  <span className="text-[10px] font-black text-emerald-800">💰{fmt(it.trueValue)}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[10px] font-bold text-white/90 text-center mt-1">{vanLeft > 0 ? `Space for ${vanLeft - keptIdx.length} more today` : "Your van is full for today"}</p>
+        </div>
+
+        {/* Everything that came out */}
+        <div className="grid grid-cols-3 gap-2 mt-3 max-h-[290px] overflow-y-auto p-1">
+          {sorted.map(({ it, i }) => {
+            const r = rarityFor(it.trueValue);
+            const on = !!keep[i];
+            return (
+              <button key={i} onClick={() => onToggle(i)} disabled={it.junk}
+                className={`relative rounded-2xl p-1.5 pt-2.5 text-center transition active:scale-90 border-[3px] ${it.junk ? "bg-stone-700 text-stone-300 border-stone-800 opacity-70" : on ? "bg-teal-900/60 border-lime-300 opacity-60" : "bg-gradient-to-b from-teal-400 to-teal-700 border-teal-200 text-white"}`}>
+                {!it.junk && <span className={`absolute -top-2 left-1/2 -translate-x-1/2 font-display text-[8px] px-1 rounded border-2 border-stone-900 ${RARITY_LABEL[r].color}`}>{RARITY_LABEL[r].text}</span>}
+                {on && <span className="absolute top-0.5 right-1 text-lg">✅</span>}
+                <ItemArt emoji={it.emoji} className="w-11 h-11 mx-auto text-3xl" />
+                <div className="text-[9px] font-bold leading-tight mt-0.5 line-clamp-1">{it.name}</div>
+                <div className="font-display text-base drop-shadow-[0_2px_0_#1c1917]">{it.junk ? "JUNK" : `💰${fmt(it.trueValue)}`}</div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-3 flex items-center justify-between rounded-xl bg-slate-900 border-2 border-slate-600 px-3 py-2">
+          <span className="font-display text-white text-lg">🏷️ Sell now:</span>
+          <span className="font-display text-2xl text-lime-300">💰{fmt(yardCash)}</span>
+        </div>
+        <p className="text-[10px] text-sky-100/80 text-center mt-1">The yard pays {Math.round(YARD_RATE * 100)}% of value for anything you leave behind.</p>
+      </Panel>
+      <button className="btn-go mx-auto" onClick={onDone}>{doneLabel}</button>
     </div>
   );
 }
@@ -480,16 +668,18 @@ function LotDots({ order, lotNo }: { order: ContainerKey[]; lotNo: number }) {
 // THE STAGE: you stand inside the container. Bidders down the left (with YOU at the bottom),
 // the auctioneer calling prices top right, items on the floor: things in the open at the front
 // (tap to inspect during the 5-second look) and sealed mystery boxes stacked at the back.
-function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspect, flashes, flashMode, onShine, items, shown, locked,
-  rivals, highBy, high, shouts, folded, bump, moodFor, winner, call, timeLeft, totalSeconds, frozen, busy }: {
+function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspect, flashes, flashMode, onShine, items, shown, lock, canCut, onCut,
+  collect, onCollect, paid, value, rivals, highBy, high, shouts, bidAmt, folded, bump, moodFor, winner, call, timeLeft, totalSeconds, frozen, busy }: {
   box: ContainerType; slots: Slot[]; door: number; phase: string; lotNo: number;
   inspected: Record<number, boolean>; inspecting: number | null; onInspect: (i: number) => void;
   flashes: Record<number, { glimpse: string; clue: string }>; flashMode: boolean; onShine: (i: number) => void;
-  items: CrateItem[] | null; shown: number; locked: boolean;
-  rivals: RivalPublic[]; highBy: string; high: number; shouts: Record<string, string>; folded: Record<string, boolean>; bump: number;
+  items: CrateItem[] | null; shown: number; lock: "none" | "locked" | "cut"; canCut: boolean; onCut: () => void;
+  collect: boolean; onCollect: () => void; paid: number; value: number;
+  rivals: RivalPublic[]; highBy: string; high: number; shouts: Record<string, string>; bidAmt: Record<string, number>; folded: Record<string, boolean>; bump: number;
   moodFor: (k: string) => Mood; winner: string | null; call: string; timeLeft: number; totalSeconds: number; frozen: boolean; busy: boolean;
 }) {
-  const open = phase === "open";
+  const open = phase === "open" || phase === "reel";
+  const latest = items && shown > 0 ? items[shown - 1] : null;
   const live = phase === "inspect" || phase === "bidding";
   const back = slots.map((s, i) => ({ s, i })).filter((x) => !x.s.visible);
   const front = slots.map((s, i) => ({ s, i })).filter((x) => x.s.visible);
@@ -520,6 +710,13 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
             {inspected[i] ? `💰${fmt(s.low!)}–${fmt(s.high!)}` : inspecting === i ? "🔍…" : phase === "inspect" ? "🔍 tap" : "?"}
           </span>
         )}
+        {revealed && i === shown - 1 && (
+          <span key={`lbl${shown}`} className="absolute left-1/2 bottom-full z-50 pointer-events-none whitespace-nowrap text-center font-display leading-tight animate-float-label"
+            style={{ color: item!.junk ? "#d6d3d1" : "#4ade80", WebkitTextStroke: "1px #14532d", textShadow: "0 2px 0 #1c1917" }}>
+            <span className="block text-[13px]">{item!.name}</span>
+            <span className="block text-2xl">{item!.junk ? "JUNK" : `💰${fmt(item!.trueValue)}`}</span>
+          </span>
+        )}
         {!open && lit && <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[9px] font-black rounded px-1 bg-yellow-200 text-stone-900 border-2 border-stone-900">Box {i + 1}</span>}
       </button>
     );
@@ -544,11 +741,20 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
       {/* The roll-up door */}
       <div className="absolute inset-x-0 top-10 z-30 transition-[height] duration-[1000ms] ease-in-out pointer-events-none"
         style={{ height: `calc(${door}% - ${door * 0.4}px)`, backgroundImage: `url(${box.door})`, backgroundSize: "100% auto", backgroundPosition: "center bottom", boxShadow: "0 6px 10px rgba(0,0,0,0.7)" }}>
-        {locked && door >= 100 && <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-5xl animate-pop drop-shadow">🔒</div>}
+        {lock !== "none" && door >= 100 && (
+          <button type="button" onClick={onCut} disabled={!canCut} className="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center">
+            <div className="relative w-28 h-16">
+              <div className="absolute left-2 right-2 top-2 h-3 rounded-full bg-stone-700 border-2 border-stone-900" />
+              <span className={`absolute left-1/2 -translate-x-1/2 top-3 text-5xl drop-shadow ${lock === "cut" ? "animate-lock-drop" : ""}`}>{lock === "cut" ? "🔓" : "🔒"}</span>
+              <span className={`absolute -right-3 -top-3 text-5xl ${lock === "locked" && canCut ? "animate-snip" : lock === "cut" ? "rotate-[-30deg]" : ""}`}>✂️</span>
+            </div>
+            {canCut && <span className="mt-1 rounded-lg bg-black/75 border-2 border-amber-300 px-2 py-0.5 text-sm font-black text-amber-200 animate-pulse">✂️ Tap to cut the lock!</span>}
+          </button>
+        )}
       </div>
 
       {/* Bidders down the left */}
-      <div className="absolute left-2 top-[118px] bottom-3 z-40 flex flex-col justify-between w-[76px]">
+      {!collect && <div className="absolute left-2 top-[118px] bottom-3 z-40 flex flex-col justify-between w-[76px]">
         {rivals.map((r) => (
           <div key={r.key} className="relative">
             <div className={`rounded-2xl border-[3px] border-stone-900 overflow-hidden transition ${leader(r.key) ? "bg-gradient-to-b from-amber-300 to-orange-500 scale-105" : "bg-gradient-to-b from-slate-600 to-slate-800"} ${folded[r.key] ? "opacity-50 grayscale" : ""}`}>
@@ -557,24 +763,22 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
             </div>
             {winner === r.key && <span className="absolute -top-2 -left-1 text-xl">👑</span>}
             {shouts[r.key] && (
-              <div key={shouts[r.key] + bump} className="absolute left-full ml-2.5 top-2 z-50 animate-pop">
-                <div className="relative rounded-xl bg-white border-[3px] border-stone-900 px-2 py-1 text-sm font-black text-stone-900 whitespace-nowrap shadow-[0_3px_0_#1c1917]">
-                  {shouts[r.key]}
-                  <span className="absolute -left-[9px] top-2.5 w-3 h-3 bg-white border-l-[3px] border-b-[3px] border-stone-900 rotate-45" />
-                </div>
-              </div>
+              <div key={shouts[r.key] + bump} className="absolute left-full ml-2.5 top-2 z-50 animate-pop"><Bubble amount={bidAmt[r.key]} line={shouts[r.key]} /></div>
             )}
           </div>
         ))}
+        <div className="relative">
+        {(shouts.player || bidAmt.player) && <div key={"p" + bump} className="absolute left-full ml-2.5 top-3 z-50 animate-pop"><Bubble amount={bidAmt.player} line={shouts.player} /></div>}
         <div className={`rounded-2xl border-[3px] border-stone-900 h-[70px] flex flex-col items-center justify-center transition ${leader("player") ? "bg-gradient-to-b from-lime-300 to-emerald-600 scale-105" : "bg-gradient-to-b from-emerald-800 to-emerald-950"}`}>
           <span className="text-2xl leading-none">🙋</span>
           <span className="font-display text-xl text-yellow-300 -rotate-6 leading-none drop-shadow-[0_2px_0_#1c1917]">YOU</span>
           {leader("player") && high > 0 && <span className="text-[9px] font-black text-stone-900">💰{fmt(high)}</span>}
         </div>
-      </div>
+        </div>
+      </div>}
 
       {/* The auctioneer's call: a banner across the top, with the clock on the left */}
-      <div className="absolute left-2 right-2 top-[56px] z-40 flex items-center gap-1.5">
+      {!collect && <div className="absolute left-2 right-2 top-[56px] z-40 flex items-center gap-1.5">
         <div className={`shrink-0 w-11 h-11 rounded-full border-[3px] border-stone-900 flex items-center justify-center font-display text-xl ${!live || busy ? "bg-stone-800 text-amber-200" : phase === "inspect" ? "bg-indigo-300 text-stone-900" : timeLeft <= 2 ? "bg-rose-500 text-white animate-pulse" : "bg-amber-300 text-stone-900"}`}>
           {live && !busy ? Math.ceil(timeLeft) : "🔨"}
         </div>
@@ -583,7 +787,28 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
           <span className="absolute -right-[9px] top-3.5 w-3 h-3 bg-white border-r-[3px] border-t-[3px] border-stone-900 rotate-45" />
         </div>
         <div className="shrink-0 w-12 h-12 rounded-full border-[3px] border-stone-900 bg-amber-200 overflow-hidden flex items-end justify-center"><Face k="auctioneer" mood={phase === "sold" ? "smug" : "happy"} size={48} /></div>
-      </div>
+      </div>}
+
+      {/* Your container: the scoreboard, falling cash and "tap to collect" */}
+      {collect && (
+        <div className="absolute left-2 top-[56px] z-40 flex flex-col gap-1.5 w-[62%]">
+          <div className="rounded-xl bg-slate-900/90 border-2 border-slate-500 px-2.5 py-1 font-display text-white text-base">Paid: 💰{fmt(paid)}</div>
+          <div key={value} className={`rounded-xl bg-stone-900/90 border-2 px-2.5 py-1 font-display text-base animate-pop ${value >= paid ? "border-lime-400 text-lime-300" : "border-stone-500 text-white"}`}>Value: 💰{fmt(value)}</div>
+        </div>
+      )}
+      {collect && latest && !latest.junk && (
+        <div key={`cash${shown}`} className="absolute inset-0 z-[44] pointer-events-none overflow-hidden">
+          {Array.from({ length: 14 }, (_, k) => (
+            <span key={k} className="absolute text-2xl animate-cash-fall"
+              style={{ left: `${(k * 37 + shown * 13) % 94}%`, top: `${5 + ((k * 17) % 35)}%`, animationDelay: `${(k % 7) * 0.06}s`, ["--rot" as string]: `${(k % 2 ? 1 : -1) * (140 + k * 15)}deg` } as CSSProperties}>💵</span>
+          ))}
+        </div>
+      )}
+      {collect && phase === "open" && items && shown < items.length && (
+        <button type="button" onClick={onCollect} className="absolute inset-0 z-[45] flex items-start justify-center pt-[150px]">
+          <span className="font-display text-4xl text-white drop-shadow-[0_3px_0_#1c1917] animate-pulse">{shown === 0 ? "Tap to collect!" : "Tap!"}</span>
+        </button>
+      )}
 
       {/* Items on the floor: sealed boxes at the back, things in the open at the front */}
       <div className="absolute left-[90px] right-2 bottom-3 z-20 flex flex-col gap-4">
@@ -596,6 +821,17 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
           <div className="stamp text-amber-300 border-amber-300 bg-black/60 text-5xl">SOLD!</div>
         </div>
       )}
+    </div>
+  );
+}
+
+// A bidder's speech bubble: their bid, and what they shouted.
+function Bubble({ amount, line }: { amount?: number; line?: string }) {
+  return (
+    <div className="relative rounded-xl bg-white border-[3px] border-stone-900 px-2 py-0.5 text-stone-900 whitespace-nowrap shadow-[0_3px_0_#1c1917]">
+      {amount ? <div className="font-display text-xl leading-tight">💰{fmt(amount)}</div> : null}
+      {line ? <div className={amount ? "text-[10px] font-bold opacity-75 max-w-[140px] truncate" : "text-sm font-black max-w-[160px] truncate"}>{line}</div> : null}
+      <span className="absolute -left-[9px] top-2.5 w-3 h-3 bg-white border-l-[3px] border-b-[3px] border-stone-900 rotate-45" />
     </div>
   );
 }

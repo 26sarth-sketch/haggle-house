@@ -250,3 +250,17 @@ There's no database for game state. The server encrypts each customer's secrets 
 - **Speed:** while you bid on one container, the next one is already loading in the background, so it starts in about 0.1 seconds even though the Auctioneer AI runs once per container.
 - **Screen layout:** the genre's standard layout (inside the container, bidders down the side, big Leave and Bid buttons). It uses our own painted characters, doors and colours. Nothing is copied from any existing game.
 - **Viva line:** "The Auctioneer agent now runs three times a day, once per container. Each time it reads the real contents and the player's habits, then secretly sets each rival's limit. The engine clamps those limits, so the AI can't cheat."
+
+## Auction polish: the full "morning at the yard" loop (12 Dec 2026)
+What changed, in the order you see it:
+1. **Today's rivals** card before the first container: each rival introduces themselves with a taunt; the Auctioneer AI's hype line sits underneath. Press START.
+2. **SKIP** button during the 5-second look, if you've seen enough.
+3. **Speech bubbles show bid amounts** (💰270 plus the rival's line). Your own bids appear next to YOU ("Me!"). The auctioneer varies his calls: "Now 290?", "Who'll make it 500?", "At 1,800, going once…".
+4. **Cut the lock**: tap the padlock with the bolt cutters; it drops and the door rolls up.
+5. **Tap to collect**: each tap pulls one thing out. Its name and value float up, cash falls, and the Paid / Value scoreboard counts up.
+6. **Container result reel**: profit or loss rolls into place like a fruit machine.
+7. **Choose items to take**: van slots at the top (slots used earlier today show 🔒), items sorted by value, "Sell now" total for the yard.
+8. **Today's yard results**: you vs the three rivals ranked by profit (worth − paid) across the 3 containers.
+
+Viva line: "The screens are presentation only. Every number (prices, item values, who wins) still comes from the server agents, so the UI can't be used to cheat."
+Note: the layout was inspired by the auction-game genre, but every character, name and piece of art is our own.
