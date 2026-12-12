@@ -13,6 +13,7 @@ import { PowerBar, type PowerKey, type Powers } from "./Powers";
 import { SPEEDS, SPEED_ORDER, TIMING, scale, useBeats, type Beat, type OnStage, type Speed } from "@/lib/pacing";
 import SpeechBubble from "./ui/SpeechBubble";
 import AuctionTimer from "./ui/AuctionTimer";
+import StorageRoom, { Crate3D } from "./ui/StorageRoom";
 import { CONTAINERS, containersForDay, type ContainerKey, type ContainerType } from "@/lib/game/containers";
 
 interface RivalPublic { key: string; name: string; look: string }
@@ -500,14 +501,14 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         <>
           <div key={callText} aria-live="polite" className="rounded-xl bg-stone-950/90 border-2 border-amber-300/80 px-3 py-1.5 text-center text-base font-black leading-tight text-amber-100 animate-pop">🔨 {callText}</div>
           <div className="grid grid-cols-[1fr_auto_1fr] gap-2 items-center">
-            <button className="h-[68px] rounded-2xl border-[4px] border-stone-900 bg-gradient-to-b from-rose-400 to-rose-700 text-white shadow-[0_5px_0_#1c1917] active:translate-y-1 active:shadow-none transition disabled:opacity-40 disabled:saturate-50"
+            <button className="game-btn h-[68px] -skew-x-6 rounded-xl border-[4px] border-stone-900 bg-gradient-to-b from-rose-400 via-rose-500 to-rose-700 text-white shadow-[0_5px_0_#1c1917] active:translate-y-1 active:shadow-none transition disabled:opacity-40 disabled:saturate-50"
               disabled={phase === "inspect" ? false : phase !== "bidding" || busy || talking || highBy === "player"} onClick={() => { sfx.tap(); if (phase === "inspect") skip(); else settle(); }}>
               <span className="block font-display text-2xl leading-none drop-shadow-[0_2px_0_#1c1917]">{phase === "inspect" ? "SKIP" : "LEAVE"}</span>
               <span className="text-[10px] font-black opacity-90">{phase === "inspect" ? "start bidding" : "drop out"}</span>
             </button>
             <PowerBar compact powers={powers} where="auction" onUse={usePower} disabled={busy || phase === "war"}
               used={{ flash: flashMode || Object.keys(flashes).length >= 2 || data.slots.every((s, i) => s.visible || flashes[i]), freeze: phase !== "bidding" }} />
-            <button className="h-[68px] rounded-2xl border-[4px] border-stone-900 bg-gradient-to-b from-lime-300 to-emerald-600 text-stone-900 shadow-[0_5px_0_#1c1917] active:translate-y-1 active:shadow-none transition disabled:opacity-40 disabled:saturate-50"
+            <button className="game-btn h-[68px] -skew-x-6 rounded-xl border-[4px] border-stone-900 bg-gradient-to-b from-lime-300 via-lime-500 to-emerald-600 text-stone-900 shadow-[0_5px_0_#1c1917] active:translate-y-1 active:shadow-none transition disabled:opacity-40 disabled:saturate-50"
               disabled={!canBid} onClick={() => bid(high + step)}>
               <span className="block font-display text-3xl leading-none text-white drop-shadow-[0_2px_0_#1c1917]">BID</span>
               <span className="text-[11px] font-black">{phase === "inspect" || phase === "war" ? "get ready…" : talking ? "wait…" : highBy === "player" ? "you're winning!" : cash < high + step ? "not enough cash" : `💰 ${fmt(high + step)}`}</span>
@@ -738,20 +739,24 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
     const revealed = !!item && i < shown;
     const shineable = flashMode && !s.visible && !flashes[i] && !open;
     const lit = !!flashes[i];
-    const size = big ? "w-[60px] h-[60px] text-4xl" : "w-11 h-11 text-3xl";
+    const size = big ? "w-[76px] h-[76px] text-5xl" : "w-14 h-14 text-4xl";
     return (
       <button key={i} type="button" onClick={() => (s.visible ? onInspect(i) : onShine(i))}
         disabled={!(shineable || (s.visible && phase === "inspect" && !inspected[i]))}
-        className={`relative flex flex-col items-center justify-end rounded-xl transition ${shineable ? "ring-[3px] ring-yellow-300 animate-pulse" : ""} ${s.visible && phase === "inspect" && !inspected[i] && inspecting !== i ? "ring-2 ring-white/80 bg-white/15 animate-pulse" : ""}`}>
+        className={`group relative flex flex-col items-center justify-end rounded-xl transition-transform duration-150 enabled:hover:-translate-y-1.5 enabled:active:-translate-y-2.5 enabled:active:scale-110 ${shineable ? "animate-pulse [filter:drop-shadow(0_0_8px_#fde047)]" : ""}`}>
+        {/* a glowing spotlight on the floor says "tap me" */}
+        {s.visible && phase === "inspect" && !inspected[i] && inspecting !== i && (
+          <span aria-hidden className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-[115%] h-5 rounded-[50%] bg-yellow-200/70 blur-[3px] animate-pulse -z-10" />
+        )}
         {revealed ? (
           <ItemArt emoji={item!.emoji} className={`${size} animate-pop`} />
         ) : s.visible ? (
-          <ItemArt emoji={s.emoji!} className={`${size} ${inspecting === i ? "animate-shake" : ""}`} />
+          <ItemArt emoji={s.emoji!} className={`${size} ${inspecting === i ? "animate-bob" : ""}`} />
         ) : (
-          <span className="relative text-[42px] leading-none" style={{ filter: lit ? "brightness(1.05) sepia(0.4)" : "brightness(0.7) saturate(0.7)" }}>
-            📦<span className="absolute inset-0 flex items-center justify-center text-lg font-black text-white drop-shadow">{lit ? "💡" : "?"}</span>
-          </span>
+          <Crate3D variant={i} lit={lit} label={lit ? "💡" : "?"} size={back.length > 3 ? 60 : 70} />
         )}
+        {/* a soft shadow on the floor, so things sit in the room instead of floating */}
+        <span aria-hidden className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-[80%] h-2.5 rounded-[50%] bg-black/40 blur-[2px] -z-10" />
         {!open && s.visible && (
           <span className={`absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md px-1 text-[10px] font-black border-2 border-stone-900 ${inspected[i] ? "bg-emerald-300 text-stone-900" : inspecting === i ? "bg-white text-stone-900" : "bg-stone-900/80 text-white"}`}>
             {inspected[i] ? `💰${fmt(s.low!)}–${fmt(s.high!)}` : inspecting === i ? "🔍…" : phase === "inspect" ? "🔍 tap" : "?"}
@@ -770,10 +775,10 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
   };
 
   return (
-    <div className={`relative h-[440px] rounded-3xl border-[4px] border-stone-900 overflow-hidden shadow-[0_6px_0_#1c1917] ${phase === "sold" ? "animate-shake" : ""}`}
-      style={{ backgroundImage: "url(/scenes/storage-inside.jpg)", backgroundSize: "cover", backgroundPosition: "center 60%" }}>
-      <div className={`absolute inset-0 transition-opacity duration-1000 ${open ? "opacity-10" : "opacity-35"}`} style={{ background: "#120a04" }} />
-      <div className="absolute inset-x-0 bottom-0 h-1/3" style={{ background: "linear-gradient(0deg, rgba(0,0,0,0.45), transparent)" }} />
+    <div className={`relative h-[440px] rounded-3xl border-[4px] border-stone-900 overflow-hidden shadow-[0_6px_0_#1c1917] bg-stone-900 ${phase === "sold" ? "animate-shake" : ""}`}>
+      {/* The room itself, seen through the doorway */}
+      <div className="absolute inset-x-0 top-10 bottom-0"><StorageRoom type={box.key} /></div>
+      <div className="absolute inset-x-0 bottom-0 h-16 pointer-events-none" style={{ background: "linear-gradient(0deg, rgba(0,0,0,0.35), transparent)" }} />
 
       {/* Container frame along the top, with the lot plate */}
       <div className="absolute inset-x-0 top-0 h-10 z-40 border-b-[4px] border-stone-900" style={{ background: `linear-gradient(180deg,${box.frame[0]},${box.frame[1]})` }}>
@@ -855,9 +860,12 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
       )}
 
       {/* Items on the floor: sealed boxes at the back, things in the open at the front */}
-      <div className="absolute left-[90px] right-2 bottom-3 z-20 flex flex-col gap-4">
-        <div className="flex flex-wrap justify-center gap-x-1.5 gap-y-1">{back.map(({ s, i }) => renderSlot(s, i, false))}</div>
-        <div className="flex flex-wrap justify-around gap-x-1 gap-y-4 px-1">{front.map(({ s, i }) => renderSlot(s, i, true))}</div>
+      {/* Sealed crates stacked against the back wall; things in the open stand on the floor in front */}
+      <div className="absolute left-[88px] right-2 top-[222px] bottom-2 z-20 flex flex-col justify-between">
+        <div className="flex justify-center items-end -space-x-1.5">
+          {back.map(({ s, i }, k) => <div key={i} style={{ marginBottom: k % 2 ? 6 : 0 }}>{renderSlot(s, i, false)}</div>)}
+        </div>
+        <div className="flex justify-around items-end gap-x-1 px-1 pb-1">{front.map(({ s, i }) => renderSlot(s, i, true))}</div>
       </div>
 
       {phase === "sold" && (

@@ -176,3 +176,12 @@ h1, h2, .font-display { font-family: var(--font-display); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* The bulb in the storage room flickers now and then */
+@keyframes flicker { 0%, 92%, 100% { opacity: 1; } 93% { opacity: 0.55; } 95% { opacity: 1; } 96% { opacity: 0.7; } }
+.animate-flicker { animation: flicker 6s linear infinite; }
+
+/* Chunky game buttons: a shiny strip across the top, text kept upright inside a slanted button */
+.game-btn { position: relative; overflow: hidden; }
+.game-btn::before { content: ""; position: absolute; inset: 3px 6px auto 6px; height: 38%; border-radius: 8px; background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.08)); pointer-events: none; }
+.game-btn > * { position: relative; display: block; transform: skewX(6deg); }
