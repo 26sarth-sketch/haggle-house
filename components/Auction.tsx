@@ -8,10 +8,14 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { ItemArt } from "./Art";
 import Face, { type Mood } from "./Face";
 import { RARITY_LABEL, rarityFor } from "@/lib/rarity";
-import { say, sfx } from "@/lib/sound";
+import { say, sfx, setMusicHeat } from "@/lib/sound";
 import { PowerBar, type PowerKey, type Powers } from "./Powers";
 import { SPEEDS, SPEED_ORDER, TIMING, scale, useBeats, type Beat, type OnStage, type Speed } from "@/lib/pacing";
 import SpeechBubble from "./ui/SpeechBubble";
+import { motion, MotionConfig } from "motion/react";
+import PortraitCard, { type Act } from "./ui/PortraitCard";
+import ContainerDoor from "./ui/ContainerDoor";
+import { buzz } from "@/lib/haptics";
 import AuctionTimer from "./ui/AuctionTimer";
 import HypeMeter from "./ui/HypeMeter";
 import BidButton, { QuickBids } from "./ui/BidButton";
@@ -235,7 +239,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         setPhase("sold");
         setFlashMode(false);
         setDoor(100); // the door slams down
-        sfx.gavel();
+        sfx.gavel(); buzz("sold");
         setCall(`SOLD! To ${r.won ? "YOU" : nameOf(r.winner)} for ${fmt(r.price)}!`);
         say(r.won ? "Sold! To you!" : `Sold! To ${nameOf(r.winner)}!`);
         setAi((a) => (a ? { ...a, reasoning: r.reasoning, hidden: false } : a));
@@ -355,7 +359,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     if (busy || beats.busy || phase !== "bidding" || highBy === "player" || amount > cash) return;
     deadline.current = null; // pause the clock while rivals think
     setBusy(true);
-    sfx.bid();
+    sfx.bid(); buzz("bid");
     setHigh(amount); setHighBy("player"); setBump((b) => b + 1);
     setCall(amount - high >= step * 4 ? `WOW! ${fmt(amount)} from YOU!` : `${fmt(amount)} from YOU!`);
     heat(10 + Math.min(20, ((amount - high) / step) * 2)); setReads(null);
@@ -405,6 +409,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     if (!result || shown >= result.items.length) return;
     const it = result.items[shown];
     setShown((x) => Math.min(x + 1, result.items.length));
+    buzz(it.jackpot ? "win" : "tap");
     if (it.jackpot) { sfx.win(); setJackpot(it); } else if (it.junk) sfx.buzzer(); else sfx.rarity(rarityFor(it.trueValue));
   }
   function revealAll() { if (result) { setShown(result.items.length); sfx.coin(); } }
@@ -440,6 +445,9 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     }
     if (lotNo < LOTS) startLot(lotNo + 1); else { setJackpot(null); setPhase("standings"); sfx.whoosh(); }
   }
+
+  useEffect(() => { setMusicHeat(phase === "bidding" || phase === "war" ? hype : 0); }, [phase, hype]);
+  useEffect(() => () => setMusicHeat(0), []);
 
   const moodFor = (key: string): Mood => {
     if (phase === "open" || phase === "sold") return result?.winner === key ? "happy" : "annoyed";
@@ -499,7 +507,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
                 </div>
                 <div className="relative flex-1 h-10 rounded-xl bg-stone-950 border-2 border-stone-600 overflow-hidden">
                   {p.profit !== 0 && <div className={`absolute inset-y-0 left-0 ${p.profit > 0 ? "bg-gradient-to-b from-lime-400 to-emerald-600" : "bg-gradient-to-b from-rose-400 to-rose-700"}`} style={{ width: `${Math.max(18, (Math.abs(p.profit) / top) * 100)}%` }} />}
-                  <span className="relative px-2 leading-10 font-black text-white drop-shadow-[0_2px_0_#1c1917]">
+                  <span className="relative px-2 leading-10 font-black text-white drop-shadow-[0_2px_0_#1d1238]">
                     {!p.bought ? "Bought nothing" : p.profit === 0 ? "Broke even" : `${p.profit > 0 ? "+" : "−"}💰${fmt(Math.abs(p.profit))}`}
                   </span>
                 </div>
@@ -514,13 +522,8 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   }
 
   return (
-    <div className="flex flex-col gap-2.5 animate-pop">
-      <div className="flex items-center justify-between">
-        <LotDots order={order} lotNo={lotNo} />
-        <span className="font-display text-amber-200 text-lg drop-shadow truncate">{box.name}</span>
-        <SpeedChip speed={speed} onSpeed={onSpeed} />
-      </div>
-
+    <MotionConfig reducedMotion="user">
+    <div className={`flex flex-col gap-2.5 animate-pop ${phase !== "van" ? "side-by-side" : ""}`}>
       {phase !== "van" && (
         <Stage
           box={box} slots={data.slots} door={door} phase={phase} lotNo={lotNo}
@@ -534,9 +537,16 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         />
       )}
 
-      {phase === "sold" && !result?.won && <p className="text-center text-sm font-bold text-amber-100 drop-shadow">{nameOf(result?.winner ?? "")} is cutting the lock…</p>}
+      <div className="contents wide:flex flex-col gap-2.5">
+      <div className="order-first flex items-center justify-between gap-2">
+        <LotDots order={order} lotNo={lotNo} />
+        <span className="on-scene font-display !font-normal text-[17px] leading-tight text-center">{box.name}</span>
+        <SpeedChip speed={speed} onSpeed={onSpeed} />
+      </div>
+
+      {phase === "sold" && !result?.won && <p className="text-center text-base on-scene">{nameOf(result?.winner ?? "")} is cutting the lock…</p>}
       {phase === "open" && result?.won && shown < result.items.length && (
-        <button className="text-xs font-black text-amber-200 underline mx-auto" onClick={revealAll}>⏩ Pull everything out</button>
+        <button className="btn-go mx-auto !py-2" onClick={revealAll}>⏩ Pull everything out</button>
       )}
 
       {jackpot && phase !== "van" && !missed && (
@@ -561,9 +571,9 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
             <QuickBids high={high} cash={cash} disabled={!canBid} onBid={bid} />
           </div>
           <div className="grid grid-cols-[2fr_3fr] gap-2 items-center">
-            <button className="game-btn h-[68px] -skew-x-6 rounded-xl border-[4px] border-stone-900 bg-gradient-to-b from-rose-400 via-rose-500 to-rose-700 text-white shadow-[0_5px_0_#1c1917] active:translate-y-1 active:shadow-none transition disabled:opacity-40 disabled:saturate-50"
+            <button className="game-btn h-[68px] -skew-x-6 rounded-xl border-[4px] border-stone-900 bg-gradient-to-b from-rose-400 via-rose-500 to-rose-700 text-white shadow-[0_5px_0_#1d1238] active:translate-y-1 active:shadow-none transition disabled:saturate-[0.25] disabled:brightness-[0.72] "
               disabled={phase === "inspect" ? false : phase !== "bidding" || busy || talking || highBy === "player"} onClick={() => { sfx.tap(); if (phase === "inspect") skip(); else settle(); }}>
-              <span className="font-display text-2xl leading-none drop-shadow-[0_2px_0_#1c1917]">{phase === "inspect" ? "SKIP" : "LEAVE"}</span>
+              <span className="font-display text-2xl leading-none drop-shadow-[0_2px_0_#1d1238]">{phase === "inspect" ? "SKIP" : "LEAVE"}</span>
               <span className="text-[12px] font-black opacity-90">{phase === "inspect" ? "start bidding" : "drop out"}</span>
             </button>
             <BidButton high={high} step={step} cash={cash} disabled={!canBid} onBid={bid}
@@ -589,7 +599,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
             <div className="flex flex-col gap-2.5">
               {rivals.map((r, i) => (
                 <div key={r.key} className="flex items-center gap-3 animate-pop" style={{ animationDelay: `${i * 0.15}s` }}>
-                  <div className="shrink-0 w-16 h-16 rounded-2xl border-[3px] border-sky-400 bg-gradient-to-b from-slate-600 to-slate-800 overflow-hidden flex items-end justify-center"><Face k={r.look} mood="smug" size={62} /></div>
+                  <div className="shrink-0 w-16 h-16 rounded-2xl border-[3px] border-sky-400 bg-gradient-to-b from-sky-300 to-sky-600 overflow-hidden flex items-end justify-center"><Face k={r.look} mood="smug" size={62} /></div>
                   <div className="relative flex-1 rounded-xl bg-white border-[3px] border-stone-900 px-2.5 py-1.5 text-stone-900">
                     <p className="font-display text-lg leading-tight">{r.name}</p>
                     <p className="text-[13px] font-bold leading-snug">{TAUNTS[r.key] ?? "Let's do this."}</p>
@@ -632,7 +642,9 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       )}
 
       {ai && renderThinking("Auctioneer AI set the rivals", ai)}
+      </div>
     </div>
+    </MotionConfig>
   );
 }
 
@@ -648,8 +660,8 @@ function Overlay({ children }: { children: ReactNode }) {
 // Our pop-up card: a riveted blue header plate over a dark panel.
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="rounded-3xl border-[4px] border-stone-900 overflow-hidden shadow-[0_8px_0_#1c1917] bg-gradient-to-b from-sky-950 to-slate-950">
-      <div className="relative bg-gradient-to-b from-sky-500 to-sky-700 border-b-[4px] border-stone-900 py-2 text-center font-display text-2xl text-white drop-shadow-[0_2px_0_#1c1917]">
+    <div className="rounded-3xl border-[4px] border-stone-900 overflow-hidden shadow-[0_8px_0_#1d1238] bg-gradient-to-b from-sky-950 to-slate-950">
+      <div className="relative bg-gradient-to-b from-sky-500 to-sky-700 border-b-[4px] border-stone-900 py-2 text-center font-display text-2xl text-white drop-shadow-[0_2px_0_#1d1238]">
         {["left-2 top-2", "right-2 top-2", "left-2 bottom-2", "right-2 bottom-2"].map((c) => <span key={c} className={`absolute ${c} w-2 h-2 rounded-full bg-slate-300 border border-slate-500`} />)}
         {title}
       </div>
@@ -683,10 +695,10 @@ function ReelCell({ ch, go, delay, color }: { ch: string; go: boolean; delay: nu
     <div className={`relative overflow-hidden rounded-lg border-2 border-stone-900 ${narrow ? "w-4" : "w-10"}`} style={{ height: H, background: "linear-gradient(180deg,#d6d3d1,#fffdf5 30%,#fffdf5 70%,#d6d3d1)" }}>
       {digit ? (
         <div className="absolute inset-x-0 top-0 transition-transform ease-out" style={{ transform: `translateY(-${(go ? 20 + Number(ch) : 0) * H}px)`, transitionDuration: "1500ms", transitionDelay: `${delay}ms` }}>
-          {Array.from({ length: 30 }, (_, i) => <div key={i} className="flex items-center justify-center font-display text-4xl" style={{ height: H, color, WebkitTextStroke: "1.5px #1c1917" }}>{i % 10}</div>)}
+          {Array.from({ length: 30 }, (_, i) => <div key={i} className="flex items-center justify-center font-display text-4xl" style={{ height: H, color, WebkitTextStroke: "1.5px #1d1238" }}>{i % 10}</div>)}
         </div>
       ) : (
-        <div className="h-full flex items-center justify-center font-display text-3xl" style={{ color, WebkitTextStroke: ch === "💰" ? undefined : "1.5px #1c1917" }}>{ch}</div>
+        <div className="h-full flex items-center justify-center font-display text-3xl" style={{ color, WebkitTextStroke: ch === "💰" ? undefined : "1.5px #1d1238" }}>{ch}</div>
       )}
     </div>
   );
@@ -705,25 +717,25 @@ function VanPicker({ items, keep, keptIdx, vanLeft, yardCash, onToggle, onDone, 
       <Panel title="Choose items to take">
         {/* The van */}
         <div className="rounded-2xl border-[3px] border-stone-900 bg-gradient-to-b from-lime-500 to-emerald-700 p-2">
-          <div className="flex items-center gap-2 font-display text-white text-lg drop-shadow-[0_2px_0_#1c1917]">
+          <div className="flex items-center gap-2 font-display text-white text-lg drop-shadow-[0_2px_0_#1d1238]">
             <span className="text-3xl">🚐</span> Take to shop
             <span className="ml-auto text-sm">worth 💰{fmt(vanValue)}</span>
           </div>
           <div className="grid grid-cols-3 gap-2 mt-1.5">
             {Array.from({ length: VAN_SPACE }, (_, s) => {
-              if (s < used) return <div key={s} className="h-[66px] rounded-xl border-[3px] border-stone-900 bg-stone-700 flex flex-col items-center justify-center text-stone-300"><span className="text-2xl">🔒</span><span className="text-[9px] font-black">full today</span></div>;
+              if (s < used) return <div key={s} className="h-[66px] rounded-xl border-[3px] border-stone-900 bg-stone-700 flex flex-col items-center justify-center text-stone-300"><span className="text-2xl">🔒</span><span className="text-[11px] font-black">full today</span></div>;
               const idx = keptIdx[s - used];
-              if (idx === undefined) return <div key={s} className="h-[66px] rounded-xl border-[3px] border-dashed border-white/70 bg-black/20 flex items-center justify-center text-3xl text-white/70">📦</div>;
+              if (idx === undefined) return <div key={s} className="h-[66px] rounded-xl border-[3px] border-dashed border-white/70 bg-black/20 flex items-center justify-center text-3xl"><span className="opacity-25 grayscale">📦</span></div>;
               const it = items[idx];
               return (
                 <button key={s} onClick={() => onToggle(idx)} className="h-[66px] rounded-xl border-[3px] border-stone-900 bg-amber-100 flex flex-col items-center justify-center animate-pop">
                   <ItemArt emoji={it.emoji} className="w-9 h-9 text-2xl" />
-                  <span className="text-[10px] font-black text-emerald-800">💰{fmt(it.trueValue)}</span>
+                  <span className="text-[11px] font-black text-emerald-800">💰{fmt(it.trueValue)}</span>
                 </button>
               );
             })}
           </div>
-          <p className="text-[10px] font-bold text-white/90 text-center mt-1">{vanLeft > 0 ? `Space for ${vanLeft - keptIdx.length} more today` : "Your van is full for today"}</p>
+          <p className="text-[11px] font-bold text-white/90 text-center mt-1">{vanLeft > 0 ? `Space for ${vanLeft - keptIdx.length} more today` : "Your van is full for today"}</p>
         </div>
 
         {/* Everything that came out */}
@@ -734,11 +746,11 @@ function VanPicker({ items, keep, keptIdx, vanLeft, yardCash, onToggle, onDone, 
             return (
               <button key={i} onClick={() => onToggle(i)} disabled={it.junk}
                 className={`relative rounded-2xl p-1.5 pt-2.5 text-center transition active:scale-90 border-[3px] ${it.junk ? "bg-stone-700 text-stone-300 border-stone-800 opacity-70" : on ? "bg-teal-900/60 border-lime-300 opacity-60" : "bg-gradient-to-b from-teal-400 to-teal-700 border-teal-200 text-white"}`}>
-                {!it.junk && <span className={`absolute -top-2 left-1/2 -translate-x-1/2 font-display text-[8px] px-1 rounded border-2 border-stone-900 ${RARITY_LABEL[r].color}`}>{RARITY_LABEL[r].text}</span>}
+                {!it.junk && <span className={`absolute -top-2 left-1/2 -translate-x-1/2 font-display text-[11px] px-1 rounded border-2 border-stone-900 ${RARITY_LABEL[r].color}`}>{RARITY_LABEL[r].text}</span>}
                 {on && <span className="absolute top-0.5 right-1 text-lg">✅</span>}
                 <ItemArt emoji={it.emoji} className="w-11 h-11 mx-auto text-3xl" />
-                <div className="text-[9px] font-bold leading-tight mt-0.5 line-clamp-1">{it.name}</div>
-                <div className="font-display text-base drop-shadow-[0_2px_0_#1c1917]">{it.junk ? "JUNK" : `💰${fmt(it.trueValue)}`}</div>
+                <div className="text-[11px] font-bold leading-tight mt-0.5 line-clamp-1">{it.name}</div>
+                <div className="font-display text-base drop-shadow-[0_2px_0_#1d1238]">{it.junk ? "JUNK" : `💰${fmt(it.trueValue)}`}</div>
               </button>
             );
           })}
@@ -748,7 +760,7 @@ function VanPicker({ items, keep, keptIdx, vanLeft, yardCash, onToggle, onDone, 
           <span className="font-display text-white text-lg">🏷️ Sell now:</span>
           <span className="font-display text-2xl text-lime-300">💰{fmt(yardCash)}</span>
         </div>
-        <p className="text-[10px] text-sky-100/80 text-center mt-1">The yard pays {Math.round(YARD_RATE * 100)}% of value for anything you leave behind.</p>
+        <p className="text-[11px] text-sky-100/80 text-center mt-1">The yard pays {Math.round(YARD_RATE * 100)}% of value for anything you leave behind.</p>
       </Panel>
       <button className="btn-go mx-auto" onClick={onDone}>{doneLabel}</button>
     </div>
@@ -760,8 +772,9 @@ function LotDots({ order, lotNo }: { order: ContainerKey[]; lotNo: number }) {
   return (
     <div className="flex gap-1.5">
       {order.map((k, i) => (
-        <div key={k} className={`w-9 h-9 rounded-lg border-[3px] border-stone-900 bg-cover bg-center relative transition ${i + 1 === lotNo ? "scale-110 ring-2 ring-yellow-300" : i + 1 < lotNo ? "opacity-40 grayscale" : "opacity-80"}`} style={{ backgroundImage: `url(${CONTAINERS[k].door})` }}>
-          <span className="absolute -bottom-1.5 -right-1.5 bg-stone-900 text-amber-300 text-[9px] font-black rounded px-1">{i + 1}</span>
+        <div key={k} className={`w-9 h-9 rounded-lg border-[3px] border-stone-900 relative transition ${i + 1 === lotNo ? "scale-110 ring-2 ring-yellow-300" : i + 1 < lotNo ? "brightness-75 grayscale" : ""}`}>
+          <div className="absolute inset-0 rounded-[5px] overflow-hidden"><ContainerDoor type={k} /></div>
+          <span className="absolute -bottom-1.5 -right-1.5 bg-stone-900 text-amber-300 text-[11px] font-black rounded px-1">{i + 1}</span>
         </div>
       ))}
     </div>
@@ -787,6 +800,8 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
   const back = slots.map((s, i) => ({ s, i })).filter((x) => !x.s.visible);
   const front = slots.map((s, i) => ({ s, i })).filter((x) => x.s.visible);
   const leader = (k: string) => (phase === "sold" || open ? winner === k : highBy === k);
+
+  const actFor = (k: string): Act => (folded[k] ? "fold" : onStage?.who === k ? (onStage.thinking ? "think" : onStage.amount ? "bid" : "idle") : "idle");
 
   const renderSlot = (s: Slot, i: number, big: boolean) => {
     const item = items?.[i];
@@ -815,37 +830,38 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
         {/* a soft shadow on the floor, so things sit in the room instead of floating */}
         <span aria-hidden className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-[80%] h-2.5 rounded-[50%] bg-black/40 blur-[2px] -z-10" />
         {!open && s.visible && (
-          <span className={`absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md px-1 text-[10px] font-black border-2 border-stone-900 ${inspected[i] ? "bg-emerald-300 text-stone-900" : inspecting === i ? "bg-white text-stone-900" : "bg-stone-900/80 text-white"}`}>
+          <span className={`absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md px-1 text-[11px] font-black border-2 border-stone-900 ${inspected[i] ? "bg-emerald-300 text-stone-900" : inspecting === i ? "bg-white text-stone-900" : "bg-stone-900/80 text-white"}`}>
             {inspected[i] ? `💰${fmt(s.low!)}–${fmt(s.high!)}` : inspecting === i ? "🔍…" : phase === "inspect" ? "🔍 tap" : "?"}
           </span>
         )}
         {revealed && i === shown - 1 && (
           <span key={`lbl${shown}`} className="absolute left-1/2 bottom-full z-50 pointer-events-none w-[130px] text-center font-display leading-tight animate-float-label"
-            style={{ color: item!.junk ? "#d6d3d1" : "#4ade80", WebkitTextStroke: "1px #14532d", textShadow: "0 2px 0 #1c1917" }}>
+            style={{ color: item!.junk ? "#d6d3d1" : "#4ade80", WebkitTextStroke: "1px #14532d", textShadow: "0 2px 0 #1d1238" }}>
             <span className="block text-[13px]">{item!.name}</span>
             {!item!.junk && <span className={`inline-block rounded border-2 border-stone-900 px-1.5 text-[11px] ${RARITY_LABEL[rarityFor(item!.trueValue)].color}`} style={{ WebkitTextStroke: "0", textShadow: "none" }}>{RARITY_LABEL[rarityFor(item!.trueValue)].text}</span>}
             <span className="block text-2xl">{item!.junk ? "JUNK" : `💰${fmt(item!.trueValue)}`}</span>
           </span>
         )}
-        {!open && lit && <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[9px] font-black rounded px-1 bg-yellow-200 text-stone-900 border-2 border-stone-900">Box {i + 1}</span>}
+        {!open && lit && <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[11px] font-black rounded px-1 bg-yellow-200 text-stone-900 border-2 border-stone-900">Box {i + 1}</span>}
       </button>
     );
   };
 
   return (
-    <div className={`relative h-[416px] rounded-3xl border-[4px] border-stone-900 overflow-hidden shadow-[0_6px_0_#1c1917] bg-stone-900 ${phase === "sold" ? "animate-shake" : ""}`}>
+    <div className={`scene-fit relative h-[416px] rounded-3xl border-[4px] border-stone-900 overflow-hidden shadow-[0_6px_0_#1d1238] bg-stone-900 ${phase === "sold" ? "animate-shake" : ""}`}>
       {/* The room itself, seen through the doorway */}
       <div className="absolute inset-x-0 top-10 bottom-0"><StorageRoom type={box.key} /></div>
-      <div className="absolute inset-x-0 bottom-0 h-16 pointer-events-none" style={{ background: "linear-gradient(0deg, rgba(0,0,0,0.35), transparent)" }} />
+      <div className="absolute inset-x-0 bottom-0 h-16 pointer-events-none" style={{ background: "linear-gradient(0deg, rgba(29,18,56,0.25), transparent)" }} />
 
       {/* Container frame along the top, with the lot plate */}
       <div className="absolute inset-x-0 top-0 h-10 z-40 border-b-[4px] border-stone-900" style={{ background: `linear-gradient(180deg,${box.frame[0]},${box.frame[1]})` }}>
         <div className="absolute left-1/2 -translate-x-1/2 top-1 px-4 py-0.5 rounded-lg bg-stone-900 border-2 border-stone-600 font-display text-xl text-amber-300 leading-tight">{lotNo}/3</div>
-        <span className="absolute left-2 top-2.5 text-[9px] font-black text-white/90 drop-shadow">{box.plate}</span>
+        <span className="absolute left-2 top-2.5 text-[11px] font-black text-white/90 drop-shadow">{box.plate}</span>
       </div>
       {/* The roll-up door */}
       <div className="absolute inset-x-0 top-10 z-30 transition-[height] duration-[1000ms] ease-in-out pointer-events-none"
-        style={{ height: `calc(${door}% - ${door * 0.4}px)`, backgroundImage: `url(${box.door})`, backgroundSize: "100% auto", backgroundPosition: "center bottom", boxShadow: "0 6px 10px rgba(0,0,0,0.7)" }}>
+        style={{ height: `calc(${door}% - ${door * 0.4}px)`, boxShadow: "0 6px 10px rgba(0,0,0,0.45)" }}>
+        <div className="absolute inset-0 overflow-hidden"><div className="absolute inset-x-0 bottom-0 h-[376px]"><ContainerDoor type={box.key} /></div></div>
         {lock !== "none" && door >= 100 && (
           <button type="button" onClick={onCut} disabled={!canCut} className="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center">
             <div className="relative w-28 h-16">
@@ -853,7 +869,7 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
               <span className={`absolute left-1/2 -translate-x-1/2 top-3 text-5xl drop-shadow ${lock === "cut" ? "animate-lock-drop" : ""}`}>{lock === "cut" ? "🔓" : "🔒"}</span>
               <span className={`absolute -right-3 -top-3 text-5xl ${lock === "locked" && canCut ? "animate-snip" : lock === "cut" ? "rotate-[-30deg]" : ""}`}>✂️</span>
             </div>
-            {canCut && <span className="mt-1 rounded-lg bg-black/75 border-2 border-amber-300 px-2 py-0.5 text-sm font-black text-amber-200 animate-pulse">✂️ Tap to cut the lock!</span>}
+            {canCut && <span className="mt-1 whitespace-nowrap rounded-lg bg-stone-900 border-2 border-amber-300 px-2 py-0.5 text-sm font-black text-amber-200 animate-bob">✂️ Tap the lock!</span>}
           </button>
         )}
       </div>
@@ -862,10 +878,7 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
       {!collect && <div className="absolute left-2 top-[100px] bottom-2.5 z-[41] flex flex-col justify-between w-[76px]">
         {rivals.map((r, n) => (
           <div key={r.key} className="relative">
-            <div className={`rounded-2xl border-[3px] border-stone-900 overflow-hidden transition ${leader(r.key) ? "bg-gradient-to-b from-amber-300 to-orange-500 scale-105" : "bg-gradient-to-b from-slate-600 to-slate-800"} ${folded[r.key] ? "opacity-50 grayscale" : ""}`}>
-              <div className="h-[52px] flex items-end justify-center"><Face k={r.look} mood={moodFor(r.key)} size={50} /></div>
-              <div className="bg-stone-900 text-center text-[9px] font-black text-amber-100 truncate px-0.5">{leader(r.key) && high ? `💰${fmt(high)}` : r.name}</div>
-            </div>
+            <PortraitCard who={r.look} name={r.name} mood={moodFor(r.key)} act={actFor(r.key)} leading={leader(r.key)} folded={!!folded[r.key]} caption={leader(r.key) && high ? `💰${fmt(high)}` : undefined} />
             {winner === r.key && <span className="absolute -top-2 -left-1 text-xl">👑</span>}
             {onStage?.who === r.key && !onStage.thinking && (
               <span key={`e${onStage.id}`} aria-hidden className="absolute left-1 -top-3 z-50 text-3xl animate-emote pointer-events-none">{onStage.amount ? EMOTES[r.key]?.bid : EMOTES[r.key]?.fold}</span>
@@ -874,27 +887,24 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
               <span className={`absolute left-full ml-2 ${n === 0 ? "top-[54px]" : "top-5"} z-50 whitespace-nowrap rounded-lg border-[3px] border-stone-900 px-2 py-0.5 text-[14px] font-black text-stone-900 animate-pop ${READS[reads[r.key]].color}`}>{READS[reads[r.key]].text}</span>
             )}
             {onStage?.who === r.key && (
-              <div key={onStage.id} className={`absolute left-full ml-2.5 z-50 animate-pop ${n === 0 ? "top-[54px]" : "top-2"}`}>
+              <motion.div key={onStage.id} initial={{ scale: 0.3, x: -14, opacity: 0 }} animate={{ scale: 1, x: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 520, damping: 20 }}
+                className={`absolute left-full ml-2.5 z-50 origin-left ${n === 0 ? "top-[60px]" : "top-2"}`}>
                 <SpeechBubble thinking={onStage.thinking} name={r.name} amount={onStage.amount} text={onStage.text} />
-              </div>
+              </motion.div>
             )}
           </div>
         ))}
         <div className="relative">
         {onStage?.who === "player" && <div key={onStage.id} className="absolute left-full ml-2.5 top-3 z-50 animate-pop"><SpeechBubble tone="you" amount={onStage.amount} text={onStage.text} /></div>}
-        <div className={`rounded-2xl border-[3px] border-stone-900 h-[70px] flex flex-col items-center justify-center transition ${leader("player") ? "bg-gradient-to-b from-lime-300 to-emerald-600 scale-105" : "bg-gradient-to-b from-emerald-800 to-emerald-950"}`}>
-          <span className="text-2xl leading-none">🙋</span>
-          <span className="font-display text-xl text-yellow-300 -rotate-6 leading-none drop-shadow-[0_2px_0_#1c1917]">YOU</span>
-          {leader("player") && high > 0 && <span className="text-[9px] font-black text-stone-900">💰{fmt(high)}</span>}
-        </div>
+        <PortraitCard who="player" name="You" mood="neutral" act={actFor("player")} leading={leader("player")} folded={false} caption={leader("player") && high > 0 ? `💰${fmt(high)}` : undefined} />
         </div>
       </div>}
 
       {/* The price, huge and centred, inside the shrinking clock ring; the auctioneer's call underneath */}
       {!collect && (
         <>
-          <div className="absolute left-1/2 -translate-x-1/2 top-[52px] z-40">
-            <AuctionTimer price={high} left={live ? timeLeft : 0} total={totalSeconds} size={100}
+          <div className="absolute left-1/2 -translate-x-1/2 top-[46px] z-40">
+            <AuctionTimer price={high} left={live ? timeLeft : 0} total={totalSeconds} size={112}
               paused={!live || busy || talking || frozen}
               label={phase === "inspect" ? `look ${Math.ceil(timeLeft)}s` : phase === "sold" || phase === "open" || phase === "reel" ? "SOLD" : frozen ? "🧊 frozen" : undefined} />
           </div>
@@ -909,7 +919,7 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
           <div className="rounded-xl bg-slate-900/90 border-2 border-slate-500 px-2.5 py-0.5 text-white text-base">Paid: 💰{fmt(paid)}</div>
           <div className="rounded-xl bg-stone-900/90 border-2 border-stone-500 px-2.5 py-0.5 text-white text-base">Value: 💰<CountUp value={value} /></div>
           <div className={`rounded-xl bg-stone-900/90 border-2 px-2.5 py-0.5 text-lg whitespace-nowrap ${value >= paid ? "border-lime-400 text-lime-300" : "border-rose-400 text-rose-300"}`}>Profit: <CountUp value={value - paid} sign /></div>
-          {phase === "open" && items && shown > 0 && shown < items.length && <div className="text-right pr-2 text-2xl text-white drop-shadow-[0_3px_0_#1c1917] animate-pulse">Tap again!</div>}
+          {phase === "open" && items && shown > 0 && shown < items.length && <div className="text-right pr-2 text-2xl text-white drop-shadow-[0_3px_0_#1d1238] animate-pulse">Tap again!</div>}
         </div>
       )}
       {collect && latest && !latest.junk && (
@@ -922,7 +932,7 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
       )}
       {collect && phase === "open" && items && shown < items.length && (
         <button type="button" onClick={onCollect} className="absolute inset-0 z-[45] flex items-start justify-center pt-[150px]">
-          {shown === 0 ? <span className="font-display text-4xl text-white drop-shadow-[0_3px_0_#1c1917] animate-pulse">Tap to collect!</span> : <span className="sr-only">Tap!</span>}
+          {shown === 0 ? <span className="font-display text-4xl text-white drop-shadow-[0_3px_0_#1d1238] animate-pulse">Tap to collect!</span> : <span className="sr-only">Tap!</span>}
         </button>
       )}
 
@@ -949,7 +959,7 @@ function SpeedChip({ speed, onSpeed }: { speed: Speed; onSpeed: (s: Speed) => vo
   const next = SPEED_ORDER[(SPEED_ORDER.indexOf(speed) + 1) % SPEED_ORDER.length];
   return (
     <button type="button" onClick={() => { sfx.tap(); onSpeed(next); }} aria-label={`Game speed: ${SPEEDS[speed].label}. Tap for ${SPEEDS[next].label}.`}
-      className="shrink-0 rounded-full border-2 border-stone-900 bg-amber-200 text-stone-900 text-xs font-black px-2 py-1 shadow-[0_2px_0_#1c1917] active:translate-y-0.5">
+      className="shrink-0 rounded-full border-2 border-stone-900 bg-amber-200 text-stone-900 text-xs font-black px-2 py-1 shadow-[0_2px_0_#1d1238] active:translate-y-0.5">
       {SPEEDS[speed].icon} {SPEEDS[speed].label}
     </button>
   );

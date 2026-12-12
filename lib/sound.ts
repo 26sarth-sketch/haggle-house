@@ -8,8 +8,11 @@ export function loadMuted() {
 }
 export function setMuted(m: boolean) {
   muted = m;
+  if (m) stopMusic(); else startMusic();
   if (typeof window !== "undefined") localStorage.setItem("hh_muted", m ? "1" : "0");
 }
+
+export const isMuted = () => muted;
 
 function audio() {
   if (muted || typeof window === "undefined") return null;
@@ -91,3 +94,58 @@ export function say(text: string, fast = true) {
     window.speechSynthesis.speak(u);
   } catch { /* no voice available: the text on screen is enough */ }
 }
+
+// BACKGROUND MUSIC: our own bouncy 8-bar tune, played note by note in the browser (no music file).
+// It speeds up a little as the bidding heats up.
+let musicOn = true;
+let musicTimer: ReturnType<typeof setInterval> | null = null;
+let musicGain: GainNode | null = null;
+let beat = 0;
+let nextAt = 0;
+let heat = 0;
+const CHORDS = [[48, 52, 55], [45, 48, 52], [41, 45, 48], [43, 47, 50], [48, 52, 55], [45, 48, 52], [50, 53, 57], [43, 47, 50]];
+const TUNE = [72, 0, 76, 79, 0, 76, 74, 0, 72, 0, 69, 72, 0, 74, 76, 0, 77, 0, 76, 74, 0, 72, 69, 0, 71, 0, 74, 79, 0, 0, 74, 0, 72, 76, 0, 79, 84, 0, 79, 0, 81, 0, 79, 76, 0, 72, 0, 0, 74, 0, 77, 81, 0, 79, 77, 0, 79, 0, 74, 71, 67, 0, 0, 0];
+const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
+
+function note(a: AudioContext, out: GainNode, f: number, t: number, dur: number, type: OscillatorType, vol: number) {
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.03);
+}
+function schedule() {
+  const a = audio();
+  if (!a || !musicGain || document.hidden) return;
+  if (nextAt < a.currentTime) nextAt = a.currentTime + 0.05;
+  while (nextAt < a.currentTime + 0.3) {
+    const len = 60 / (104 + heat * 0.28) / 2; // one eighth note
+    const i = beat % 64, chord = CHORDS[Math.floor(i / 8)], k = i % 8;
+    if (k === 0 || k === 3 || k === 6) note(a, musicGain, hz(chord[k === 3 ? 2 : 0] - 12), nextAt, len * 1.5, "triangle", 0.5);
+    if (k % 2 === 1) note(a, musicGain, hz(chord[(k >> 1) % 3] + 12), nextAt, len * 0.8, "square", 0.05);
+    if (TUNE[i] && (beat >> 6) % 3 !== 2) note(a, musicGain, hz(TUNE[i]), nextAt, len * 1.3, "triangle", 0.26); // the tune rests every third time round
+    nextAt += len; beat += 1;
+  }
+}
+export function startMusic() {
+  if (muted || !musicOn || musicTimer || typeof window === "undefined") return;
+  const a = audio();
+  if (!a) return;
+  if (!musicGain) { musicGain = a.createGain(); musicGain.connect(a.destination); }
+  musicGain.gain.setTargetAtTime(0.16, a.currentTime, 0.3);
+  nextAt = 0;
+  musicTimer = setInterval(schedule, 100);
+}
+export function stopMusic() {
+  if (musicTimer) clearInterval(musicTimer);
+  musicTimer = null;
+  if (musicGain && ctx) musicGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+}
+export function loadMusic() { if (typeof window !== "undefined") musicOn = localStorage.getItem("hh_music") !== "0"; return musicOn; }
+export function setMusic(on: boolean) {
+  musicOn = on;
+  if (typeof window !== "undefined") localStorage.setItem("hh_music", on ? "1" : "0");
+  if (on) startMusic(); else stopMusic();
+}
+export const setMusicHeat = (h: number) => { heat = h; };

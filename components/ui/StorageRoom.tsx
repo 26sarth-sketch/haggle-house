@@ -5,10 +5,10 @@ import type { ContainerKey } from "@/lib/game/containers";
 
 interface Theme { back: string; side: string; sideDark: string; floor: string; floorLine: string; ceiling: string; rib: string; kind: "wood" | "ribs" | "steel" }
 const THEMES: Record<ContainerKey, Theme> = {
-  garage: { back: "#c98a4b", side: "#b0743a", sideDark: "#8a5a2b", floor: "#7a6a58", floorLine: "#5f5243", ceiling: "#5a3d22", rib: "#9a6430", kind: "wood" },
-  storage: { back: "#efd29a", side: "#e0b874", sideDark: "#c99a55", floor: "#cbbd9e", floorLine: "#a99a7a", ceiling: "#9a7440", rib: "#d7b06c", kind: "ribs" },
-  shipping: { back: "#4a82c8", side: "#3a6aa8", sideDark: "#2b5288", floor: "#5b6169", floorLine: "#464b52", ceiling: "#1f3a66", rib: "#3a6fb0", kind: "ribs" },
-  vault: { back: "#a5adb9", side: "#848c98", sideDark: "#646b76", floor: "#45454d", floorLine: "#34343a", ceiling: "#2a2a30", rib: "#8d95a1", kind: "steel" },
+  garage: { back: "#ffc27a", side: "#f2a455", sideDark: "#d9843a", floor: "#b59bd0", floorLine: "#9479b5", ceiling: "#c9722e", rib: "#e0913f", kind: "wood" },
+  storage: { back: "#ffeab0", side: "#ffd67a", sideDark: "#f2b84f", floor: "#a8d8e8", floorLine: "#7dbbd0", ceiling: "#e8923a", rib: "#f5c766", kind: "ribs" },
+  shipping: { back: "#6db4ff", side: "#4a98f5", sideDark: "#2f79dc", floor: "#f0c98a", floorLine: "#d3a662", ceiling: "#2a5cc0", rib: "#4f9cf2", kind: "ribs" },
+  vault: { back: "#d3dcf5", side: "#b0bce0", sideDark: "#8c9ac8", floor: "#7a6cc0", floorLine: "#5f52a3", ceiling: "#5a5596", rib: "#b3bee0", kind: "steel" },
 };
 
 // Corners of the room (viewBox 400 × 400). The back wall is the inner rectangle.
@@ -87,17 +87,17 @@ export default function StorageRoom({ type, dim }: { type: ContainerKey; dim?: b
       <polygon points={`0,400 ${BX0},${BY1} ${BX1},${BY1} 400,400`} fill="url(#floorShade)" />
 
       {/* Edges, drawn like a cartoon */}
-      <g stroke="#1c1917" strokeWidth={2.5} fill="none" opacity={0.55}>
+      <g stroke="#1d1238" strokeWidth={2.5} fill="none" opacity={0.55}>
         <line x1={0} y1={0} x2={BX0} y2={BY0} /><line x1={400} y1={0} x2={BX1} y2={BY0} />
         <line x1={0} y1={400} x2={BX0} y2={BY1} /><line x1={400} y1={400} x2={BX1} y2={BY1} />
         <rect x={BX0} y={BY0} width={BX1 - BX0} height={BY1 - BY0} />
       </g>
 
       {/* The hanging bulb, and its light over everything */}
-      <line x1={200} y1={0} x2={200} y2={22} stroke="#1c1917" strokeWidth={1.5} />
-      <circle cx={200} cy={27} r={6} fill="#fff3b0" stroke="#1c1917" strokeWidth={1.5} className="animate-flicker" />
+      <line x1={200} y1={0} x2={200} y2={22} stroke="#1d1238" strokeWidth={1.5} />
+      <circle cx={200} cy={27} r={6} fill="#fff3b0" stroke="#1d1238" strokeWidth={1.5} className="animate-flicker" />
       <rect x={0} y={0} width={400} height={400} fill="url(#bulb)" className="animate-flicker" />
-      {dim && <rect x={0} y={0} width={400} height={400} fill="#0b0703" opacity={0.45} />}
+      {dim && <rect x={0} y={0} width={400} height={400} fill="#170d45" opacity={0.4} />}
     </svg>
   );
 }
@@ -111,8 +111,8 @@ export function Crate3D({ variant, lit, label, size = 58 }: { variant: number; l
     : { front: "#c8964f", top: "#e2b66c", side: "#a2743a", line: "#6b4a22" };
   const w = 46, h = 38, d = 10; // front size and depth
   return (
-    <svg width={size} height={size * ((h + d + 4) / (w + d + 4))} viewBox={`0 0 ${w + d + 4} ${h + d + 4}`} style={{ filter: lit ? "brightness(1.15) drop-shadow(0 0 6px #fde047)" : "brightness(0.85)" }} aria-hidden>
-      <g stroke="#1c1917" strokeWidth={1.6} strokeLinejoin="round">
+    <svg width={size} height={size * ((h + d + 4) / (w + d + 4))} viewBox={`0 0 ${w + d + 4} ${h + d + 4}`} style={{ filter: lit ? "brightness(1.15) drop-shadow(0 0 6px #fde047)" : "brightness(1)" }} aria-hidden>
+      <g stroke="#1d1238" strokeWidth={1.6} strokeLinejoin="round">
         {/* top */}
         <polygon points={`2,${d + 2} ${d + 2},2 ${w + d + 2},2 ${w + 2},${d + 2}`} fill={c.top} />
         {/* side */}
@@ -135,7 +135,7 @@ export function Crate3D({ variant, lit, label, size = 58 }: { variant: number; l
         </g>
       )}
       {label && (
-        <text x={2 + w / 2} y={d + 2 + h / 2 + 6} textAnchor="middle" fontSize={lit ? 16 : 18} fontWeight={900} fill="#fff" stroke="#1c1917" strokeWidth={2.5} paintOrder="stroke" fontFamily="var(--font-display), sans-serif">{label}</text>
+        <text x={2 + w / 2} y={d + 2 + h / 2 + 6} textAnchor="middle" fontSize={lit ? 16 : 18} fontWeight={900} fill="#fff" stroke="#1d1238" strokeWidth={2.5} paintOrder="stroke" fontFamily="var(--font-lilita), sans-serif">{label}</text>
       )}
     </svg>
   );

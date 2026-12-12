@@ -8,7 +8,7 @@ const geistSans = Nunito({
   subsets: ["latin"],
 });
 const display = Lilita_One({
-  variable: "--font-display",
+  variable: "--font-lilita",
   weight: "400",
   subsets: ["latin"],
 });
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#2a1d14",
+  themeColor: "#2fa8ff",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

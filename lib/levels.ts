@@ -14,15 +14,15 @@ export interface ShopLevel {
 
 export const LEVELS: ShopLevel[] = [
   { level: 1, title: "Junk Stall", emoji: "🧺", xp: 0, startBonus: 0,
-    wall: "linear-gradient(180deg,#6b4a33 0%,#4e3424 100%)", counter: "#a0744a", decor: ["🕸️"], perk: "A humble start" },
+    wall: "linear-gradient(180deg,#ffb36b 0%,#f08a4a 100%)", counter: "#a0744a", decor: ["🕸️"], perk: "A humble start" },
   { level: 2, title: "Corner Pawn", emoji: "🏚️", xp: 400, startBonus: 250,
-    wall: "linear-gradient(180deg,#7a4f32 0%,#5c3a24 100%)", counter: "#c48a52", decor: ["💡", "🪴"], perk: "+250 starting cash, a lamp and a plant" },
+    wall: "linear-gradient(180deg,#ffd166 0%,#f5a83c 100%)", counter: "#c48a52", decor: ["💡", "🪴"], perk: "+250 starting cash, a lamp and a plant" },
   { level: 3, title: "Trusted Dealer", emoji: "🏪", xp: 1000, startBonus: 500,
-    wall: "linear-gradient(180deg,#2f5d50 0%,#1f3f37 100%)", counter: "#d4a017", decor: ["💡", "🖼️", "🪴"], perk: "+500 starting cash, green walls and gold trim" },
+    wall: "linear-gradient(180deg,#5fe0c0 0%,#1fae9a 100%)", counter: "#d4a017", decor: ["💡", "🖼️", "🪴"], perk: "+500 starting cash, green walls and gold trim" },
   { level: 4, title: "Antique Emporium", emoji: "🏛️", xp: 1800, startBonus: 750,
-    wall: "linear-gradient(180deg,#5b2a4e 0%,#3b1a33 100%)", counter: "#e0b84a", decor: ["🏮", "🕰️", "🖼️", "🏺"], perk: "+750 starting cash, velvet walls and a grandfather clock" },
+    wall: "linear-gradient(180deg,#d79bff 0%,#8a4be0 100%)", counter: "#e0b84a", decor: ["🏮", "🕰️", "🖼️", "🏺"], perk: "+750 starting cash, velvet walls and a grandfather clock" },
   { level: 5, title: "Haggle Legend", emoji: "👑", xp: 3000, startBonus: 1000,
-    wall: "radial-gradient(ellipse at top,#8a6a1e 0%,#3a2a0a 75%)", counter: "#ffd54f", decor: ["✨", "👑", "🏆", "✨"], perk: "+1,000 starting cash and a golden palace" },
+    wall: "radial-gradient(ellipse at top,#fff0a0 0%,#ffb92e 75%)", counter: "#ffd54f", decor: ["✨", "👑", "🏆", "✨"], perk: "+1,000 starting cash and a golden palace" },
 ];
 
 export function levelFor(xp: number): ShopLevel {

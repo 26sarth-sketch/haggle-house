@@ -1,11 +1,39 @@
 @import "tailwindcss";
 
+/* Our own cartoon icons (scripts/build-icons.py), packed as a small colour font. Any emoji in the
+   game's text is drawn with these, so it looks the same on every phone. */
+@font-face {
+  font-family: "HH Icons";
+  src: url("/fonts/hh-icons.woff2") format("woff2");
+  font-display: block;
+  unicode-range: U+1F4B0,U+1FA99,U+1F4B5,U+1F4B8,U+1F528,U+1F4E6,U+1F511,U+1F3C1,U+1F451,U+1F526,U+1F512,U+1F513,U+1F50D,U+1F50E,U+2702,U+1F3AF,U+270B,U+1F645,U+1F64B,U+1F3AD,U+27A1,U+23E9,U+2728,U+1F48E,U+1F494,U+2764,U+1F5A4,U+1F399,U+1F690,U+2705,U+2713,U+274C,U+1F3F7,U+1F4A1,U+1F9CA,U+2B50,U+1F947,U+1F3C6,U+1F91D,U+1F4AC,U+1F4AD,U+1F575,U+1F525,U+1F52C,U+1F6AA,U+1F9E0,U+1F389,U+1F38A,U+1F4F0,U+1F4C9,U+1F4C8,U+1F4CA,U+1F5C4,U+1F507,U+1F50A,U+1F3B5,U+1F527,U+1F381,U+1F3A1,U+26A1,U+1F3EA,U+1F3E0,U+1F3DA,U+1F3DB,U+1F3B2,U+1F6B6,U+1F319,U+2600,U+1F324,U+26C5,U+26C8,U+26A0,U+1F464,U+2696,U+1F4DA,U+1F39A,U+1F4DC,U+1F4AA,U+1F440,U+1F441,U+270F,U+1F9FE,U+1F44B,U+1F64F,U+1F6DF,U+23F1,U+23F0,U+1F570,U+1F6E1,U+1F694,U+1F501,U+1F41E,U+1F4E8,U+1F53B,U+23F8,U+25B6,U+1F422,U+1F9FA,U+1F578,U+1F3EE,U+1FAB4,U+1F604,U+1F600,U+1F60A,U+1F642,U+1F610,U+1F612,U+1F620,U+1F621,U+1F624,U+1F914,U+1F60F,U+1F605,U+1F630,U+1F60E,U+1F971,U+1F644,U+1F629,U+1F485, U+FE0F;
+}
+
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: "HH Icons", var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-display: var(--font-display);
+  --font-display: "HH Icons", var(--font-lilita);
+  /* The cartoon palette: deep ink outlines instead of black, and royal blue panels instead of brown */
+  --color-stone-950: #130b2b;
+  --color-stone-900: #1d1238;
+  --color-stone-800: #2e2160;
+  --color-stone-700: #453584;
+  --color-stone-600: #6556a8;
+  --color-slate-950: #17104a;
+  --color-slate-900: #1f1760;
+  --color-slate-800: #2a2180;
+  --color-amber-950: #241a66;
+  --color-amber-900: #33289a;
+  --color-amber-800: #4a3cc0;
+  --color-amber-700: #6656e0;
   --animate-shake: shake 0.5s ease-in-out;
-  --animate-pop: pop 0.25s ease-out;
+  --animate-pop: pop 0.3s ease-out;
+}
+
+/* Landscape phones and wide screens get a side-by-side layout */
+@custom-variant wide (@media (orientation: landscape) and (min-width: 640px));
+
+@theme inline {
 }
 
 @keyframes shake {
@@ -14,33 +42,34 @@
   40%, 80% { transform: translateX(8px); }
 }
 @keyframes pop {
-  from { transform: scale(0.96); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
+  0% { transform: scale(0.88); opacity: 0; }
+  60% { transform: scale(1.03); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
 }
 
 body {
-  background: #2a1d14;
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  background: #2fa8ff;
+  font-family: "HH Icons", var(--font-geist-sans), system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
 @layer components {
   /* Chunky "game" buttons: thick outline + a solid shadow underneath that squashes when pressed. */
   .btn-primary {
-    @apply w-full rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 px-4 py-3.5 text-xl text-stone-900 border-[3px] border-stone-900 transition active:translate-y-1 disabled:opacity-50;
-    font-family: var(--font-display);
+    @apply w-full rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 px-4 py-3.5 text-xl text-stone-900 border-[3px] border-stone-900 transition active:translate-y-1 disabled:saturate-[0.25] disabled:brightness-[0.72];
+    font-family: "HH Icons", var(--font-lilita);
     letter-spacing: 0.02em;
-    box-shadow: 0 6px 0 #1c1917, inset 0 2px 0 rgba(255,255,255,0.6);
+    box-shadow: 0 6px 0 #1d1238, inset 0 2px 0 rgba(255,255,255,0.6);
   }
-  .btn-primary:active { box-shadow: 0 2px 0 #1c1917, inset 0 2px 0 rgba(255,255,255,0.6); }
+  .btn-primary:active { box-shadow: 0 2px 0 #1d1238, inset 0 2px 0 rgba(255,255,255,0.6); }
   .btn-go {
-    @apply rounded-xl bg-gradient-to-b from-emerald-300 to-emerald-500 px-3 py-3 text-emerald-950 border-[3px] border-stone-900 transition active:translate-y-1 disabled:opacity-50;
-    font-family: var(--font-display);
-    box-shadow: 0 4px 0 #1c1917;
+    @apply rounded-xl bg-gradient-to-b from-emerald-300 to-emerald-500 px-3 py-3 text-emerald-950 border-[3px] border-stone-900 transition active:translate-y-1 disabled:saturate-[0.25] disabled:brightness-[0.72];
+    font-family: "HH Icons", var(--font-lilita);
+    box-shadow: 0 4px 0 #1d1238;
   }
   .btn-secondary {
-    @apply rounded-xl bg-stone-200 px-3 py-3 font-semibold text-stone-800 border-[3px] border-stone-900 transition active:translate-y-1 disabled:opacity-40;
-    box-shadow: 0 4px 0 #1c1917;
+    @apply rounded-xl bg-stone-200 px-3 py-3 font-semibold text-stone-800 border-[3px] border-stone-900 transition active:translate-y-1 disabled:saturate-[0.25] disabled:brightness-[0.72];
+    box-shadow: 0 4px 0 #1d1238;
   }
 }
 
@@ -56,40 +85,40 @@ body {
 }
 .bg-counter {
   background:
-    repeating-linear-gradient(0deg, rgba(0,0,0,0.10) 0 1px, transparent 1px 14px),
-    linear-gradient(180deg, #9a6236 0%, #6e4325 100%);
-  border-top: 6px solid #c48a52;
+    repeating-linear-gradient(0deg, rgba(120,60,10,0.16) 0 3px, transparent 3px 34px),
+    linear-gradient(180deg, #c9742c 0%, #9c4f1c 100%);
+  border-top: 8px solid #ffbe5c;
 }
 .bg-shelf {
-  background: linear-gradient(180deg, rgba(60,36,20,0.85) 0%, rgba(40,24,14,0.9) 100%);
-  box-shadow: inset 0 -6px 0 #5c3a24;
+  background: linear-gradient(180deg, #4a3cc0 0%, #33289a 100%);
+  box-shadow: 0 5px 0 #1d1238;
 }
 @layer components {
   .price-tag {
-    @apply flex flex-col items-center rounded-xl px-2 py-1.5 border-[3px] border-stone-900; box-shadow: 0 4px 0 rgba(0,0,0,0.4);
+    @apply flex flex-col items-center rounded-xl px-2 py-1 border-[3px] border-stone-900; box-shadow: 0 4px 0 rgba(0,0,0,0.4);
   }
   .btn-icon {
-    @apply flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2.5 text-base border-[3px] border-stone-900 transition active:translate-y-1 disabled:opacity-40 disabled:active:translate-y-0;
-    font-family: var(--font-display);
+    @apply flex flex-col items-center justify-center gap-0 rounded-2xl py-1.5 leading-tight text-base border-[3px] border-stone-900 transition active:translate-y-1 disabled:saturate-[0.25] disabled:brightness-[0.72] disabled:active:translate-y-0;
+    font-family: "HH Icons", var(--font-lilita);
     letter-spacing: 0.02em;
-    box-shadow: 0 5px 0 #1c1917, inset 0 2px 0 rgba(255,255,255,0.5);
+    box-shadow: 0 5px 0 #1d1238, inset 0 2px 0 rgba(255,255,255,0.5);
   }
   .btn-round {
-    @apply w-11 h-11 rounded-full bg-gradient-to-b from-amber-200 to-amber-400 text-stone-900 text-2xl border-[3px] border-stone-900 transition active:translate-y-0.5 disabled:opacity-40;
-    font-family: var(--font-display);
-    box-shadow: 0 3px 0 #1c1917;
+    @apply w-11 h-11 rounded-full bg-gradient-to-b from-amber-200 to-amber-400 text-stone-900 text-2xl border-[3px] border-stone-900 transition active:translate-y-0.5 disabled:saturate-[0.25] disabled:brightness-[0.72];
+    font-family: "HH Icons", var(--font-lilita);
+    box-shadow: 0 3px 0 #1d1238;
   }
   /* Outlined cartoon text for titles and big numbers */
   .game-title {
-    font-family: var(--font-display);
+    font-family: "HH Icons", var(--font-lilita);
     color: #ffd54f;
-    -webkit-text-stroke: 2px #1c1917;
+    -webkit-text-stroke: 2px #1d1238;
     paint-order: stroke fill;
-    text-shadow: 0 4px 0 #1c1917;
+    text-shadow: 0 4px 0 #1d1238;
     letter-spacing: 0.01em;
   }
   .game-num {
-    font-family: var(--font-display);
+    font-family: "HH Icons", var(--font-lilita);
     letter-spacing: 0.02em;
   }
   .panel {
@@ -142,7 +171,7 @@ body {
 .animate-coin-spin { animation: coin-spin 0.6s ease-in-out 2; display: inline-block; }
 .animate-bob { animation: bob 1s ease-in-out infinite; }
 
-h1, h2, .font-display { font-family: var(--font-display); }
+h1, h2, .font-display { font-family: "HH Icons", var(--font-lilita); }
 @keyframes sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
 .animate-sway { animation: sway 3s ease-in-out infinite; transform-origin: top center; }
 @keyframes shine { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
@@ -205,3 +234,34 @@ h1, h2, .font-display { font-family: var(--font-display); }
 .animate-slide-r { animation: slide-r 0.3s ease-out both; }
 @keyframes deal-stamp { 0% { transform: scale(3) rotate(-24deg); opacity: 0; } 60% { transform: scale(0.92) rotate(-9deg); opacity: 1; } 100% { transform: scale(1) rotate(-9deg); opacity: 1; } }
 .animate-deal { animation: deal-stamp 0.35s cubic-bezier(0.3, 0, 0.6, 1) both; }
+
+/* ---------- Phase 3: living yard, motion and landscape ---------- */
+/* Text that sits straight on the background gets an ink outline, so it reads on any sky */
+.on-scene { color: #fff; font-weight: 900; -webkit-text-stroke: 4px #1d1238; paint-order: stroke fill; }
+.yard-layer { transform: translate3d(calc(var(--px, 0) * var(--d)), 0, 0) scale(1.07); transform-origin: bottom; will-change: transform; }
+@keyframes cloud-drift { from { transform: translateX(-200px); } to { transform: translateX(1560px); } }
+.yard-cloud { animation: cloud-drift 90s linear infinite; }
+@keyframes bird { 0% { transform: translate(-200px, 40px); } 50% { transform: translate(650px, -30px); } 100% { transform: translate(1600px, 30px); } }
+.yard-bird { animation: bird 26s linear infinite; }
+@keyframes yard-sway { 0%, 100% { transform: translateY(0) rotate(-0.25deg); } 50% { transform: translateY(7px) rotate(0.25deg); } }
+.yard-sway { animation: yard-sway 4s ease-in-out infinite; transform-origin: 700px 400px; }
+@keyframes twinkle { 50% { opacity: 0.15; } }
+.yard-twinkle { animation: twinkle 3s ease-in-out infinite; }
+@keyframes yard-glow { 50% { opacity: 0.18; } }
+.yard-glow { animation: yard-glow 4s ease-in-out infinite; }
+@keyframes price-pop { 0% { transform: scale(1.5); } 60% { transform: scale(0.93); } 100% { transform: scale(1); } }
+.animate-price { animation: price-pop 0.32s ease-out; }
+
+/* Side by side: the scene on the left, the controls on the right */
+@media (orientation: landscape) and (min-width: 640px) {
+  .side-by-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); gap: 14px; align-items: start; }
+}
+/* Short landscape phones: shrink the scene so it fits without scrolling */
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 500px) { .scene-fit { zoom: 0.84; } }
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 425px) { .scene-fit { zoom: 0.71; } .haggle-fit { zoom: 0.84; } }
+
+/* Painted characters get an ink outline, like a sticker, to match the cartoon world */
+.sticker { filter: saturate(1.25) contrast(1.05) drop-shadow(1.5px 0 0 #1d1238) drop-shadow(-1.5px 0 0 #1d1238) drop-shadow(0 -1.5px 0 #1d1238); }
+/* Last 3 seconds: the clock beats bigger and smaller, so the price never fades out */
+@keyframes throb { 50% { transform: scale(1.09); } }
+.animate-throb { animation: throb 0.5s ease-in-out infinite; }

@@ -6,7 +6,11 @@ import { ItemArt } from "./Art";
 import { LuckyWheel, PowerBar, POWER_INFO, START_POWERS, randomPower, type PowerKey, type Powers, type Prize } from "./Powers";
 import Face, { type Mood } from "./Face";
 import Auction, { type LotResult } from "./Auction";
-import { loadMuted, setMuted as saveMuted, sfx } from "@/lib/sound";
+import YardScene from "./ui/YardScene";
+import ShopInterior from "./ui/ShopInterior";
+import { ShopFront } from "./Scenes";
+import { buzz } from "@/lib/haptics";
+import { loadMusic, loadMuted, setMuted as saveMuted, setMusic as saveMusic, sfx, startMusic } from "@/lib/sound";
 import { DEFAULT_SPEED, SPEEDS, SPEED_ORDER, loadSpeed, saveSpeed, type Speed } from "@/lib/pacing";
 import { RARITY_LABEL, rarityFor } from "@/lib/rarity";
 import { LEVELS, levelFor, levelProgress, nextLevel, xpForGame, type ShopLevel, type XpBreakdown } from "@/lib/levels";
@@ -114,7 +118,7 @@ export default function Game() {
     setPlayer(localStorage.getItem("hh_name") || "");
     try { historyRef.current = JSON.parse(localStorage.getItem("hh_history") || "[]"); } catch { historyRef.current = []; }
     setShowThinking(isDemo());
-    setMutedState(loadMuted());
+    setMutedState(loadMuted()); setMusicState(loadMusic());
     setSpeedState(loadSpeed());
     setXp(Number(localStorage.getItem("hh_xp") || 0));
   }, []);
@@ -123,6 +127,14 @@ export default function Game() {
   const shopLevel = levelFor(xp);
   const score = profit + bonus;
 
+  const [music, setMusicState] = useState(true);
+  function toggleMusic() { saveMusic(!music); setMusicState(!music); sfx.tap(); }
+  // Browsers only allow sound after a tap, so the music starts with the first one.
+  useEffect(() => {
+    const go = () => startMusic();
+    window.addEventListener("pointerdown", go, { once: true });
+    return () => window.removeEventListener("pointerdown", go);
+  }, []);
   function toggleMute() { const m = !muted; saveMuted(m); setMutedState(m); if (!m) sfx.tap(); }
   // Each container you win: pay for it, cash in what the yard bought, and load the van items onto the shelf.
   function onLot(r: LotResult) {
@@ -348,7 +360,7 @@ export default function Game() {
         return;
       }
       // Deal! Let the DEAL! stamp land before the appraiser gives the verdict.
-      sfx.stamp();
+      sfx.stamp(); buzz("sold");
       await new Promise((ok) => setTimeout(ok, 1300));
       const quick = res.round <= 2 ? QUICK_DEAL_BONUS : 0;
       if (quick) setBonus((b) => b + quick);
@@ -369,7 +381,7 @@ export default function Game() {
           setStrikes(ns);
           setStats((s) => ({ ...s, fakesBought: s.fakesBought + 1 }));
           setShake(true); setTimeout(() => setShake(false), 600);
-          sfx.buzzer();
+          sfx.buzzer(); buzz("bad");
           flash(`💔 Strike ${ns}!`, "bad");
           if (ns >= MAX_STRIKES) setTimeout(() => finishGame(false, newCash), 1200);
         } else {
@@ -454,14 +466,13 @@ export default function Game() {
   }
 
   // ---------- Rendering ----------
+  // Day 1 is bright, day 2 is sunset, day 3 is night. Each day also gets later after the auction.
+  const time = screen === "welcome" || screen === "loading" ? 0 : screen === "gameOver" ? 4 : Math.min(4, (day - 1) * 2 + (screen === "shop" || screen === "dayEnd" ? 1 : 0));
   return (
-    <main className="relative min-h-dvh bg-shop text-amber-50 flex justify-center">
-      <div className="fixed inset-0 -z-0 pointer-events-none">
-        <div className="absolute inset-0 bg-cover bg-center transition-[background-image] duration-700" style={{ backgroundImage: `url(${SCENE_FOR[screen]})` }} />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/55 to-black/80" />
-      </div>
-      <div className={`relative w-full max-w-md px-3 py-4 flex flex-col gap-3 ${shake ? "animate-shake" : ""}`}>
-        {screen === "welcome" && <Welcome xp={xp} player={player} setPlayer={setPlayer} best={best} onStart={() => { sfx.register(); startGame(); }} error={errorMsg} muted={muted} onMute={toggleMute} speed={speed} onSpeed={setSpeed} />}
+    <main className="relative min-h-dvh text-amber-50 flex justify-center overflow-x-clip">
+      <div className="fixed inset-0 -z-0 pointer-events-none"><YardScene time={time} /></div>
+      <div className={`relative w-full max-w-md ${screen === "auction" || screen === "shop" ? "wide:max-w-4xl" : ""} px-3 py-4 wide:py-2 flex flex-col gap-3 wide:gap-2 ${shake ? "animate-shake" : ""}`}>
+        {screen === "welcome" && <Welcome xp={xp} player={player} setPlayer={setPlayer} best={best} onStart={() => { sfx.register(); startGame(); }} error={errorMsg} muted={muted} onMute={toggleMute} music={music} onMusic={toggleMusic} speed={speed} onSpeed={setSpeed} />}
 
         {screen === "loading" && (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 py-24">
@@ -469,7 +480,7 @@ export default function Game() {
             <div className="flex gap-2 text-3xl">
               <span className="animate-pulse">📰</span><span className="animate-pulse [animation-delay:200ms]">🧠</span><span className="animate-pulse [animation-delay:400ms]">🎲</span>
             </div>
-            <p className="text-amber-200 text-sm">Planning your day…</p>
+            <p className="on-scene text-lg">Planning your day…</p>
           </div>
         )}
 
@@ -477,25 +488,25 @@ export default function Game() {
           <div className="flex flex-col gap-4 py-4 animate-pop">
             <div className="text-center">
               <div className="text-7xl">{DAY_ICON[plan.day]}</div>
-              <p className="text-amber-300 text-xs uppercase tracking-[0.3em] mt-2">Day {plan.day} of 3</p>
+              <p className="on-scene text-base uppercase tracking-[0.2em] mt-2">Day {plan.day} of 3</p>
               <h2 className="game-title text-4xl -rotate-1">{DAY_TITLE[plan.day]}</h2>
               <DayTrack current={plan.day} />
             </div>
             <div className="rounded-2xl bg-[#f4ead5] text-stone-900 p-4 shadow-lg rotate-[-1deg] border-2 border-stone-800/10">
-              <p className="text-[11px] font-black tracking-widest text-stone-500 border-b border-stone-300 pb-1 mb-2">📰 THE DAILY HAGGLE</p>
+              <p className="text-[12px] font-black tracking-widest text-stone-500 border-b border-stone-300 pb-1 mb-2">📰 THE DAILY HAGGLE</p>
               <p className="text-lg font-bold leading-snug font-serif">{plan.news}</p>
             </div>
-            <div>
-              <p className="text-xs text-amber-300 mb-2 text-center">Today&apos;s customers</p>
+            <div className="panel bg-gradient-to-b from-amber-800 to-amber-900 p-3">
+              <p className="font-display text-lg text-white mb-1 text-center">Today&apos;s customers</p>
               <div className="flex justify-center gap-2">
                 {customers.map((c) => (
                   <div key={c.id} className="flex flex-col items-center">
-                    <div className="w-12 h-12 rounded-full bg-amber-900/70 border border-amber-700 flex items-end justify-center overflow-hidden"><Face k={c.key} mood="neutral" size={44} /></div>
+                    <div className="w-12 h-12 rounded-full bg-sky-300 border-[3px] border-stone-900 flex items-end justify-center overflow-hidden"><Face k={c.key} mood="neutral" size={44} /></div>
                     <span className="text-sm mt-0.5">{c.role === "seller" ? "📦" : "💰"}</span>
                   </div>
                 ))}
               </div>
-              <p className="text-[11px] text-amber-400 text-center mt-1">📦 brings an item · 💰 wants to buy</p>
+              <p className="text-sm font-bold text-white/90 text-center mt-1">📦 brings an item · 💰 wants to buy</p>
             </div>
             {!spun && <LuckyWheel onPrize={onPrize} />}
             <ThinkingPanel title="Market Master set today's difficulty" info={{ reasoning: plan.reasoning, trace: plan.trace, source: plan.source, error: plan.error }} open={showThinking} setOpen={setShowThinking} />
@@ -519,24 +530,26 @@ export default function Game() {
         {screen === "shop" && (
           <>
             <Hud day={day} cash={cash} profit={profit} score={score} strikes={strikes} muted={muted} onMute={toggleMute} level={shopLevel} />
-            <CustomerQueue customers={customers} idx={idx} />
-            <ComboBadge streak={streak} pop={comboPop} />
+            <div className="flex items-center justify-center gap-2 -my-1">
+              <CustomerQueue customers={customers} idx={idx} />
+              <ComboBadge streak={streak} pop={comboPop} />
+            </div>
             {streakPop && (
               <div className="fixed inset-x-0 top-1/3 z-50 flex justify-center pointer-events-none">
-                <div className="mx-4 rounded-3xl border-[4px] border-stone-900 bg-gradient-to-b from-yellow-300 to-orange-500 px-5 py-4 text-center font-display text-xl text-stone-900 animate-pop shadow-[0_6px_0_#1c1917]">{streakPop}</div>
+                <div className="mx-4 rounded-3xl border-[4px] border-stone-900 bg-gradient-to-b from-yellow-300 to-orange-500 px-5 py-4 text-center font-display text-xl text-stone-900 animate-pop shadow-[0_6px_0_#1d1238]">{streakPop}</div>
               </div>
             )}
 
             {haggle ? (
               <>
-                <HaggleView level={shopLevel} haggle={haggle} offer={offer} setOffer={setOffer} cash={cash} busy={busy} onInspect={inspect} onOffer={makeOffer} onPass={passCustomer} />
+                <HaggleView level={shopLevel} time={time} haggle={haggle} offer={offer} setOffer={setOffer} cash={cash} busy={busy} onInspect={inspect} onOffer={makeOffer} onPass={passCustomer} />
                 {!haggle.done && (
                   <PowerBar powers={powers} where="shop" onUse={usePower} disabled={busy}
                     used={{ xray: haggle.customer.role !== "seller" || haggle.xray !== undefined, charm: !!haggle.charmed }} />
                 )}
               </>
             ) : (
-              <div className="py-20 text-center"><div className="text-6xl animate-bounce">🚶</div><p className="text-amber-200 text-sm mt-2">{busy ? "Someone's walking in…" : ""}</p></div>
+              <div className="py-20 text-center"><div className="text-6xl animate-bounce">🚶</div><p className="on-scene text-base mt-2">{busy ? "Someone's walking in…" : ""}</p></div>
             )}
 
             {ai && <ThinkingPanel title={`${haggle?.customer.name ?? "Customer"}'s AI brain`} info={ai} open={showThinking} setOpen={setShowThinking} />}
@@ -555,7 +568,7 @@ export default function Game() {
               <Tile icon="❤️" label="Lives" value={`${MAX_STRIKES - strikes} / ${MAX_STRIKES}`} tone={strikes ? "bad" : "good"} />
               <Tile icon="🗄️" label="On shelf" value={String(shelf.length)} />
             </div>
-            <p className="text-amber-300 text-sm">⚠️ Tomorrow gets harder</p>
+            <p className="on-scene text-base">⚠️ Tomorrow gets harder</p>
             <button className="btn-primary" onClick={() => loadDay(day + 1)}>☀️ Start Day {day + 1}</button>
           </div>
         )}
@@ -577,16 +590,6 @@ export default function Game() {
 }
 
 // ---------- Visual constants ----------
-// Painted backgrounds, generated with Google's Gemini image model (see LEARNING_NOTES.md).
-const SCENE_FOR: Record<Screen, string> = {
-  welcome: "/scenes/shop-front.jpg",
-  loading: "/scenes/shop-front.jpg",
-  dayIntro: "/scenes/shop-front.jpg",
-  auction: "/scenes/auction-yard.jpg",
-  shop: "/scenes/shop-interior.jpg",
-  dayEnd: "/scenes/night-street.jpg",
-  gameOver: "/scenes/night-street.jpg",
-};
 const DAY_ICON = ["", "🌤️", "⛅", "⛈️"];
 const DAY_TITLE = ["", "Opening day", "Getting busy", "Forgery season"];
 const TOOL_ICON: Record<string, { icon: string; label: string }> = {
@@ -609,11 +612,11 @@ function DayTrack({ current }: { current: number }) {
     <div className="flex items-center justify-center gap-1 mt-3">
       {[1, 2, 3].map((d) => (
         <div key={d} className="flex items-center gap-1">
-          <div className={`flex flex-col items-center rounded-xl px-3 py-1.5 border ${d === current ? "bg-amber-400 text-stone-900 border-amber-300 scale-110" : d < current ? "bg-emerald-700/60 border-emerald-500/50" : "bg-amber-950/60 border-amber-800/60 opacity-70"}`}>
+          <div className={`flex flex-col items-center rounded-xl px-3 py-1.5 border-[3px] ${d === current ? "bg-amber-400 text-stone-900 !border-stone-900 scale-110" : d < current ? "bg-emerald-500 !border-stone-900" : "bg-amber-900 !border-stone-900"}`}>
             <span className="text-lg leading-none">{d < current ? "✅" : DAY_ICON[d]}</span>
-            <span className="text-[10px] font-bold mt-0.5">{"🔥".repeat(d)}</span>
+            <span className="text-[12px] font-bold mt-0.5">{"🔥".repeat(d)}</span>
           </div>
-          {d < 3 && <span className="text-amber-700">›</span>}
+          {d < 3 && <span className="on-scene">›</span>}
         </div>
       ))}
     </div>
@@ -622,10 +625,10 @@ function DayTrack({ current }: { current: number }) {
 
 function Tile({ icon, label, value, tone }: { icon: string; label: string; value: string; tone?: "good" | "bad" }) {
   return (
-    <div className="panel bg-gradient-to-b from-amber-900 to-amber-950 px-3 py-2 flex items-center gap-2">
+    <div className="panel bg-gradient-to-b from-amber-900 to-amber-950 px-2 py-2 flex items-center gap-1.5">
       <span className="text-2xl">{icon}</span>
       <div>
-        <div className="text-[10px] uppercase tracking-wider text-amber-400">{label}</div>
+        <div className="text-[11px] font-black uppercase text-amber-300">{label}</div>
         <div className={`text-xl game-num leading-tight ${tone === "good" ? "text-emerald-300" : tone === "bad" ? "text-rose-300" : ""}`}>{value}</div>
       </div>
     </div>
@@ -664,12 +667,12 @@ function Hud({ day, cash, profit, score, strikes, muted, onMute, level }: { day:
     }
   }, [cash]);
   return (
-    <header className="relative panel bg-gradient-to-b from-stone-800 to-stone-900 px-2.5 py-2 flex items-center justify-between gap-1.5">
-      <span className="flex items-center gap-1">
-        <span className="rounded-lg bg-amber-400 text-stone-900 text-[10px] font-black px-1.5 py-0.5" title={level.title}>{level.emoji}{level.level}</span>
-        <span className="text-lg whitespace-nowrap" title={`Day ${day}`}>{DAY_ICON[day]}<span className="text-[10px] font-bold align-middle">{day}/3</span></span>
+    <header className="relative z-20 panel bg-gradient-to-b from-amber-800 to-amber-900 px-2 py-1.5 wide:py-1 w-full wide:max-w-2xl wide:mx-auto flex items-center justify-between gap-1 whitespace-nowrap">
+      <span className="flex items-center gap-0.5">
+        <span className="rounded-lg bg-amber-400 text-stone-900 text-[12px] font-black px-1.5 py-0.5" title={level.title}>{level.emoji}{level.level}</span>
+        <span className="text-lg whitespace-nowrap" title={`Day ${day}`}>{DAY_ICON[day]}<span className="text-[13px] font-black align-middle" aria-label={`Day ${day} of 3`}>{day}</span></span>
       </span>
-      <span className="relative flex items-center gap-1 game-num text-lg">
+      <span className="relative flex items-center gap-0.5 game-num text-[17px]">
         <span className={`text-lg ${delta && delta.n > 0 ? "animate-coin-spin" : ""}`}>💰</span><AnimatedNumber value={cash} />
         {delta && (
           <span key={delta.id} className={`absolute left-6 -bottom-6 text-sm font-black animate-float-up ${delta.n > 0 ? "text-emerald-300" : "text-rose-300"}`}>
@@ -680,9 +683,9 @@ function Hud({ day, cash, profit, score, strikes, muted, onMute, level }: { day:
           <span key={`${delta.id}-${i}`} className="absolute text-base animate-coin-burst pointer-events-none" style={{ left: 8, top: 0, ["--dx" as string]: `${(i - 2.5) * 14}px`, animationDelay: `${i * 40}ms` }}>🪙</span>
         ))}
       </span>
-      <span className={`text-sm font-bold ${profit >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{profit >= 0 ? "▲" : "▼"}{fmt(Math.abs(profit))}</span>
-      <span className="flex items-center gap-0.5 text-sm font-bold"><span>⭐</span><AnimatedNumber value={score} /></span>
-      <span className="text-sm tracking-tighter whitespace-nowrap" aria-label={`${MAX_STRIKES - strikes} lives left`}>
+      <span className={`text-[13px] font-black ${profit >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{profit >= 0 ? "▲" : "▼"}{fmt(Math.abs(profit))}</span>
+      <span className="flex items-center text-[13px] font-black"><span>⭐</span><AnimatedNumber value={score} /></span>
+      <span className="text-[13px] tracking-[-0.2em] pr-1" aria-label={`${MAX_STRIKES - strikes} lives left`}>
         {Array.from({ length: MAX_STRIKES }, (_, i) => (i < MAX_STRIKES - strikes ? "❤️" : "🖤")).join("")}
       </span>
       <button className="text-base" onClick={onMute} aria-label={muted ? "Sound on" : "Mute"}>{muted ? "🔇" : "🔊"}</button>
@@ -694,7 +697,7 @@ function CustomerQueue({ customers, idx }: { customers: PublicCustomer[]; idx: n
   return (
     <div className="flex items-center justify-center gap-1.5">
       {customers.map((c, i) => (
-        <div key={c.id} className={`rounded-full flex items-end justify-center overflow-hidden transition-all ${i === idx ? "w-11 h-11 bg-amber-400 ring-2 ring-amber-200" : "w-8 h-8 bg-amber-950/70"} ${i < idx ? "opacity-30 grayscale" : ""}`}>
+        <div key={c.id} className={`rounded-full flex items-end justify-center overflow-hidden transition-all ${i === idx ? "w-11 h-11 bg-amber-400 border-[3px] border-stone-900" : i < idx ? "w-8 h-8 bg-emerald-400 border-2 border-stone-900 text-stone-900" : "w-8 h-8 bg-sky-300 border-2 border-stone-900"}`}>
           {i < idx ? <span className="self-center text-sm">✓</span> : <Face k={c.key} mood="neutral" size={i === idx ? 40 : 30} />}
         </div>
       ))}
@@ -702,7 +705,7 @@ function CustomerQueue({ customers, idx }: { customers: PublicCustomer[]; idx: n
   );
 }
 
-function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute, speed, onSpeed }: { xp: number; player: string; setPlayer: (s: string) => void; best: number; onStart: () => void; error: string; muted: boolean; onMute: () => void; speed: Speed; onSpeed: (s: Speed) => void }) {
+function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute, music, onMusic, speed, onSpeed }: { xp: number; player: string; setPlayer: (s: string) => void; best: number; onStart: () => void; error: string; muted: boolean; onMute: () => void; music: boolean; onMusic: () => void; speed: Speed; onSpeed: (s: Speed) => void }) {
   const rules = [
     { icon: "🔨", title: "Outbid" },
     { icon: "🔍", title: "Inspect" },
@@ -714,17 +717,20 @@ function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute, s
   return (
     <div className="flex flex-col gap-4 py-1 animate-pop">
       <div className="relative rounded-3xl overflow-hidden border-[3px] border-stone-900" style={{ boxShadow: "0 6px 0 rgba(0,0,0,0.5)" }}>
-        <div className="relative h-72 bg-cover" style={{ backgroundImage: "url(/scenes/shop-front.jpg)", backgroundPosition: "center 35%" }}>
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/40" />
+        <div className="relative">
+          <ShopFront />
           <div className="absolute bottom-1 inset-x-0 flex justify-center items-end -space-x-3">
             {["rose", "vinnie", "hank", "tiffany", "cordelia"].map((k, i) => <Face key={k} k={k} mood="neutral" size={i === 2 ? 84 : 66} className="drop-shadow-[0_6px_6px_rgba(0,0,0,0.6)]" />)}
           </div>
         </div>
-        <button className="absolute top-2 left-2 w-9 h-9 rounded-full bg-black/50 text-lg" onClick={onMute} aria-label={muted ? "Sound on" : "Mute"}>{muted ? "🔇" : "🔊"}</button>
+        <div className="absolute top-2 left-2 flex gap-1.5">
+          <button className="btn-round !text-lg" onClick={onMute} aria-label={muted ? "Sound on" : "Mute"}>{muted ? "🔇" : "🔊"}</button>
+          <button className={`btn-round !text-lg ${music && !muted ? "" : "grayscale brightness-75"}`} onClick={onMusic} aria-label={music ? "Music off" : "Music on"} aria-pressed={music}>🎵</button>
+        </div>
       </div>
       <div className="text-center -mt-1">
         <h1 className="game-title text-5xl -rotate-2">Haggle House</h1>
-        <p className="font-display text-amber-100 text-lg mt-1 tracking-wide">Buy low · Sell high · Don&apos;t get conned!</p>
+        <p className="on-scene font-display !font-normal text-xl mt-1 tracking-wide">Buy low · Sell high · Don&apos;t get conned!</p>
       </div>
 
       <div className="grid grid-cols-3 gap-2">
@@ -736,12 +742,12 @@ function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute, s
         ))}
       </div>
 
-      <div className="panel bg-black/30 p-3">
+      <div className="panel bg-gradient-to-b from-amber-800 to-amber-900 p-3 pb-2">
         <DayTrack current={1} />
-        <p className="text-center font-display text-amber-200 mt-2 tracking-wide">🏆 Survive 3 days in profit</p>
+        <p className="on-scene text-center font-display !font-normal text-lg mt-2 tracking-wide">🏆 Survive 3 days in profit</p>
       </div>
 
-      <details className="rounded-2xl bg-black/20 px-3 py-2 text-sm text-amber-100">
+      <details className="panel bg-amber-900 px-3 py-2 text-sm text-amber-100">
         <summary className="font-semibold cursor-pointer">📜 Story and full rules</summary>
         <div className="mt-2 space-y-1.5 text-amber-100/90 text-[13px] leading-snug">
           <p>🔨 <b>Each morning:</b> 3 containers go up for auction, one after another. You get 5 seconds to inspect what&apos;s in the open (sealed boxes stay a mystery), then <b>Bid</b> or <b>Leave</b> against 3 AI rivals before &ldquo;Going once… going twice… SOLD!&rdquo;</p>
@@ -759,23 +765,23 @@ function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute, s
       </details>
 
       <ShopLevelCard xp={xp} />
-      <div className="panel bg-black/30 p-2">
-        <p className="text-center text-[11px] font-black uppercase tracking-widest text-amber-300 mb-1.5">Game speed</p>
+      <div className="panel bg-gradient-to-b from-amber-800 to-amber-900 p-2">
+        <p className="text-center text-[12px] font-black uppercase tracking-widest text-amber-300 mb-1.5">Game speed</p>
         <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Game speed">
           {SPEED_ORDER.map((s) => (
             <button key={s} role="radio" aria-checked={speed === s} onClick={() => { sfx.tap(); onSpeed(s); }}
-              className={`rounded-xl border-2 border-stone-900 py-1.5 font-display text-sm transition ${speed === s ? "bg-amber-300 text-stone-900 scale-105 shadow-[0_3px_0_#1c1917]" : "bg-stone-800 text-amber-100"}`}>
+              className={`rounded-xl border-2 border-stone-900 py-1.5 font-display text-sm transition ${speed === s ? "bg-amber-300 text-stone-900 scale-105 shadow-[0_3px_0_#1d1238]" : "bg-stone-800 text-amber-100"}`}>
               {SPEEDS[s].icon} {SPEEDS[s].label}
             </button>
           ))}
         </div>
-        <p className="text-center text-[11px] text-amber-100/80 mt-1">{speed === "chill" ? "Relaxed: more time to read and decide." : speed === "fast" ? "Quick auctions for pros." : "The standard pace."}</p>
+        <p className="text-center text-[12px] text-amber-100/80 mt-1">{speed === "chill" ? "Relaxed: more time to read and decide." : speed === "fast" ? "Quick auctions for pros." : "The standard pace."}</p>
       </div>
       <input className="panel bg-[#fff6e5] px-4 py-3 text-stone-900 text-lg text-center font-display placeholder:text-stone-400" placeholder="✏️ Your name" value={player} maxLength={24} onChange={(e) => setPlayer(e.target.value)} aria-label="Your name" />
       {error && <p className="text-rose-300 text-sm text-center">{error}</p>}
       <button className="btn-primary" onClick={onStart}>🔑 Open the shop</button>
-      {best > 0 && <p className="text-center text-amber-300 font-display text-lg">🏆 Best: {fmt(best)}</p>}
-      <p className="text-center text-[11px] text-amber-400/70">Pretend coins only. No real money.</p>
+      {best > 0 && <p className="on-scene text-center font-display !font-normal text-lg">🏆 Best: {fmt(best)}</p>}
+      <p className="on-scene text-center text-[13px]">Pretend coins only. No real money.</p>
     </div>
   );
 }
@@ -786,16 +792,17 @@ const comboMult = (n: number) => (n >= 5 ? 3 : n >= 3 ? 2 : n === 2 ? 1.5 : 1);
 function ComboBadge({ streak, pop }: { streak: number; pop: { id: number; text: string; mult: number } | null }) {
   if (streak < 1) return null;
   return (
-    <div key={streak} className="self-center relative -my-1 flex items-center gap-2 rounded-full bg-gradient-to-r from-orange-500 to-rose-600 border-[3px] border-stone-900 px-3 py-0.5 text-white animate-pop shadow-[0_3px_0_#1c1917]">
-      <span className="font-display text-xl drop-shadow-[0_2px_0_#1c1917]">x{comboMult(streak)}</span>
-      <span className="text-[13px] font-black">🔥 {streak} good deal{streak > 1 ? "s" : ""} in a row{streak % 3 === 2 ? " · 1 more for a reward!" : ""}</span>
-      {pop && <span key={pop.id} aria-hidden className="absolute right-2 -top-2 font-display text-2xl text-yellow-300 drop-shadow-[0_2px_0_#1c1917] animate-float-up pointer-events-none">{pop.text}</span>}
+    <div key={streak} className="shrink-0 relative flex items-center gap-1.5 rounded-full bg-gradient-to-r from-orange-500 to-rose-600 border-[3px] border-stone-900 px-2 py-0.5 text-white animate-pop shadow-[0_3px_0_#1d1238]">
+      <span className="font-display text-xl drop-shadow-[0_2px_0_#1d1238]">x{comboMult(streak)}</span>
+      <span className="text-[13px] font-black" aria-label={`${streak} good deals in a row`}>🔥{streak}</span>
+      {streak % 3 === 2 && <span className="text-base animate-bob" title="1 more good deal for a reward">🎁</span>}
+      {pop && <span key={pop.id} aria-hidden className="absolute right-2 -top-2 font-display text-2xl text-yellow-300 drop-shadow-[0_2px_0_#1d1238] animate-float-up pointer-events-none">{pop.text}</span>}
     </div>
   );
 }
 
-function HaggleView({ level, haggle, offer, setOffer, cash, busy, onInspect, onOffer, onPass }: {
-  level: ShopLevel; haggle: Haggle; offer: number; setOffer: (n: number) => void; cash: number; busy: boolean;
+function HaggleView({ level, time, haggle, offer, setOffer, cash, busy, onInspect, onOffer, onPass }: {
+  level: ShopLevel; time: number; haggle: Haggle; offer: number; setOffer: (n: number) => void; cash: number; busy: boolean;
   onInspect: () => void; onOffer: () => void; onPass: () => void;
 }) {
   const isSeller = haggle.customer.role === "seller";
@@ -817,13 +824,12 @@ function HaggleView({ level, haggle, offer, setOffer, cash, busy, onInspect, onO
     : busy ? "thinking" : ratio > 0.6 ? "happy" : ratio > 0.3 ? "neutral" : ratio > 0 ? "annoyed" : "angry";
 
   return (
-    <section className="rounded-3xl overflow-hidden shadow-2xl animate-pop border-2 border-amber-900/70">
+    <section className="haggle-fit rounded-3xl overflow-hidden shadow-[0_6px_0_#1d1238] animate-pop border-[4px] border-stone-900 wide:grid wide:grid-cols-2">
       {/* The scene: shop wall with the customer */}
-      <div className="px-4 pt-3 pb-0 relative overflow-hidden bg-cover" style={{ backgroundImage: "url(/scenes/shop-interior.jpg)", backgroundPosition: "center 30%" }}>
-        <div className="absolute inset-0 mix-blend-multiply opacity-40" style={{ background: level.wall }} />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/10 to-black/30" />
-        <div className="absolute inset-x-0 top-14 flex justify-between px-2 pointer-events-none opacity-90">
-          {level.decor.map((d, i) => <span key={i} className={`text-2xl ${i % 2 ? "mt-6" : ""}`}>{d}</span>)}
+      <div className="px-4 pt-3 pb-0 relative overflow-hidden flex flex-col">
+        <ShopInterior wall={level.wall} time={time} />
+        <div className="absolute inset-x-0 bottom-24 flex justify-between px-3 pointer-events-none">
+          {level.decor.map((d, i) => <ItemArt key={i} emoji={d} className={`w-8 h-8 text-3xl ${i % 2 ? "mt-6" : ""}`} />)}
         </div>
         <div className="relative flex items-center gap-2">
           <span className={`shrink-0 text-[12px] font-black rounded-full px-2 py-1 ${isSeller ? "bg-sky-200 text-sky-900" : "bg-violet-200 text-violet-900"}`}>{isSeller ? "📦 SELLING" : "💰 BUYING"}</span>
@@ -831,7 +837,7 @@ function HaggleView({ level, haggle, offer, setOffer, cash, busy, onInspect, onO
         </div>
 
         {/* The duel: the last few lines slide in, theirs from the left, yours from the right */}
-        <div className="relative mt-2 flex flex-col gap-1.5 min-h-[92px] justify-end" aria-live="polite">
+        <div className="relative mt-2 flex flex-col gap-1.5 min-h-[84px] justify-end" aria-live="polite">
           {haggle.transcript.map((l, i) => ({ l, i })).slice(busy && !haggle.done ? -1 : -2).map(({ l, i }) => (
             <div key={i} className={`rounded-2xl border-[3px] border-stone-900 px-3 py-1.5 text-[15px] font-bold leading-snug text-stone-900 max-w-[86%] ${l.who === "customer" ? "self-start bg-white rounded-bl-sm animate-slide-l" : "self-end bg-lime-200 rounded-br-sm animate-slide-r"}`}>{l.text}</div>
           ))}
@@ -844,34 +850,34 @@ function HaggleView({ level, haggle, offer, setOffer, cash, busy, onInspect, onO
         </div>
         {haggle.done && (
           <div className="absolute inset-x-0 bottom-9 z-20 flex justify-center pointer-events-none">
-            <span className={`animate-deal rounded-2xl border-[6px] bg-white/95 px-6 py-1 font-display text-6xl shadow-[0_6px_0_#1c1917] ${haggle.outcome === "walk" ? "border-rose-600 text-rose-600" : "border-emerald-600 text-emerald-600"}`}>{haggle.outcome === "walk" ? "NO DEAL" : "DEAL!"}</span>
+            <span className={`animate-deal rounded-2xl border-[6px] bg-white/95 px-6 py-1 font-display text-6xl shadow-[0_6px_0_#1d1238] ${haggle.outcome === "walk" ? "border-rose-600 text-rose-600" : "border-emerald-600 text-emerald-600"}`}>{haggle.outcome === "walk" ? "NO DEAL" : "DEAL!"}</span>
           </div>
         )}
 
-        <div className="text-center -mb-2 relative z-10">
-          <div className={`flex justify-center drop-shadow-lg ${busy ? "animate-bob" : ""}`}><Face k={haggle.customer.key} mood={haggleMood} size={118} /></div>
-          <p className="inline-block font-display text-base text-stone-900 bg-amber-300 border-2 border-stone-900 rounded-full px-3 -mt-1 relative">{haggle.customer.name}</p>
+        <div className="text-center mb-1 relative z-10 mt-auto">
+          <div className={`flex justify-center drop-shadow-lg ${busy ? "animate-bob" : ""}`}><Face k={haggle.customer.key} mood={haggleMood} size={100} /></div>
+          <p className="inline-block font-display text-base text-stone-900 bg-amber-300 border-2 border-stone-900 rounded-full px-3 -mt-2 relative leading-tight">{haggle.customer.name}</p>
         </div>
       </div>
 
       {/* The counter with the item and price tags */}
-      <div className="bg-counter px-3 pt-5 pb-3 flex flex-col gap-3" style={{ borderTopColor: level.counter }}>
+      <div className="bg-counter px-3 pt-3 pb-2 flex flex-col gap-2" style={{ borderTopColor: level.counter }}>
         <div className="flex items-center gap-3">
           <div className="relative">
-            <div className={`shine text-6xl w-20 h-20 flex items-center justify-center rounded-2xl rarity-${rarity}`}><ItemArt emoji={haggle.item.emoji} className="w-[70px] h-[70px]" /></div>
-            <span className={`absolute -bottom-2 left-1/2 -translate-x-1/2 font-display text-[10px] px-1.5 rounded border-2 border-stone-900 whitespace-nowrap ${RARITY_LABEL[rarity].color}`}>{RARITY_LABEL[rarity].text}</span>
+            <div className={`shine text-6xl w-[72px] h-[72px] flex items-center justify-center rounded-2xl rarity-${rarity}`}><ItemArt emoji={haggle.item.emoji} className="w-[62px] h-[62px]" /></div>
+            <span className={`absolute -bottom-2 left-1/2 -translate-x-1/2 font-display text-[12px] px-1.5 rounded border-2 border-stone-900 whitespace-nowrap ${RARITY_LABEL[rarity].color}`}>{RARITY_LABEL[rarity].text}</span>
             {haggle.inspected && isSeller && <span className="absolute -top-2 -right-2 text-2xl">🔍</span>}
             {haggle.xray !== undefined && (
-              <span className={`absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border-2 border-stone-900 px-1.5 text-[10px] font-black animate-pop ${haggle.xray ? "bg-rose-500 text-white" : "bg-emerald-400 text-stone-900"}`}>{haggle.xray ? "❌ FAKE" : "✅ REAL"}</span>
+              <span className={`absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border-2 border-stone-900 px-1.5 text-[12px] font-black animate-pop ${haggle.xray ? "bg-rose-500 text-white" : "bg-emerald-400 text-stone-900"}`}>{haggle.xray ? "❌ FAKE" : "✅ REAL"}</span>
             )}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-display text-lg text-amber-50 leading-tight drop-shadow">{haggle.item.name}</p>
+            <p className="font-display text-lg text-white leading-tight drop-shadow-[0_2px_0_#1d1238]">{haggle.item.name}</p>
             <div className="flex flex-col gap-1 mt-1">
-              <span className="text-[12px] rounded-lg bg-black/30 text-amber-100 px-2 py-1">👁️ {haggle.item.visibleClue}</span>
+              <span className="text-[13px] font-bold rounded-lg bg-stone-900/85 text-white px-2 py-1">👁️ {haggle.item.visibleClue}</span>
               {isSeller && (haggle.inspected
                 ? <span className="text-[12px] rounded-lg bg-amber-300 text-stone-900 font-semibold px-2 py-1 animate-pop">🔍 {haggle.item.hiddenClue}</span>
-                : <span className="text-[12px] rounded-lg border border-dashed border-amber-200/50 text-amber-200/80 px-2 py-1">🔍 Hidden clue: tap Inspect</span>)}
+                : <span className="text-[13px] font-bold rounded-lg border-2 border-dashed border-stone-900 bg-white/85 text-stone-900 px-2 py-1">🔍 Hidden clue: tap Inspect</span>)}
             </div>
           </div>
         </div>
@@ -879,12 +885,12 @@ function HaggleView({ level, haggle, offer, setOffer, cash, busy, onInspect, onO
         {/* Price tags: theirs vs yours */}
         <div className="grid grid-cols-2 gap-2">
           <div className="price-tag bg-rose-100 text-rose-900">
-            <span className="text-[10px] font-black tracking-wider">{isSeller ? "🏷️ THEY ASK" : "🏷️ THEY OFFER"}</span>
-            <span className="text-3xl game-num">{fmt(haggle.standing)}</span>
+            <span className="text-[12px] font-black tracking-wider">{isSeller ? "🏷️ THEY ASK" : "🏷️ THEY OFFER"}</span>
+            <span className="text-[28px] leading-none game-num">{fmt(haggle.standing)}</span>
           </div>
           <div className="price-tag bg-emerald-100 text-emerald-900">
-            <span className="text-[10px] font-black tracking-wider">{isSeller ? "💬 YOU OFFER" : "💬 YOU ASK"}</span>
-            <span className="text-3xl game-num">{fmt(shown)}</span>
+            <span className="text-[12px] font-black tracking-wider">{isSeller ? "💬 YOU OFFER" : "💬 YOU ASK"}</span>
+            <span className="text-[28px] leading-none game-num">{fmt(shown)}</span>
           </div>
         </div>
 
@@ -895,7 +901,7 @@ function HaggleView({ level, haggle, offer, setOffer, cash, busy, onInspect, onO
               <input type="range" className="flex-1 accent-amber-400 h-8" min={min} max={max} step={10} value={shown} onChange={(e) => setOffer(Number(e.target.value))} aria-label="Your price" />
               <button className="btn-round" disabled={busy} onClick={() => nudge(50)} aria-label="Raise by 50">+</button>
             </div>
-            {!isSeller && <p className="text-center text-[11px] text-amber-200/80 -mt-2">🧾 You paid {fmt(haggle.shelfItem?.paid ?? 0)}</p>}
+            {!isSeller && <p className="text-center text-[13px] on-scene -mt-2">🧾 You paid {fmt(haggle.shelfItem?.paid ?? 0)}</p>}
             <div className="grid grid-cols-3 gap-2">
               {isSeller
                 ? <button className="btn-icon bg-amber-200 text-stone-900" disabled={haggle.inspected || busy} onClick={onInspect}><span className="text-2xl">🔍</span>Inspect</button>
@@ -908,7 +914,7 @@ function HaggleView({ level, haggle, offer, setOffer, cash, busy, onInspect, onO
           <button className="btn-primary" onClick={onPass}>👋 Next customer</button>
         )}
 
-        <button className="text-[11px] text-amber-200/70 underline" onClick={() => setShowChat(!showChat)}>{showChat ? "Hide" : "Show"} full chat ({haggle.transcript.length})</button>
+        <button className="text-[13px] on-scene underline mx-auto" onClick={() => setShowChat(!showChat)}>{showChat ? "Hide" : "Show"} full chat ({haggle.transcript.length})</button>
         {showChat && (
           <div className="max-h-40 overflow-y-auto flex flex-col gap-1.5">
             {haggle.transcript.map((l, i) => (
@@ -929,7 +935,7 @@ function PatienceBar({ left, total }: { left: number; total: number }) {
       <div className="relative flex-1 h-5 rounded-full border-[3px] border-stone-900 bg-stone-800 overflow-hidden">
         <div className="absolute inset-0 origin-left transition-transform duration-700" style={{ transform: `scaleX(${f})`, background: f > 0.6 ? "#84cc16" : f > 0.3 ? "#f59e0b" : "#ef4444" }} />
         {Array.from({ length: Math.max(0, total - 1) }, (_, i) => <span key={i} className="absolute inset-y-0 w-[3px] bg-stone-900/60" style={{ left: `${((i + 1) / total) * 100}%` }} />)}
-        <span className="absolute inset-0 flex items-center justify-center text-[11px] font-black text-white drop-shadow-[0_1px_0_#000]">{left > 1 ? `${left} offers left` : left === 1 ? "LAST OFFER!" : "OUT OF PATIENCE"}</span>
+        <span className="absolute inset-0 flex items-center justify-center text-[12px] font-black text-white drop-shadow-[0_1px_0_#000]">{left > 1 ? `${left} offers left` : left === 1 ? "LAST OFFER!" : "OUT OF PATIENCE"}</span>
       </div>
       <span key={left} className={`text-3xl leading-none animate-pop ${left <= 1 ? "animate-shake" : ""}`}>{moodFace(left, total)}</span>
     </div>
@@ -960,7 +966,7 @@ function RevealStamp({ reveal, onClose }: { reveal: Reveal; onClose: () => void 
 function ThinkingPanel({ title, info, open, setOpen }: { title: string; info: AIInfo; open: boolean; setOpen: (b: boolean) => void }) {
   const tools = info.trace ?? [];
   return (
-    <div className="rounded-2xl bg-sky-950/80 border border-sky-700/60 p-3 text-sm">
+    <div className="panel bg-gradient-to-b from-amber-800 to-amber-900 p-3 text-sm">
       <button className="w-full flex items-center justify-between gap-2 text-left" onClick={() => setOpen(!open)}>
         <span className="font-bold text-sky-100">🧠 {title}</span>
         <span className="flex items-center gap-1">
@@ -982,7 +988,7 @@ function ThinkingPanel({ title, info, open, setOpen }: { title: string; info: AI
           )}
           {info.reasoning && <p className="rounded-xl bg-white/10 px-3 py-2 italic">💭 &ldquo;{info.reasoning}&rdquo;</p>}
           {info.hidden && <p className="text-xs text-sky-300">🔒 Secret thoughts revealed when the haggle ends</p>}
-          <p className="text-[11px] text-sky-300 flex flex-wrap gap-x-2">
+          <p className="text-[12px] text-sky-300 flex flex-wrap gap-x-2">
             <span>{info.source === "gemini" ? `✨ Gemini${info.model ? ` · ${info.model.replace("google/", "")}` : ""}` : `🛟 Backup rules${info.error ? ` · ${info.error}` : ""}`}</span>
             {info.ms ? <span>⏱️ {(info.ms / 1000).toFixed(1)}s</span> : null}
             {info.corrected ? <span>🛡️ {info.corrected}</span> : null}
@@ -995,15 +1001,15 @@ function ThinkingPanel({ title, info, open, setOpen }: { title: string; info: AI
 
 function Shelf({ shelf }: { shelf: ShelfItem[] }) {
   return (
-    <div className="rounded-2xl bg-shelf border border-amber-900/70 p-3">
+    <div className="rounded-2xl bg-shelf border-[3px] border-stone-900 p-3">
       <p className="text-xs font-bold text-amber-200 mb-2">🗄️ Your shelf</p>
       {shelf.length === 0 ? <p className="text-sm text-amber-200/60 text-center py-2">Empty · buy something to sell later</p> : (
         <div className="grid grid-cols-4 gap-2">
           {shelf.map((s) => (
             <div key={s.token} className={`relative rounded-xl p-1.5 text-center text-stone-900 ${s.isFake ? "bg-rose-200 ring-[3px] ring-rose-600" : `rarity-${rarityFor(s.trueValue)}`}`}>
               <ItemArt emoji={s.emoji} className="w-10 h-10 mx-auto text-3xl" />
-              <div className="text-[11px] game-num">💰{fmt(s.paid)}</div>
-              {s.isFake && <span className="absolute -top-1.5 -right-1.5 text-[9px] font-black bg-rose-600 text-white rounded px-1">FAKE</span>}
+              <div className="text-[12px] game-num">💰{fmt(s.paid)}</div>
+              {s.isFake && <span className="absolute -top-1.5 -right-1.5 text-[12px] font-black bg-rose-600 text-white rounded px-1">FAKE</span>}
             </div>
           ))}
         </div>
@@ -1040,10 +1046,10 @@ function GameOver({ won, score, best, stats, strikes, xpGain, player, sessionId,
         <div className="text-[96px] leading-none">{won ? "🏆" : strikes >= MAX_STRIKES ? "🚔" : "📉"}</div>
         <h2 className="game-title text-4xl mt-2">{won ? "Shop saved!" : strikes >= MAX_STRIKES ? "Too many fakes!" : "Out of business"}</h2>
         <div className="panel inline-flex flex-col items-center !rounded-3xl bg-gradient-to-b from-amber-300 to-amber-500 text-stone-900 px-8 py-3 mt-3 shine">
-          <span className="text-[11px] font-black tracking-widest">⭐ SCORE</span>
+          <span className="text-[12px] font-black tracking-widest">⭐ SCORE</span>
           <span className="text-5xl game-num">{fmt(score)}</span>
         </div>
-        <p className="text-amber-300 font-bold mt-2">{newBest ? "🥇 New best score!" : `🏆 Best: ${fmt(best)}`}</p>
+        <p className="on-scene text-lg mt-2">{newBest ? "🥇 New best score!" : `🏆 Best: ${fmt(best)}`}</p>
       </div>
       <div className="grid grid-cols-3 gap-2">
         <Tile icon="🤝" label="Deals" value={String(stats.deals)} />
@@ -1053,7 +1059,7 @@ function GameOver({ won, score, best, stats, strikes, xpGain, player, sessionId,
       {xpGain && <XpPanel gain={xpGain} />}
       <div className="grid grid-cols-2 gap-2">
         <button className="btn-primary" onClick={onReplay}>🔁 Play again</button>
-        <button className="btn-primary !bg-amber-900/70 !text-amber-50" onClick={onHome}>🏠 Home</button>
+        <button className="btn-primary" onClick={onHome}>🏠 Home</button>
       </div>
 
       <div className="rounded-2xl bg-[#f4ead5] text-stone-900 p-4 flex flex-col gap-2">
@@ -1080,11 +1086,11 @@ function ShopLevelCard({ xp }: { xp: number }) {
   const cur = levelFor(xp);
   const next = nextLevel(xp);
   return (
-    <div className="rounded-2xl bg-gradient-to-r from-amber-500 to-amber-300 text-stone-900 p-3 shadow-lg">
+    <div className="panel bg-gradient-to-r from-amber-500 to-amber-300 text-stone-900 p-3">
       <div className="flex items-center gap-3">
         <div className="text-4xl">{cur.emoji}</div>
         <div className="flex-1">
-          <p className="text-[10px] font-black tracking-widest opacity-70">YOUR SHOP · LEVEL {cur.level}</p>
+          <p className="text-[12px] font-black tracking-widest opacity-70">YOUR SHOP · LEVEL {cur.level}</p>
           <p className="text-xl font-black leading-tight">{cur.title}</p>
         </div>
         <div className="text-right text-xs font-black">{fmt(xp)} XP</div>
@@ -1092,11 +1098,11 @@ function ShopLevelCard({ xp }: { xp: number }) {
       <div className="h-3 rounded-full bg-black/20 mt-2 overflow-hidden">
         <div className="h-full rounded-full bg-emerald-600 transition-all duration-700" style={{ width: `${Math.round(levelProgress(xp) * 100)}%` }} />
       </div>
-      <div className="flex justify-between mt-1.5 text-[11px] font-bold">
+      <div className="flex justify-between mt-1.5 text-[12px] font-bold">
         <span>{LEVELS.map((l) => <span key={l.level} className={l.level <= cur.level ? "" : "opacity-30 grayscale"}>{l.emoji}</span>)}</span>
         <span>{next ? `Next: ${next.emoji} ${next.title} at ${fmt(next.xp)}` : "Max level! 🎉"}</span>
       </div>
-      {cur.startBonus > 0 && <p className="text-[11px] font-bold mt-1">🎁 Perk: +{fmt(cur.startBonus)} starting cash</p>}
+      {cur.startBonus > 0 && <p className="text-[12px] font-bold mt-1">🎁 Perk: +{fmt(cur.startBonus)} starting cash</p>}
     </div>
   );
 }
@@ -1115,7 +1121,7 @@ function XpPanel({ gain }: { gain: { before: number; after: number; parts: XpBre
   const lvl = levelFor(shownXp);
   const next = nextLevel(shownXp);
   return (
-    <div className="rounded-2xl bg-black/35 border border-amber-700/60 p-3">
+    <div className="panel bg-amber-900 p-3">
       <div className="flex flex-wrap justify-center gap-1.5">
         {gain.parts.map((p) => (
           <span key={p.label} className="rounded-full bg-amber-900/70 px-2 py-1 text-xs font-bold">{p.icon} +{fmt(p.xp)}</span>
@@ -1128,7 +1134,7 @@ function XpPanel({ gain }: { gain: { before: number; after: number; parts: XpBre
       <div className="h-4 rounded-full bg-white/10 mt-1 overflow-hidden">
         <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all duration-1000 ease-out" style={{ width: `${Math.round(levelProgress(shownXp) * 100)}%` }} />
       </div>
-      <p className="text-[11px] text-amber-200 mt-1 text-center">{next ? `${fmt(next.xp - shownXp)} XP to ${next.emoji} ${next.title}` : "Max level!"}</p>
+      <p className="text-[12px] text-amber-200 mt-1 text-center">{next ? `${fmt(next.xp - shownXp)} XP to ${next.emoji} ${next.title}` : "Max level!"}</p>
       {celebrate && (
         <button className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-6 animate-pop" onClick={() => setCelebrate(false)}>
           <div className="relative w-full max-w-xs rounded-3xl bg-gradient-to-b from-amber-300 to-amber-500 text-stone-900 p-6 text-center shadow-2xl">
@@ -1138,8 +1144,8 @@ function XpPanel({ gain }: { gain: { before: number; after: number; parts: XpBre
             <p className="text-sm font-bold opacity-70">Level {newLevel.level}</p>
             <p className="text-3xl font-black">{newLevel.title}</p>
             <p className="text-sm font-bold mt-2">🎁 {newLevel.perk}</p>
-            <div className="flex justify-center gap-1 text-2xl mt-2">{newLevel.decor.map((d, i) => <span key={i}>{d}</span>)}</div>
-            <p className="text-[11px] mt-3 opacity-70">Tap to continue</p>
+            <div className="flex justify-center gap-1 text-2xl mt-2">{newLevel.decor.map((d, i) => <ItemArt key={i} emoji={d} className="w-8 h-8" />)}</div>
+            <p className="text-[12px] mt-3 opacity-70">Tap to continue</p>
           </div>
         </button>
       )}

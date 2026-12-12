@@ -284,3 +284,13 @@ Note: the layout was inspired by the auction-game genre, but every character, na
 - **Combo:** good deals in a row multiply bonus points: x1, x1.5, x2, then x3 at five. One bad deal resets it.
 - **Haggle duel:** patience is a bar that drains with each offer (never with time), and offers slide in like a chat.
 - **Viva line:** "The AI sets each rival's limit; simple server rules turn that limit into behaviour like bluffing and sniping. That keeps bids instant and fair while the rivals still feel different."
+
+## Phase 3: the cartoon makeover (12 Dec 2026)
+- **Our own icons:** 119 cartoon icons drawn in code and packed into one 32 KB colour font (`scripts/build-icons.py` makes `public/fonts/hh-icons.woff2`). Normal emoji look different on iPhone, Samsung and Windows; ours look the same everywhere.
+- **The living yard** (`components/ui/YardScene.tsx`): four layers (sky, hills, units, clutter) slide at different speeds, which your eye reads as depth. That trick is called parallax. The sky goes from morning on day 1 to sunset on day 2 and night on day 3.
+- **Portrait cards** (`components/ui/PortraitCard.tsx`): rivals breathe while waiting, rock while thinking, jump when they bid and slump when they fold. The springy movement uses a library called Motion (the new name of Framer Motion).
+- **Music** (`lib/sound.ts`): an 8-bar tune played note by note by the browser, so there is no music file and no copyright question. It speeds up slightly as the hype meter fills. It has its own on/off button on the home screen; the speaker button mutes everything.
+- **Vibration** (`lib/haptics.ts`): small buzzes on bids, sales and strikes. Works on most Android phones; iPhones ignore it. Off when muted.
+- **Landscape:** the scene sits on the left and the buttons on the right.
+- **Reduced motion:** if the phone's "reduce motion" setting is on, the animation and vibration switch off.
+- **Viva line:** "We drew everything in code (SVG) instead of loading big pictures and music files. It keeps the game quick to load, and the rules and the AI didn't change at all in this phase."

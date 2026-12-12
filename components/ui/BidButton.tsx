@@ -3,6 +3,7 @@
 // or slide your finger off the button to cancel.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sfx } from "@/lib/sound";
+import { buzz } from "@/lib/haptics";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-IN");
 const MAX_STEPS = 12;
@@ -34,7 +35,7 @@ export default function BidButton({ high, step, cash, disabled, hint, onBid }: {
       if (ticks < 3 || level.current >= limit) return; // a quick tap never charges
       level.current += 1;
       setCharge(level.current);
-      sfx.charge(level.current);
+      sfx.charge(level.current); buzz("charge");
     }, 140);
   }
   function up() {
@@ -50,9 +51,9 @@ export default function BidButton({ high, step, cash, disabled, hint, onBid }: {
       onPointerDown={down} onPointerUp={up} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(e) => e.preventDefault()}
       onClick={(e) => { if (e.detail === 0 && !disabled) onBid(high + step); }} // keyboard and screen readers
       aria-label={disabled ? "Bid" : `Bid ${fmt(high + step)}. Hold for a bigger bid.`}
-      className={`game-btn h-[68px] -skew-x-6 rounded-xl border-[4px] border-stone-900 bg-gradient-to-b from-lime-300 via-lime-500 to-emerald-600 text-stone-900 shadow-[0_5px_0_#1c1917] active:translate-y-1 active:shadow-none transition disabled:opacity-40 disabled:saturate-50 select-none touch-none ${shown >= 8 ? "animate-shake-loop" : ""}`}>
+      className={`game-btn h-[68px] -skew-x-6 rounded-xl border-[4px] border-stone-900 bg-gradient-to-b from-lime-300 via-lime-500 to-emerald-600 text-stone-900 shadow-[0_5px_0_#1d1238] active:translate-y-1 active:shadow-none transition disabled:saturate-[0.25] disabled:brightness-[0.72]  select-none touch-none ${shown >= 8 ? "animate-shake-loop" : ""}`}>
       <i aria-hidden className="!absolute inset-0 origin-left bg-gradient-to-r from-amber-300 to-rose-500 transition-transform duration-100" style={{ transform: `scaleX(${limit ? shown / limit : 0})` }} />
-      <span className="font-display text-3xl leading-none text-white drop-shadow-[0_2px_0_#1c1917]">{shown ? fmt(high + step * (1 + shown)) : "BID"}</span>
+      <span className="font-display text-3xl leading-none text-white drop-shadow-[0_2px_0_#1d1238]">{shown ? fmt(high + step * (1 + shown)) : "BID"}</span>
       <span className="text-[12px] font-black">{shown ? "let go to bid!" : hint ?? `💰 ${fmt(high + step)} · hold for more`}</span>
     </button>
   );
@@ -65,7 +66,7 @@ export function QuickBids({ high, cash, disabled, onBid }: { high: number; cash:
     <div className="flex flex-1 gap-1.5" role="group" aria-label="Quick bids">
       {raises.map((r) => (
         <button key={r} type="button" disabled={disabled || cash < high + r} onClick={() => onBid(high + r)}
-          className="flex-1 h-12 rounded-full border-[3px] border-stone-900 bg-gradient-to-b from-amber-200 to-amber-400 font-display text-lg text-stone-900 shadow-[0_3px_0_#1c1917] active:translate-y-0.5 active:shadow-none disabled:opacity-40 disabled:saturate-50">
+          className="flex-1 h-12 rounded-full border-[3px] border-stone-900 bg-gradient-to-b from-amber-200 to-amber-400 font-display text-lg text-stone-900 shadow-[0_3px_0_#1d1238] active:translate-y-0.5 active:shadow-none disabled:saturate-[0.25] disabled:brightness-[0.72] ">
           +{r}
         </button>
       ))}
