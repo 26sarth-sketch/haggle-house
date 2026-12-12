@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { sfx } from "@/lib/sound";
 
-export type PowerKey = "xray" | "charm" | "flash" | "freeze";
+export type PowerKey = "xray" | "charm" | "flash" | "freeze" | "read";
 export type Powers = Record<PowerKey, number>;
 
 export const POWER_INFO: Record<PowerKey, { icon: string; name: string; what: string; where: "shop" | "auction" }> = {
@@ -11,12 +11,13 @@ export const POWER_INFO: Record<PowerKey, { icon: string; name: string; what: st
   charm: { icon: "💬", name: "Charm", what: "Customer softens 10% and stays one round longer", where: "shop" },
   flash: { icon: "🔦", name: "Flashlight", what: "Shine a light into one sealed mystery box", where: "auction" },
   freeze: { icon: "🧊", name: "Freeze", what: "Adds 5 seconds to the auction clock", where: "auction" },
+  read: { icon: "👀", name: "Read room", what: "See who's nearly out of money, and who's bluffing", where: "auction" },
 };
 
-export const START_POWERS: Powers = { xray: 1, charm: 1, flash: 2, freeze: 1 };
+export const START_POWERS: Powers = { xray: 1, charm: 1, flash: 2, freeze: 1, read: 1 };
 
 export function randomPower(): PowerKey {
-  const keys: PowerKey[] = ["xray", "charm", "flash", "freeze"];
+  const keys: PowerKey[] = ["xray", "charm", "flash", "freeze", "read"];
   return keys[Math.floor(Math.random() * keys.length)];
 }
 

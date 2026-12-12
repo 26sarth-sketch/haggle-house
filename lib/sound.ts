@@ -68,6 +68,14 @@ export const sfx = {
   whoosh: () => noise(0.35, 0.15, 0, 1500),
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, "triangle", 0.15, i * 0.1)),
   lose: () => [392, 330, 262].forEach((f, i) => tone(f, 0.35, "triangle", 0.15, i * 0.18)),
+  heart: () => { tone(62, 0.12, "sine", 0.35, 0, 45); tone(55, 0.14, "sine", 0.28, 0.16, 40); },
+  charge: (level: number) => tone(260 + level * 55, 0.07, "square", 0.05),
+  stamp: () => { noise(0.1, 0.5, 0, 500); tone(95, 0.2, "triangle", 0.5, 0, 50); },
+  // The rarer the find, the longer the fanfare.
+  rarity: (r: "common" | "rare" | "epic" | "legendary") => {
+    const notes = { common: [880], rare: [784, 1047], epic: [659, 880, 1175], legendary: [523, 659, 784, 1047, 1319] }[r];
+    notes.forEach((f, i) => tone(f, 0.22, "triangle", 0.14, i * 0.08));
+  },
   pop: () => tone(880, 0.12, "sine", 0.15, 0, 1400),
 };
 

@@ -185,3 +185,23 @@ h1, h2, .font-display { font-family: var(--font-display); }
 .game-btn { position: relative; overflow: hidden; }
 .game-btn::before { content: ""; position: absolute; inset: 3px 6px auto 6px; height: 38%; border-radius: 8px; background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.08)); pointer-events: none; }
 .game-btn > * { position: relative; display: block; transform: skewX(6deg); }
+
+/* Phase 2: hype, charging, reveals, emotes, the haggle duel */
+@keyframes heart { 0%, 40%, 100% { transform: scale(1); } 15% { transform: scale(1.35); } 28% { transform: scale(1.1); } }
+.animate-heart { animation: heart 1s ease-in-out infinite; }
+@keyframes edge { 0%, 50%, 100% { opacity: 0.45; } 15% { opacity: 1; } 30% { opacity: 0.7; } }
+.animate-edge { animation: edge 1s ease-in-out infinite; }
+@keyframes shake-loop { 0%, 100% { translate: 0 0; } 25% { translate: -2px 1px; } 75% { translate: 2px -1px; } }
+.animate-shake-loop { animation: shake-loop 0.15s linear infinite; }
+@keyframes glow-in { 0% { transform: scale(0.2); opacity: 0; } 40% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); opacity: 0.75; } }
+.animate-glow-in { animation: glow-in 0.5s ease-out both; }
+@keyframes rays { to { transform: rotate(360deg); } }
+.animate-rays { animation: rays 9s linear infinite; }
+@keyframes emote { 0% { transform: translateY(6px) scale(0.3); opacity: 0; } 25% { transform: translateY(-6px) scale(1.25); opacity: 1; } 75% { transform: translateY(-14px) scale(1); opacity: 1; } 100% { transform: translateY(-26px) scale(0.9); opacity: 0; } }
+.animate-emote { animation: emote 1.5s ease-out both; }
+@keyframes slide-l { from { transform: translateX(-40px); opacity: 0; } }
+@keyframes slide-r { from { transform: translateX(40px); opacity: 0; } }
+.animate-slide-l { animation: slide-l 0.3s ease-out both; }
+.animate-slide-r { animation: slide-r 0.3s ease-out both; }
+@keyframes deal-stamp { 0% { transform: scale(3) rotate(-24deg); opacity: 0; } 60% { transform: scale(0.92) rotate(-9deg); opacity: 1; } 100% { transform: scale(1) rotate(-9deg); opacity: 1; } }
+.animate-deal { animation: deal-stamp 0.35s cubic-bezier(0.3, 0, 0.6, 1) both; }

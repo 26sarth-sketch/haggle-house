@@ -102,6 +102,7 @@ export default function Game() {
   const [powers, setPowers] = useState<Powers>(START_POWERS);
   const [streak, setStreak] = useState(0);
   const [spun, setSpun] = useState(false);
+  const [comboPop, setComboPop] = useState<{ id: number; text: string; mult: number } | null>(null);
   const [streakPop, setStreakPop] = useState<string | null>(null);
   const [speed, setSpeedState] = useState<Speed>(DEFAULT_SPEED);
   function setSpeed(s: Speed) { saveSpeed(s); setSpeedState(s); }
@@ -126,6 +127,7 @@ export default function Game() {
   // Each container you win: pay for it, cash in what the yard bought, and load the van items onto the shelf.
   function onLot(r: LotResult) {
     if (!r.won) return;
+    goodDeal(r.profit > 0); // a profitable container counts towards your combo too
     setCash((c) => c - r.price + r.yardCash);
     const items: ShelfItem[] = r.kept.filter((i) => !i.junk && i.itemToken).map((i) => ({
       token: i.itemToken!, name: i.name, emoji: i.emoji, category: i.category, paid: i.paid, isFake: false, trueValue: i.trueValue,
@@ -160,7 +162,7 @@ export default function Game() {
     const begin = START_CASH + levelFor(xp).startBonus; // shop-level perk: more starting cash
     setStartCash(begin); setXpGain(null);
     setDay(1); setCash(begin); setStrikes(0); setBonus(0); setShelf([]);
-    setPowers(START_POWERS); setStreak(0);
+    setPowers(START_POWERS); setStreak(0); setComboPop(null);
     setStats({ fakesBought: 0, fakesSpotted: 0, deals: 0, auctionsWon: 0 });
     await loadDay(1, s, sid, name, { cash: begin, profit: 0, strikes: 0, fakesBought: 0, fakesSpotted: 0, deals: 0 });
   }
@@ -260,6 +262,9 @@ export default function Game() {
     if (!good) { if (streak >= 2) flash(`💔 Streak of ${streak} broken`, "bad"); setStreak(0); return; }
     const n = streak + 1;
     setStreak(n);
+    const stars = Math.round(COMBO_STARS * comboMult(n));
+    setBonus((b) => b + stars);
+    setComboPop({ id: Date.now(), text: `+${stars} ⭐`, mult: comboMult(n) });
     if (n % 3 === 0) {
       const k = randomPower();
       addPower(k);
@@ -342,7 +347,9 @@ export default function Game() {
         flash(`🚪 ${haggle.customer.name} walked out`, "info");
         return;
       }
-      // Deal!
+      // Deal! Let the DEAL! stamp land before the appraiser gives the verdict.
+      sfx.stamp();
+      await new Promise((ok) => setTimeout(ok, 1300));
       const quick = res.round <= 2 ? QUICK_DEAL_BONUS : 0;
       if (quick) setBonus((b) => b + quick);
       setStats((s) => ({ ...s, deals: s.deals + 1 }));
@@ -513,9 +520,7 @@ export default function Game() {
           <>
             <Hud day={day} cash={cash} profit={profit} score={score} strikes={strikes} muted={muted} onMute={toggleMute} level={shopLevel} />
             <CustomerQueue customers={customers} idx={idx} />
-            {streak >= 2 && (
-              <div key={streak} className="self-center -my-1 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 border-[3px] border-stone-900 px-3 py-0.5 text-sm font-black text-white animate-pop shadow-[0_3px_0_#1c1917]">🔥 {streak}-deal streak{streak % 3 === 2 ? " · 1 more for a reward!" : ""}</div>
-            )}
+            <ComboBadge streak={streak} pop={comboPop} />
             {streakPop && (
               <div className="fixed inset-x-0 top-1/3 z-50 flex justify-center pointer-events-none">
                 <div className="mx-4 rounded-3xl border-[4px] border-stone-900 bg-gradient-to-b from-yellow-300 to-orange-500 px-5 py-4 text-center font-display text-xl text-stone-900 animate-pop shadow-[0_6px_0_#1c1917]">{streakPop}</div>
@@ -562,7 +567,7 @@ export default function Game() {
         {reveal && <RevealStamp reveal={reveal} onClose={() => setReveal(null)} />}
 
         {toast && !reveal && (
-          <div className={`fixed left-1/2 -translate-x-1/2 bottom-6 z-40 rounded-full px-5 py-3 text-base font-black shadow-xl animate-pop ${toast.tone === "good" ? "bg-emerald-400 text-emerald-950" : toast.tone === "bad" ? "bg-rose-500 text-white" : "bg-amber-200 text-stone-900"}`}>
+          <div className={`fixed left-1/2 -translate-x-1/2 top-20 w-max max-w-[92vw] text-center z-[70] rounded-full px-5 py-3 text-base font-black shadow-xl animate-pop ${toast.tone === "good" ? "bg-emerald-400 text-emerald-950" : toast.tone === "bad" ? "bg-rose-500 text-white" : "bg-amber-200 text-stone-900"}`}>
             {toast.text}
           </div>
         )}
@@ -740,13 +745,15 @@ function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute, s
         <summary className="font-semibold cursor-pointer">📜 Story and full rules</summary>
         <div className="mt-2 space-y-1.5 text-amber-100/90 text-[13px] leading-snug">
           <p>🔨 <b>Each morning:</b> 3 containers go up for auction, one after another. You get 5 seconds to inspect what&apos;s in the open (sealed boxes stay a mystery), then <b>Bid</b> or <b>Leave</b> against 3 AI rivals before &ldquo;Going once… going twice… SOLD!&rdquo;</p>
+          <p>💪 <b>Big bids:</b> hold BID to charge it up. A big jump can scare Hank and Vinnie into quitting sooner.</p>
+          <p>🎭 <b>Know your rivals:</b> Vinnie bluffs, and Tiffany strikes as the hammer falls. Use 👀 Read room to see who&apos;s nearly out of money.</p>
           <p>🚐 <b>Your van:</b> take up to 3 items a day to your shop. The yard buys everything else on the spot for 70% of its value.</p>
           <p>Your uncle left you his pawn shop and 5,000 coins. Every customer is an AI with their own personality, and some are con artists selling fakes.</p>
           <p>📦 <b>Sellers:</b> tap 🔍 for a clue, slide your price, tap 🤝 Offer, or 🚪 Pass.</p>
           <p>💰 <b>Buyers:</b> want items from your shelf. Slide your asking price and tap 🤝 Ask.</p>
           <p>😄→😤 Customers lose patience with every offer and may walk out.</p>
           <p>❤️ Buying a fake costs a life. Lose all 3 and the shop closes. Each day is harder.</p>
-          <p>⭐ Score = profit + {FAKE_SPOTTED_BONUS} per fake you pass on + {QUICK_DEAL_BONUS} per deal closed in 2 offers.</p>
+          <p>⭐ Score = profit + {FAKE_SPOTTED_BONUS} per fake you pass on + {QUICK_DEAL_BONUS} per deal closed in 2 offers + {COMBO_STARS} per good deal, multiplied up to x3 for good deals in a row.</p>
           <p>👑 Every game earns XP that levels up your shop and gives you more starting cash.</p>
         </div>
       </details>
@@ -773,6 +780,20 @@ function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute, s
   );
 }
 
+// COMBO: every good deal in a row is worth more bonus points. One bad deal resets it.
+const COMBO_STARS = 20;
+const comboMult = (n: number) => (n >= 5 ? 3 : n >= 3 ? 2 : n === 2 ? 1.5 : 1);
+function ComboBadge({ streak, pop }: { streak: number; pop: { id: number; text: string; mult: number } | null }) {
+  if (streak < 1) return null;
+  return (
+    <div key={streak} className="self-center relative -my-1 flex items-center gap-2 rounded-full bg-gradient-to-r from-orange-500 to-rose-600 border-[3px] border-stone-900 px-3 py-0.5 text-white animate-pop shadow-[0_3px_0_#1c1917]">
+      <span className="font-display text-xl drop-shadow-[0_2px_0_#1c1917]">x{comboMult(streak)}</span>
+      <span className="text-[13px] font-black">🔥 {streak} good deal{streak > 1 ? "s" : ""} in a row{streak % 3 === 2 ? " · 1 more for a reward!" : ""}</span>
+      {pop && <span key={pop.id} aria-hidden className="absolute right-2 -top-2 font-display text-2xl text-yellow-300 drop-shadow-[0_2px_0_#1c1917] animate-float-up pointer-events-none">{pop.text}</span>}
+    </div>
+  );
+}
+
 function HaggleView({ level, haggle, offer, setOffer, cash, busy, onInspect, onOffer, onPass }: {
   level: ShopLevel; haggle: Haggle; offer: number; setOffer: (n: number) => void; cash: number; busy: boolean;
   onInspect: () => void; onOffer: () => void; onPass: () => void;
@@ -789,7 +810,6 @@ function HaggleView({ level, haggle, offer, setOffer, cash, busy, onInspect, onO
   const shown = Math.min(max, Math.max(min, offer));
   const nudge = (d: number) => setOffer(Math.min(max, Math.max(min, shown + d)));
 
-  const lastCustomer = [...haggle.transcript].reverse().find((l) => l.who === "customer");
   const rarity = rarityFor(isSeller ? haggle.firstStanding / 1.4 : haggle.shelfItem?.trueValue ?? haggle.standing);
   const ratio = haggle.customer.patience ? patienceLeft / haggle.customer.patience : 0;
   const haggleMood: Mood = haggle.done
@@ -805,28 +825,31 @@ function HaggleView({ level, haggle, offer, setOffer, cash, busy, onInspect, onO
         <div className="absolute inset-x-0 top-14 flex justify-between px-2 pointer-events-none opacity-90">
           {level.decor.map((d, i) => <span key={i} className={`text-2xl ${i % 2 ? "mt-6" : ""}`}>{d}</span>)}
         </div>
-        <div className="flex items-start justify-between">
-          <span className={`text-[11px] font-black rounded-full px-2 py-1 ${isSeller ? "bg-sky-200 text-sky-900" : "bg-violet-200 text-violet-900"}`}>{isSeller ? "📦 SELLING TO YOU" : "💰 WANTS TO BUY"}</span>
-          <div className="flex flex-col items-center" aria-label={`Patience: ${patienceLeft} of ${haggle.customer.patience}`}>
-            <span className="text-3xl leading-none">{moodFace(patienceLeft, haggle.customer.patience)}</span>
-            <div className="flex gap-0.5 mt-1">
-              {Array.from({ length: haggle.customer.patience }, (_, i) => (
-                <span key={i} className={`w-3 h-1.5 rounded-full ${i < patienceLeft ? (patienceLeft <= 1 ? "bg-rose-400" : "bg-emerald-400") : "bg-stone-600/50"}`} />
-              ))}
-            </div>
-          </div>
+        <div className="relative flex items-center gap-2">
+          <span className={`shrink-0 text-[12px] font-black rounded-full px-2 py-1 ${isSeller ? "bg-sky-200 text-sky-900" : "bg-violet-200 text-violet-900"}`}>{isSeller ? "📦 SELLING" : "💰 BUYING"}</span>
+          <PatienceBar left={patienceLeft} total={haggle.customer.patience} />
         </div>
 
-        {/* Speech bubble */}
-        <div className="relative mx-auto mt-1 max-w-[92%]">
-          <div className={`rounded-2xl bg-white text-stone-900 px-4 py-2.5 text-[15px] font-medium leading-snug shadow ${busy ? "animate-pulse" : ""}`}>
-            {busy ? <span className="text-2xl tracking-widest">💭 …</span> : lastCustomer?.text}
-          </div>
-          <div className="w-4 h-4 bg-white rotate-45 mx-auto -mt-2 shadow" />
+        {/* The duel: the last few lines slide in, theirs from the left, yours from the right */}
+        <div className="relative mt-2 flex flex-col gap-1.5 min-h-[92px] justify-end" aria-live="polite">
+          {haggle.transcript.map((l, i) => ({ l, i })).slice(busy && !haggle.done ? -1 : -2).map(({ l, i }) => (
+            <div key={i} className={`rounded-2xl border-[3px] border-stone-900 px-3 py-1.5 text-[15px] font-bold leading-snug text-stone-900 max-w-[86%] ${l.who === "customer" ? "self-start bg-white rounded-bl-sm animate-slide-l" : "self-end bg-lime-200 rounded-br-sm animate-slide-r"}`}>{l.text}</div>
+          ))}
+          {busy && !haggle.done && (
+            <div className="self-start flex items-center gap-1.5 rounded-2xl rounded-bl-sm border-[3px] border-stone-900 bg-white px-3 py-2 text-[14px] font-black text-stone-900 animate-slide-l">
+              {haggle.customer.name} is thinking
+              <span className="flex gap-0.5" aria-hidden>{[0, 1, 2].map((d) => <span key={d} className="w-1.5 h-1.5 rounded-full bg-stone-900 animate-dot" style={{ animationDelay: `${d * 0.18}s` }} />)}</span>
+            </div>
+          )}
         </div>
+        {haggle.done && (
+          <div className="absolute inset-x-0 bottom-9 z-20 flex justify-center pointer-events-none">
+            <span className={`animate-deal rounded-2xl border-[6px] bg-white/95 px-6 py-1 font-display text-6xl shadow-[0_6px_0_#1c1917] ${haggle.outcome === "walk" ? "border-rose-600 text-rose-600" : "border-emerald-600 text-emerald-600"}`}>{haggle.outcome === "walk" ? "NO DEAL" : "DEAL!"}</span>
+          </div>
+        )}
 
         <div className="text-center -mb-2 relative z-10">
-          <div className={`flex justify-center drop-shadow-lg ${busy ? "animate-bob" : ""}`}><Face k={haggle.customer.key} mood={haggleMood} size={150} /></div>
+          <div className={`flex justify-center drop-shadow-lg ${busy ? "animate-bob" : ""}`}><Face k={haggle.customer.key} mood={haggleMood} size={118} /></div>
           <p className="inline-block font-display text-base text-stone-900 bg-amber-300 border-2 border-stone-900 rounded-full px-3 -mt-1 relative">{haggle.customer.name}</p>
         </div>
       </div>
@@ -895,6 +918,21 @@ function HaggleView({ level, haggle, offer, setOffer, cash, busy, onInspect, onO
         )}
       </div>
     </section>
+  );
+}
+
+// Their patience drains with every offer you make (never while you're reading).
+function PatienceBar({ left, total }: { left: number; total: number }) {
+  const f = total ? left / total : 0;
+  return (
+    <div className="relative flex-1 flex items-center gap-2" role="meter" aria-label="Customer patience" aria-valuenow={left} aria-valuemin={0} aria-valuemax={total}>
+      <div className="relative flex-1 h-5 rounded-full border-[3px] border-stone-900 bg-stone-800 overflow-hidden">
+        <div className="absolute inset-0 origin-left transition-transform duration-700" style={{ transform: `scaleX(${f})`, background: f > 0.6 ? "#84cc16" : f > 0.3 ? "#f59e0b" : "#ef4444" }} />
+        {Array.from({ length: Math.max(0, total - 1) }, (_, i) => <span key={i} className="absolute inset-y-0 w-[3px] bg-stone-900/60" style={{ left: `${((i + 1) / total) * 100}%` }} />)}
+        <span className="absolute inset-0 flex items-center justify-center text-[11px] font-black text-white drop-shadow-[0_1px_0_#000]">{left > 1 ? `${left} offers left` : left === 1 ? "LAST OFFER!" : "OUT OF PATIENCE"}</span>
+      </div>
+      <span key={left} className={`text-3xl leading-none animate-pop ${left <= 1 ? "animate-shake" : ""}`}>{moodFace(left, total)}</span>
+    </div>
   );
 }
 

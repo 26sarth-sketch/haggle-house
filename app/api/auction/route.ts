@@ -2,6 +2,8 @@
 // mode "start": one container. The Auctioneer agent (or the fallback formula) sets each rival's secret max bid,
 //               then the rivals open with a short bidding war.
 // mode "bid":   the player bids; rivals answer instantly using their secret max (no AI wait).
+//               Vinnie may bluff (bid more than he can afford) and big jumps rattle the nervous rivals.
+// mode "read":  the "Read the room" power-up: a vague read on each rival, never the numbers.
 // mode "settle": the hammer falls; the winner gets the crate and it is opened.
 import { RIVALS, rivalsForDay, bidStep, clampRivalMax, fallbackRivalMax, generateLot, openingBid, type LotTruth } from "@/lib/game/auction";
 import { containersForDay, type ContainerKey } from "@/lib/game/containers";
@@ -22,6 +24,11 @@ interface AuctionState {
   done: boolean;
   reasoning: string;
   rivals?: string[]; // keys of today's three rivals
+  bluff?: string; // the rival who has bluffed on this container (once per container)
+  called?: boolean; // the player raised after the bluff, so the bluffer must fold
+  sniped?: boolean; // Tiffany has used her last-second bid
+  rattled?: boolean; // a big jump has already shaken the nervous rivals
+  read?: boolean; // "Read the room" used on this container
   flashes?: number; // flashlight uses so far (1 free, +1 with the Extra Flashlight power-up)
 }
 
@@ -42,8 +49,9 @@ const SHOUTS: Record<string, string[]> = {
   cordelia: ["Is that all, peasant?", "Adorable.", "Pocket change, darling.", "Try harder."],
 };
 const FOLDS: Record<string, string> = {
-  rose: "Ugh! Fine!", vinnie: "Eh… I was bluffing.", hank: "Too rich for me.", tiffany: "Not worth it.", cordelia: "Keep your junk.",
+  rose: "Ugh! Fine!", vinnie: "Eh, not my kinda junk.", hank: "Too rich for me.", tiffany: "Not worth it.", cordelia: "Keep your junk.",
 };
+const RATTLED: Record<string, string> = { hank: "Whoa, easy there!", vinnie: "Uh… big spender, huh?" };
 const todays = (state: AuctionState) => (state.rivals ? RIVALS.filter((r) => state.rivals!.includes(r.key)) : RIVALS.slice(0, 3));
 const pickLine = (arr: string[], n: number) => arr[n % arr.length];
 
@@ -82,7 +90,8 @@ export async function POST(req: Request) {
     const opening = openingBid(lot.total);
     // A rival who can afford it opens the bidding, then the rivals fight it up a little
     // (each only while they still have plenty of room under their secret max).
-    const opener = rivals.find((r) => maxes[r.key] >= opening)?.key ?? rivals[0].key;
+    // Tiffany keeps quiet early on; she only opens if nobody else can.
+    const opener = [...rivals].sort((a, b) => Number(a.key === "tiffany") - Number(b.key === "tiffany")).find((r) => maxes[r.key] >= opening)?.key ?? rivals[0].key;
     const war: { key: string; bid: number; line: string }[] = [{ key: opener, bid: opening, line: pickLine(SHOUTS[opener], 0) }];
     let high = opening, by = opener;
     // Kept short on purpose (opener + one answer): the player should be bidding within seconds.
@@ -119,15 +128,37 @@ export async function POST(req: Request) {
   if (mode === "bid") {
     const amount = Math.round(Number(body.amount));
     if (!Number.isFinite(amount) || amount < state.high + 10 || amount > 100000) return Response.json({ error: "Bid must beat the current high bid" }, { status: 400 });
+    const before = state.high;
     state.high = amount;
     state.highBy = "player";
     state.bids += 1;
+    // A big jump (4 steps or more) rattles the nervous rivals, once per container: they'll stop a little sooner.
+    let rattled: { key: string; line: string }[] = [];
+    if (!state.rattled && amount - before >= bidStep(before) * 4) {
+      state.rattled = true;
+      rattled = todays(state).filter((r) => RATTLED[r.key] && state.maxes[r.key] > before).map((r) => ({ key: r.key, line: RATTLED[r.key] }));
+      for (const r of rattled) state.maxes[r.key] = Math.round((state.maxes[r.key] * 0.92) / 10) * 10;
+    }
     // Rivals who can still afford to beat it may jump in (the boldest first).
     const next = amount + bidStep(amount);
-    const willing = todays(state).filter((r) => state.maxes[r.key] >= next).sort((a, b) => state.maxes[b.key] - state.maxes[a.key]);
-    const folded = todays(state).filter((r) => state.maxes[r.key] < next && state.maxes[r.key] >= amount - bidStep(amount) * 2).map((r) => ({ key: r.key, line: FOLDS[r.key] }));
+    // Tiffany waits: until she has sniped, she never answers straight away (see "settle").
+    const willing = todays(state).filter((r) => state.maxes[r.key] >= next && (r.key !== "tiffany" || state.sniped)).sort((a, b) => state.maxes[b.key] - state.maxes[a.key]);
+    // Vinnie's bluff: nobody else is left and he can't really afford it, but he bids anyway. Raise again and he folds.
+    const vinnie = todays(state).find((r) => r.key === "vinnie");
+    const bluffing = !willing.length && !!vinnie && !state.bluff && state.maxes.vinnie < next && next <= state.maxes.vinnie * 1.3 && Math.random() < 0.6;
+    const calledNow = !!state.bluff && !state.called;
+    if (calledNow) state.called = true;
+    const folded = todays(state)
+      .filter((r) => !(bluffing && r.key === "vinnie"))
+      .filter((r) => (calledNow && r.key === state.bluff) || (state.maxes[r.key] < next && state.maxes[r.key] >= before - bidStep(before)))
+      .map((r) => ({ key: r.key, line: calledNow && r.key === state.bluff ? "Eh… I was bluffing." : FOLDS[r.key] }));
     let rival: { key: string; bid: number; line: string } | null = null;
-    if (willing.length) {
+    if (bluffing) {
+      state.bluff = "vinnie";
+      state.high = next;
+      state.highBy = "vinnie";
+      rival = { key: "vinnie", bid: next, line: pickLine(SHOUTS.vinnie, state.bids) };
+    } else if (willing.length) {
       const r = willing[state.bids % willing.length === 0 ? 0 : Math.min(willing.length - 1, state.bids % 2)];
       const jump = r.key === "rose" ? bidStep(amount) * 2 : bidStep(amount); // Rose jumps big
       const bid = Math.min(state.maxes[r.key], amount + jump);
@@ -135,7 +166,19 @@ export async function POST(req: Request) {
       state.highBy = r.key;
       rival = { key: r.key, bid, line: pickLine(SHOUTS[r.key], state.bids) };
     }
-    return Response.json({ high: state.high, highBy: state.highBy, step: bidStep(state.high), rival, folded, stateToken: seal(state) });
+    return Response.json({ high: state.high, highBy: state.highBy, step: bidStep(state.high), rival, folded, rattled, stateToken: seal(state) });
+  }
+
+  if (mode === "read") {
+    if (state.read) return Response.json({ error: "You've already read this room" }, { status: 400 });
+    state.read = true;
+    const reads = Object.fromEntries(todays(state).map((r) => {
+      const max = state.maxes[r.key];
+      const left = (max - state.high) / Math.max(1, max);
+      const read = state.bluff === r.key && state.highBy === r.key ? "bluffing" : left <= 0 ? "out" : left < 0.15 ? "nearly" : left < 0.45 ? "some" : "deep";
+      return [r.key, read];
+    }));
+    return Response.json({ reads, stateToken: seal(state) });
   }
 
   if (mode === "flash") {
@@ -151,6 +194,17 @@ export async function POST(req: Request) {
   }
 
   if (mode === "settle") {
+    // Tiffany the sniper: you're winning and the hammer is falling… then she pounces (once per container).
+    // This lives on the server so it can't be skipped.
+    if (state.highBy === "player" && !state.sniped && todays(state).some((r) => r.key === "tiffany")) {
+      const next = state.high + bidStep(state.high);
+      if (state.maxes.tiffany >= next) {
+        state.sniped = true;
+        state.high = next;
+        state.highBy = "tiffany";
+        return Response.json({ snipe: { key: "tiffany", bid: next, line: pickLine(SHOUTS.tiffany, state.bids) }, step: bidStep(next), stateToken: seal(state) });
+      }
+    }
     state.done = true;
     // If a rival holds the bid when the hammer falls, the other rivals don't give up quietly:
     // they bid it up until only the one with the deepest pocket is left.

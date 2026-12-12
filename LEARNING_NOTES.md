@@ -264,3 +264,23 @@ What changed, in the order you see it:
 
 Viva line: "The screens are presentation only. Every number (prices, item values, who wins) still comes from the server agents, so the UI can't be used to cheat."
 Note: the layout was inspired by the auction-game genre, but every character, name and piece of art is our own.
+
+## Phase 1: pacing (12 Dec 2026)
+- **One queue controls the rhythm** (`lib/pacing.ts`). Every rival pause, speech bubble and price change is a "beat", played one at a time. The clock only restarts when the queue is empty, so nobody talks over anybody and you never lose time while reading.
+- **Personality in the timing:** Rose thinks for 1.2-1.6 seconds, Hank for 1.9-2.5. A speed setting (Chill / Normal / Fast) scales everything.
+- **New rivals:** Rose, Vinnie, Hank, Tiffany and Cordelia; 3 turn up each day. The Auctioneer agent's tool is built for that day's three.
+- **Viva line:** "The speed setting only changes how fast the story is told. The server decides every bid, so playing on Fast or Chill gives no advantage in the rules."
+
+## 3D storage room (12 Dec 2026)
+- The room is one SVG drawing with perspective (slanted walls, floor lines running to the back), not a 3D engine. It looks 3D but loads instantly on a phone.
+
+## Phase 2: fun bidding (12 Dec 2026)
+- **Tiffany's snipe** lives on the server, in the "settle" step. When the clock runs out and you're winning, the server checks whether she can afford one more bid. If so, the auction is back on. It's on the server so nobody can skip it by editing the page.
+- **Vinnie's bluff:** if nobody else can beat you and the next price is just above his limit, he bids anyway about 6 times in 10. Raise again and he folds. Walk away and he's stuck overpaying.
+- **Big bids:** hold BID to charge. A jump of 4 steps or more lowers Hank's and Vinnie's secret limits by 8%, once per container.
+- **Read room** (power-up): the server turns each secret limit into a vague label (nearly out, some left, deep pockets, bluffing). The real numbers are never sent.
+- **Hype meter:** fills with each bid; past half, the screen edges glow and a heartbeat plays.
+- **Opening crates:** each item glows in its rarity colour and the profit counts up. If a rival wins, you see what you missed.
+- **Combo:** good deals in a row multiply bonus points: x1, x1.5, x2, then x3 at five. One bad deal resets it.
+- **Haggle duel:** patience is a bar that drains with each offer (never with time), and offers slide in like a chat.
+- **Viva line:** "The AI sets each rival's limit; simple server rules turn that limit into behaviour like bluffing and sniping. That keeps bids instant and fair while the rivals still feel different."

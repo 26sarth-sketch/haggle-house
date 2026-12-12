@@ -7,7 +7,7 @@ export default function SpeechBubble({ amount, text, thinking, name, tone = "whi
 }) {
   const bg = tone === "you" ? "bg-lime-200" : "bg-white";
   return (
-    <div role="status" aria-live="polite" className={`relative rounded-2xl ${bg} border-[3px] border-stone-900 px-2.5 py-1 text-stone-900 shadow-[0_3px_0_#1c1917] max-w-[180px]`}>
+    <div role="status" aria-live="polite" className={`relative rounded-2xl ${bg} border-[3px] border-stone-900 px-2.5 py-1 text-stone-900 shadow-[0_3px_0_#1c1917] w-max max-w-[180px]`}>
       {thinking ? (
         <div className="flex items-center gap-1.5 py-0.5">
           <span className="text-[13px] font-black whitespace-nowrap">{name} is thinking</span>
