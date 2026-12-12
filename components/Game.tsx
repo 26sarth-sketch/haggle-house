@@ -6,6 +6,12 @@ import { ItemArt } from "./Art";
 import { LuckyWheel, PowerBar, POWER_INFO, START_POWERS, randomPower, type PowerKey, type Powers, type Prize } from "./Powers";
 import Face, { type Mood } from "./Face";
 import Auction, { type LotResult } from "./Auction";
+import Tutorial from "./Tutorial";
+import DailyResult, { dailyShare } from "./DailyResult";
+import ShareCard, { type ShareData } from "./ui/ShareCard";
+import { Overlay, Panel } from "./ui/Popup";
+import { DEFAULT_LOOK, LookContext, StylePicker, loadLook, saveLook, styleOf, unlockedBetween, type Look } from "./Cosmetics";
+import { addRun, dailyNumber, loadBoard, loadDaily, saveDaily, untilNextDaily, type DailyOutcome, type DailySave, type Run } from "@/lib/progress";
 import YardScene from "./ui/YardScene";
 import ShopInterior from "./ui/ShopInterior";
 import { ShopFront } from "./Scenes";
@@ -51,13 +57,18 @@ interface Haggle {
   outcome?: "deal" | "walk";
   xray?: boolean; // X-Ray result: true = fake
   charmed?: boolean;
+  brag?: ShareData; // a share card, earned by a huge sale
 }
 
-type Screen = "welcome" | "loading" | "dayIntro" | "auction" | "shop" | "dayEnd" | "gameOver";
+type Screen = "tutorial" | "daily" | "dailyResult" | "welcome" | "loading" | "dayIntro" | "auction" | "shop" | "dayEnd" | "gameOver";
 
 const START_CASH = 5000;
 const MAX_STRIKES = 3;
 const FAKE_SPOTTED_BONUS = 150;
+const BIG_SALE = 800; // profit on one sale that earns a share card
+const DAILY_CASH = 8000;
+const DAILY_XP = 100;
+const DAILY_POWERS: Powers = { xray: 0, charm: 0, flash: 1, freeze: 1, read: 1 };
 const QUICK_DEAL_BONUS = 50;
 const round10 = (n: number) => Math.max(10, Math.round(n / 10) * 10);
 const fmt = (n: number) => Math.round(n).toLocaleString("en-IN");
@@ -109,6 +120,13 @@ export default function Game() {
   const [comboPop, setComboPop] = useState<{ id: number; text: string; mult: number } | null>(null);
   const [streakPop, setStreakPop] = useState<string | null>(null);
   const [speed, setSpeedState] = useState<Speed>(DEFAULT_SPEED);
+  const [look, setLook] = useState<Look>(DEFAULT_LOOK);
+  const [board, setBoard] = useState<Run[]>([]);
+  const [daily, setDaily] = useState<DailySave>({ last: null, streak: 0, best: 0 });
+  const [dailyXp, setDailyXp] = useState(0);
+  const [share, setShare] = useState<ShareData | null>(null);
+  const [menu, setMenu] = useState<"board" | "styles" | null>(null);
+  const afterTutorial = useRef<"play" | "home">("home");
   function setSpeed(s: Speed) { saveSpeed(s); setSpeedState(s); }
 
   // Saved progress lives in localStorage, which only exists after the page loads in the browser.
@@ -121,6 +139,7 @@ export default function Game() {
     setMutedState(loadMuted()); setMusicState(loadMusic());
     setSpeedState(loadSpeed());
     setXp(Number(localStorage.getItem("hh_xp") || 0));
+    setLook(loadLook()); setBoard(loadBoard()); setDaily(loadDaily());
   }, []);
 
   const profit = cash - startCash;
@@ -160,6 +179,33 @@ export default function Game() {
   function remember(rec: HaggleRecord) {
     historyRef.current = [...historyRef.current, rec].slice(-30);
     localStorage.setItem("hh_history", JSON.stringify(historyRef.current));
+  }
+
+  // ---------- Tutorial, daily crate and styles ----------
+  function openTutorial(then: "play" | "home") { afterTutorial.current = then; setScreen("tutorial"); window.scrollTo(0, 0); }
+  function tutorialDone() {
+    localStorage.setItem("hh_tutorial", "1");
+    if (afterTutorial.current === "play") startGame(); else setScreen("welcome");
+  }
+  function pressStart() {
+    sfx.register();
+    if (localStorage.getItem("hh_tutorial")) startGame(); else openTutorial("play"); // first time here: learn by doing
+  }
+  function openDaily() {
+    sfx.gavel();
+    window.scrollTo(0, 0);
+    if (daily.last?.num === dailyNumber()) { setDailyXp(0); setScreen("dailyResult"); return; }
+    setSessionId(crypto.randomUUID());
+    setPowers(DAILY_POWERS); // the same tools for everyone
+    setScreen("daily");
+  }
+  // Saved the moment the hammer falls, so a refresh can't buy a second try.
+  function onDaily(o: DailyOutcome) {
+    const first = loadDaily().last?.num !== o.num;
+    setDaily(saveDaily(o));
+    const earned = first ? DAILY_XP + (o.score > 0 ? Math.min(200, Math.round(o.score / 10)) : 0) : 0;
+    setDailyXp(earned);
+    if (earned) { setXp(xp + earned); localStorage.setItem("hh_xp", String(xp + earned)); }
   }
 
   // ---------- Starting a game and a day ----------
@@ -250,6 +296,7 @@ export default function Game() {
       }
     }
   }
+  const latest = useRef<{ nextCustomer: () => void; finishGame: (won: boolean, cash: number) => void }>({ nextCustomer: () => {}, finishGame: () => {} });
   const cashRefValue = useRef(cash);
   cashRefValue.current = cash;
   const cashRef = () => cashRefValue.current;
@@ -383,7 +430,7 @@ export default function Game() {
           setShake(true); setTimeout(() => setShake(false), 600);
           sfx.buzzer(); buzz("bad");
           flash(`💔 Strike ${ns}!`, "bad");
-          if (ns >= MAX_STRIKES) setTimeout(() => finishGame(false, newCash), 1200);
+          if (ns >= MAX_STRIKES) setTimeout(() => latest.current.finishGame(false, newCash), 1200);
         } else {
           sfx.register();
           if (quick) flash(`⚡ +${quick} quick deal`, "good");
@@ -396,6 +443,11 @@ export default function Game() {
         record("deal");
         goodDeal(gain > 0);
         flash(`💰 Sold! ${gain >= 0 ? "+" : ""}${fmt(gain)} profit`, gain >= 0 ? "good" : "bad");
+        if (gain >= BIG_SALE) setHaggle((h) => h && { ...h, brag: {
+          kicker: "What a sale!", headline: `+${fmt(gain)}`, good: true, player, caption: `Bought for ${fmt(haggle.shelfItem!.paid)}, sold for ${fmt(res.price)}`,
+          item: { emoji: haggle.item.emoji, name: haggle.item.name, value: haggle.shelfItem!.trueValue },
+          text: `I sold ${/^[aeiou]/i.test(haggle.item.name) ? "an" : "a"} ${haggle.item.name} for ${fmt(res.price)} and made ${fmt(gain)} profit! 🤝\nPlay Haggle House: ${window.location.origin}`,
+        } });
       }
     } catch (e) {
       flash(e instanceof Error ? e.message : "Something went wrong", "bad");
@@ -429,7 +481,8 @@ export default function Game() {
         setBusy(false);
       }
     }
-    nextCustomer();
+    // Wait for the bonus above to be counted, or the last customer's would miss the final score.
+    setTimeout(() => latest.current.nextCustomer(), 0);
   }
 
   // ---------- Ending a day and the game ----------
@@ -456,6 +509,7 @@ export default function Game() {
     localStorage.setItem("hh_xp", String(xp + gained));
     setWon(didWin);
     setFinalScore(s);
+    setBoard(addRun({ name: player, score: s, won: didWin, day, at: Date.now() }));
     if (s > best) { localStorage.setItem("hh_best", String(s)); setBest(s); }
     setScreen("gameOver");
     (didWin ? sfx.win : sfx.lose)();
@@ -465,14 +519,29 @@ export default function Game() {
     }).catch(() => {});
   }
 
+  // Delayed calls go through here, so they always use the newest score and stats.
+  useEffect(() => { latest.current = { nextCustomer, finishGame }; });
+
   // ---------- Rendering ----------
   // Day 1 is bright, day 2 is sunset, day 3 is night. Each day also gets later after the auction.
-  const time = screen === "welcome" || screen === "loading" ? 0 : screen === "gameOver" ? 4 : Math.min(4, (day - 1) * 2 + (screen === "shop" || screen === "dayEnd" ? 1 : 0));
+  const time = screen === "welcome" || screen === "loading" || screen === "tutorial" ? 0 : screen === "daily" || screen === "dailyResult" ? 1 : screen === "gameOver" ? 4 : Math.min(4, (day - 1) * 2 + (screen === "shop" || screen === "dayEnd" ? 1 : 0));
   return (
+    <LookContext.Provider value={look}>
     <main className="relative min-h-dvh text-amber-50 flex justify-center overflow-x-clip">
       <div className="fixed inset-0 -z-0 pointer-events-none"><YardScene time={time} /></div>
-      <div className={`relative w-full max-w-md ${screen === "auction" || screen === "shop" ? "wide:max-w-4xl" : ""} px-3 py-4 wide:py-2 flex flex-col gap-3 wide:gap-2 ${shake ? "animate-shake" : ""}`}>
-        {screen === "welcome" && <Welcome xp={xp} player={player} setPlayer={setPlayer} best={best} onStart={() => { sfx.register(); startGame(); }} error={errorMsg} muted={muted} onMute={toggleMute} music={music} onMusic={toggleMusic} speed={speed} onSpeed={setSpeed} />}
+      <div className={`relative w-full max-w-md ${["auction", "shop", "daily", "tutorial"].includes(screen) ? "wide:max-w-4xl" : ""} px-3 py-4 wide:py-2 flex flex-col gap-3 wide:gap-2 ${shake ? "animate-shake" : ""}`}>
+        {screen === "welcome" && <Welcome xp={xp} player={player} setPlayer={setPlayer} best={best} look={look} daily={daily} onStart={pressStart} onDaily={openDaily} onTutorial={() => { sfx.tap(); openTutorial("home"); }} onMenu={(m) => { sfx.tap(); setMenu(m); }} error={errorMsg} muted={muted} onMute={toggleMute} music={music} onMusic={toggleMusic} speed={speed} onSpeed={setSpeed} />}
+
+        {screen === "tutorial" && <Tutorial onDone={tutorialDone} doneLabel="🔑 Got it!" />}
+
+        {screen === "daily" && (
+          <Auction
+            day={2} seed="daily" sessionId={sessionId} player={player} history={[]} cash={DAILY_CASH} demo={false}
+            renderThinking={() => null} onLot={() => {}} onDone={() => setScreen(loadDaily().last?.num === dailyNumber() ? "dailyResult" : "welcome")}
+            powers={powers} spendPower={spendPower} speed={speed} onSpeed={setSpeed} onShare={setShare} daily onDaily={onDaily}
+          />
+        )}
+        {screen === "dailyResult" && daily.last && <DailyResult save={daily} xp={dailyXp} onShare={() => { sfx.tap(); setShare(dailyShare(daily, player)); }} onHome={() => { sfx.tap(); setScreen("welcome"); }} />}
 
         {screen === "loading" && (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 py-24">
@@ -522,7 +591,7 @@ export default function Game() {
               renderThinking={(title, info) => <ThinkingPanel title={title} info={info} open={showThinking} setOpen={setShowThinking} />}
               onLot={onLot} onDone={onAuctionDone}
               powers={powers} spendPower={spendPower}
-              speed={speed} onSpeed={setSpeed}
+              speed={speed} onSpeed={setSpeed} onShare={setShare}
             />
           </>
         )}
@@ -542,7 +611,7 @@ export default function Game() {
 
             {haggle ? (
               <>
-                <HaggleView level={shopLevel} time={time} haggle={haggle} offer={offer} setOffer={setOffer} cash={cash} busy={busy} onInspect={inspect} onOffer={makeOffer} onPass={passCustomer} />
+                <HaggleView level={shopLevel} time={time} haggle={haggle} offer={offer} setOffer={setOffer} cash={cash} busy={busy} onInspect={inspect} onOffer={makeOffer} onPass={passCustomer} onShare={setShare} />
                 {!haggle.done && (
                   <PowerBar powers={powers} where="shop" onUse={usePower} disabled={busy}
                     used={{ xray: haggle.customer.role !== "seller" || haggle.xray !== undefined, charm: !!haggle.charmed }} />
@@ -574,10 +643,14 @@ export default function Game() {
         )}
 
         {screen === "gameOver" && (
-          <GameOver won={won} score={finalScore} best={best} stats={stats} strikes={strikes} xpGain={xpGain} player={player} sessionId={sessionId} onReplay={startGame} onHome={() => setScreen("welcome")} />
+          <GameOver won={won} score={finalScore} best={best} stats={stats} strikes={strikes} xpGain={xpGain} player={player} sessionId={sessionId} day={day} board={board} onShare={setShare} onReplay={startGame} onHome={() => setScreen("welcome")} />
         )}
 
         {reveal && <RevealStamp reveal={reveal} onClose={() => setReveal(null)} />}
+
+        {menu === "styles" && <Overlay><Panel title="🎨 My style"><StylePicker xp={xp} look={look} onPick={(slot, id) => setLook((old) => { const l = { ...old, [slot]: id }; saveLook(l); return l; })} /></Panel><button className="btn-go mt-3" onClick={() => { sfx.tap(); setMenu(null); }}>Done</button></Overlay>}
+        {menu === "board" && <Overlay><Panel title="🏆 Top runs"><Board board={board} /></Panel><button className="btn-go mt-3" onClick={() => { sfx.tap(); setMenu(null); }}>Close</button></Overlay>}
+        {share && <ShareCard data={share} onClose={() => setShare(null)} />}
 
         {toast && !reveal && (
           <div className={`fixed left-1/2 -translate-x-1/2 top-20 w-max max-w-[92vw] text-center z-[70] rounded-full px-5 py-3 text-base font-black shadow-xl animate-pop ${toast.tone === "good" ? "bg-emerald-400 text-emerald-950" : toast.tone === "bad" ? "bg-rose-500 text-white" : "bg-amber-200 text-stone-900"}`}>
@@ -586,6 +659,7 @@ export default function Game() {
         )}
       </div>
     </main>
+    </LookContext.Provider>
   );
 }
 
@@ -705,20 +779,12 @@ function CustomerQueue({ customers, idx }: { customers: PublicCustomer[]; idx: n
   );
 }
 
-function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute, music, onMusic, speed, onSpeed }: { xp: number; player: string; setPlayer: (s: string) => void; best: number; onStart: () => void; error: string; muted: boolean; onMute: () => void; music: boolean; onMusic: () => void; speed: Speed; onSpeed: (s: Speed) => void }) {
-  const rules = [
-    { icon: "🔨", title: "Outbid" },
-    { icon: "🔍", title: "Inspect" },
-    { icon: "🤝", title: "Haggle" },
-    { icon: "🕵️", title: "Spot fakes" },
-    { icon: "❤️", title: "3 lives" },
-    { icon: "👑", title: "Level up" },
-  ];
+function Welcome({ xp, player, setPlayer, best, look, daily, onStart, onDaily, onTutorial, onMenu, error, muted, onMute, music, onMusic, speed, onSpeed }: { xp: number; player: string; setPlayer: (s: string) => void; best: number; look: Look; daily: DailySave; onStart: () => void; onDaily: () => void; onTutorial: () => void; onMenu: (m: "board" | "styles") => void; error: string; muted: boolean; onMute: () => void; music: boolean; onMusic: () => void; speed: Speed; onSpeed: (s: Speed) => void }) {
   return (
     <div className="flex flex-col gap-4 py-1 animate-pop">
       <div className="relative rounded-3xl overflow-hidden border-[3px] border-stone-900" style={{ boxShadow: "0 6px 0 rgba(0,0,0,0.5)" }}>
         <div className="relative">
-          <ShopFront />
+          <ShopFront awning={styleOf(look, "awning").value} />
           <div className="absolute bottom-1 inset-x-0 flex justify-center items-end -space-x-3">
             {["rose", "vinnie", "hank", "tiffany", "cordelia"].map((k, i) => <Face key={k} k={k} mood="neutral" size={i === 2 ? 84 : 66} className="drop-shadow-[0_6px_6px_rgba(0,0,0,0.6)]" />)}
           </div>
@@ -731,22 +797,36 @@ function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute, m
       <div className="text-center -mt-1">
         <h1 className="game-title text-5xl -rotate-2">Haggle House</h1>
         <p className="on-scene font-display !font-normal text-xl mt-1 tracking-wide">Buy low · Sell high · Don&apos;t get conned!</p>
+        <p className="on-scene text-sm">Survive 3 days in profit to save the shop</p>
       </div>
 
+      <input className="panel bg-[#fff6e5] px-4 py-3 text-stone-900 text-lg text-center font-display placeholder:text-stone-400" placeholder="✏️ Your name" value={player === "Shop owner" ? "" : player} maxLength={24} onChange={(e) => setPlayer(e.target.value)} aria-label="Your name" />
+      {error && <p className="text-rose-300 text-sm text-center">{error}</p>}
+      <button className="btn-primary" onClick={onStart}>🔑 Open the shop</button>
+      {best > 0 && <p className="on-scene text-center font-display !font-normal text-lg -my-1">🏆 Best: {fmt(best)}</p>}
+      <DailyCard daily={daily} onOpen={onDaily} />
       <div className="grid grid-cols-3 gap-2">
-        {rules.map((r, i) => (
-          <div key={r.title} className={`panel bg-gradient-to-b from-[#fff6e5] to-[#f1dfba] text-stone-900 py-2 text-center ${i % 2 ? "rotate-1" : "-rotate-1"}`}>
-            <div className="text-3xl drop-shadow">{r.icon}</div>
-            <div className="font-display text-sm mt-0.5">{r.title}</div>
-          </div>
+        {([["🎓", "How to play", onTutorial], ["🏆", "Top runs", () => onMenu("board")], ["🎨", "My style", () => onMenu("styles")]] as const).map(([icon, label, go]) => (
+          <button key={label} onClick={go} className="panel bg-gradient-to-b from-[#fff6e5] to-[#f1dfba] text-stone-900 py-2 text-center transition active:translate-y-1">
+            <span className="block text-3xl leading-tight">{icon}</span>
+            <span className="block font-display text-sm">{label}</span>
+          </button>
         ))}
       </div>
 
-      <div className="panel bg-gradient-to-b from-amber-800 to-amber-900 p-3 pb-2">
-        <DayTrack current={1} />
-        <p className="on-scene text-center font-display !font-normal text-lg mt-2 tracking-wide">🏆 Survive 3 days in profit</p>
+      <ShopLevelCard xp={xp} />
+      <div className="panel bg-gradient-to-b from-amber-800 to-amber-900 p-2">
+        <p className="text-center text-[12px] font-black uppercase tracking-widest text-amber-300 mb-1.5">Game speed</p>
+        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Game speed">
+          {SPEED_ORDER.map((s) => (
+            <button key={s} role="radio" aria-checked={speed === s} onClick={() => { sfx.tap(); onSpeed(s); }}
+              className={`rounded-xl border-2 border-stone-900 py-1.5 font-display text-sm transition ${speed === s ? "bg-amber-300 text-stone-900 scale-105 shadow-[0_3px_0_#1d1238]" : "bg-stone-800 text-amber-100"}`}>
+              {SPEEDS[s].icon} {SPEEDS[s].label}
+            </button>
+          ))}
+        </div>
+        <p className="text-center text-[12px] text-amber-100/80 mt-1">{speed === "chill" ? "Relaxed: more time to read and decide." : speed === "fast" ? "Quick auctions for pros." : "The standard pace."}</p>
       </div>
-
       <details className="panel bg-amber-900 px-3 py-2 text-sm text-amber-100">
         <summary className="font-semibold cursor-pointer">📜 Story and full rules</summary>
         <div className="mt-2 space-y-1.5 text-amber-100/90 text-[13px] leading-snug">
@@ -763,24 +843,6 @@ function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute, m
           <p>👑 Every game earns XP that levels up your shop and gives you more starting cash.</p>
         </div>
       </details>
-
-      <ShopLevelCard xp={xp} />
-      <div className="panel bg-gradient-to-b from-amber-800 to-amber-900 p-2">
-        <p className="text-center text-[12px] font-black uppercase tracking-widest text-amber-300 mb-1.5">Game speed</p>
-        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Game speed">
-          {SPEED_ORDER.map((s) => (
-            <button key={s} role="radio" aria-checked={speed === s} onClick={() => { sfx.tap(); onSpeed(s); }}
-              className={`rounded-xl border-2 border-stone-900 py-1.5 font-display text-sm transition ${speed === s ? "bg-amber-300 text-stone-900 scale-105 shadow-[0_3px_0_#1d1238]" : "bg-stone-800 text-amber-100"}`}>
-              {SPEEDS[s].icon} {SPEEDS[s].label}
-            </button>
-          ))}
-        </div>
-        <p className="text-center text-[12px] text-amber-100/80 mt-1">{speed === "chill" ? "Relaxed: more time to read and decide." : speed === "fast" ? "Quick auctions for pros." : "The standard pace."}</p>
-      </div>
-      <input className="panel bg-[#fff6e5] px-4 py-3 text-stone-900 text-lg text-center font-display placeholder:text-stone-400" placeholder="✏️ Your name" value={player} maxLength={24} onChange={(e) => setPlayer(e.target.value)} aria-label="Your name" />
-      {error && <p className="text-rose-300 text-sm text-center">{error}</p>}
-      <button className="btn-primary" onClick={onStart}>🔑 Open the shop</button>
-      {best > 0 && <p className="on-scene text-center font-display !font-normal text-lg">🏆 Best: {fmt(best)}</p>}
       <p className="on-scene text-center text-[13px]">Pretend coins only. No real money.</p>
     </div>
   );
@@ -801,9 +863,9 @@ function ComboBadge({ streak, pop }: { streak: number; pop: { id: number; text: 
   );
 }
 
-function HaggleView({ level, time, haggle, offer, setOffer, cash, busy, onInspect, onOffer, onPass }: {
+function HaggleView({ level, time, haggle, offer, setOffer, cash, busy, onInspect, onOffer, onPass, onShare }: {
   level: ShopLevel; time: number; haggle: Haggle; offer: number; setOffer: (n: number) => void; cash: number; busy: boolean;
-  onInspect: () => void; onOffer: () => void; onPass: () => void;
+  onInspect: () => void; onOffer: () => void; onPass: () => void; onShare: (d: ShareData) => void;
 }) {
   const isSeller = haggle.customer.role === "seller";
   const patienceLeft = Math.max(0, haggle.customer.patience - haggle.round);
@@ -911,7 +973,10 @@ function HaggleView({ level, time, haggle, offer, setOffer, cash, busy, onInspec
             </div>
           </>
         ) : (
-          <button className="btn-primary" onClick={onPass}>👋 Next customer</button>
+          <div className="flex flex-col gap-2">
+            {haggle.brag && <button className="btn-go" onClick={() => { sfx.tap(); onShare(haggle.brag!); }}>📸 Share this sale</button>}
+            <button className="btn-primary" onClick={onPass}>👋 Next customer</button>
+          </div>
         )}
 
         <button className="text-[13px] on-scene underline mx-auto" onClick={() => setShowChat(!showChat)}>{showChat ? "Hide" : "Show"} full chat ({haggle.transcript.length})</button>
@@ -1018,10 +1083,10 @@ function Shelf({ shelf }: { shelf: ShelfItem[] }) {
   );
 }
 
-function GameOver({ won, score, best, stats, strikes, xpGain, player, sessionId, onReplay, onHome }: {
+function GameOver({ won, score, best, stats, strikes, xpGain, player, sessionId, day, board, onShare, onReplay, onHome }: {
   won: boolean; score: number; best: number; stats: { fakesBought: number; fakesSpotted: number; deals: number }; strikes: number;
   xpGain: { before: number; after: number; parts: XpBreakdown[] } | null;
-  player: string; sessionId: string; onReplay: () => void; onHome: () => void;
+  player: string; sessionId: string; day: number; board: Run[]; onShare: (d: ShareData) => void; onReplay: () => void; onHome: () => void;
 }) {
   const [rating, setRating] = useState(0);
   const [fun, setFun] = useState("");
@@ -1060,6 +1125,15 @@ function GameOver({ won, score, best, stats, strikes, xpGain, player, sessionId,
       <div className="grid grid-cols-2 gap-2">
         <button className="btn-primary" onClick={onReplay}>🔁 Play again</button>
         <button className="btn-primary" onClick={onHome}>🏠 Home</button>
+        <button className="btn-go col-span-2" onClick={() => { sfx.tap(); onShare({
+          kicker: won ? "I saved the shop!" : `Busted on day ${day}`, headline: fmt(score), good: won, icon: won ? "🏆" : strikes >= MAX_STRIKES ? "🚔" : "📉", player,
+          caption: `${stats.deals} deals · ${stats.fakesSpotted} fakes spotted`,
+          text: `${won ? "I saved the pawn shop" : `I went bust on day ${day}`} with a score of ${fmt(score)} in Haggle House! Can you beat me?\n${window.location.origin}`,
+        }); }}>📤 Share my run</button>
+      </div>
+      <div className="panel bg-gradient-to-b from-amber-800 to-amber-900 p-3">
+        <p className="font-display text-xl text-center mb-2">🏆 Top runs</p>
+        <Board board={board.slice(0, 5)} now />
       </div>
 
       <div className="rounded-2xl bg-[#f4ead5] text-stone-900 p-4 flex flex-col gap-2">
@@ -1079,6 +1153,50 @@ function GameOver({ won, score, best, stats, strikes, xpGain, player, sessionId,
         )}
       </div>
     </div>
+  );
+}
+
+// Today's daily crate on the home screen: play it, or see how you did.
+function DailyCard({ daily, onOpen }: { daily: DailySave; onOpen: () => void }) {
+  const [info, setInfo] = useState<{ num: number; left: string } | null>(null); // the clock only exists in the browser
+  useEffect(() => {
+    const tick = () => setInfo({ num: dailyNumber(), left: untilNextDaily() });
+    tick();
+    const t = setInterval(tick, 20_000);
+    return () => clearInterval(t);
+  }, []);
+  const done = !!info && daily.last?.num === info.num;
+  const live = daily.streak > 0 && !!info && !!daily.last && daily.last.num >= info.num - 1;
+  return (
+    <button onClick={onOpen} className={`panel text-left p-3 flex items-center gap-3 transition active:translate-y-1 ${done ? "bg-gradient-to-b from-amber-700 to-amber-900" : "bg-gradient-to-b from-rose-400 to-rose-600"} text-white`}>
+      <span className={`text-5xl leading-none ${done ? "" : "animate-bob"}`}>📅</span>
+      <span className="flex-1">
+        <span className="block font-display text-xl leading-tight drop-shadow-[0_2px_0_#1d1238]">Daily crate{info ? ` #${info.num}` : ""}</span>
+        <span className="block text-[14px] font-bold leading-snug">{done ? `Done! Next one in ${info.left}` : "One try. The same crate for everyone."}</span>
+      </span>
+      <span className="text-right">
+        {live && <span className="block font-display text-lg">🔥 {daily.streak}</span>}
+        <span className="inline-block rounded-lg border-2 border-stone-900 bg-yellow-300 text-stone-900 font-display text-sm px-2">{done ? "Result" : "PLAY"}</span>
+      </span>
+    </button>
+  );
+}
+
+// Your ten best runs on this phone. With `now`, the run you've just finished is highlighted.
+function Board({ board, now }: { board: Run[]; now?: boolean }) {
+  if (!board.length) return <p className="text-center font-bold text-sky-100 py-4">No runs yet. Finish a game to get on the board!</p>;
+  const latest = now ? Math.max(...board.map((r) => r.at)) : 0;
+  return (
+    <ol className="flex flex-col gap-1.5">
+      {board.map((r, i) => (
+        <li key={r.at} className={`flex items-center gap-2 rounded-xl border-[3px] border-stone-900 px-2 py-1 font-black ${r.at === latest ? "bg-yellow-300 text-stone-900" : "bg-stone-800 text-white"}`}>
+          <span className="font-display text-lg w-7 text-center">{i + 1}</span>
+          <span className="flex-1 min-w-0 truncate text-[15px]">{r.name}</span>
+          <span className="text-[13px] shrink-0">{r.won ? "🏆 Saved" : `💔 Day ${r.day}`}</span>
+          <span className="font-display text-lg shrink-0 w-16 text-right">{fmt(r.score)}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -1135,6 +1253,9 @@ function XpPanel({ gain }: { gain: { before: number; after: number; parts: XpBre
         <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all duration-1000 ease-out" style={{ width: `${Math.round(levelProgress(shownXp) * 100)}%` }} />
       </div>
       <p className="text-[12px] text-amber-200 mt-1 text-center">{next ? `${fmt(next.xp - shownXp)} XP to ${next.emoji} ${next.title}` : "Max level!"}</p>
+      {unlockedBetween(gain.before, gain.after).length > 0 && (
+        <p className="mt-2 rounded-xl border-[3px] border-stone-900 bg-lime-300 text-stone-900 px-2 py-1 text-center text-sm font-black">🎨 New style: {unlockedBetween(gain.before, gain.after).map((s) => s.name).join(", ")}</p>
+      )}
       {celebrate && (
         <button className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-6 animate-pop" onClick={() => setCelebrate(false)}>
           <div className="relative w-full max-w-xs rounded-3xl bg-gradient-to-b from-amber-300 to-amber-500 text-stone-900 p-6 text-center shadow-2xl">

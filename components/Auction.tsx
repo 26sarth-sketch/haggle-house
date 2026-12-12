@@ -16,6 +16,10 @@ import { motion, MotionConfig } from "motion/react";
 import PortraitCard, { type Act } from "./ui/PortraitCard";
 import ContainerDoor from "./ui/ContainerDoor";
 import { buzz } from "@/lib/haptics";
+import { Overlay, Panel } from "./ui/Popup";
+import { styleOf, useLook } from "./Cosmetics";
+import type { ShareData } from "./ui/ShareCard";
+import type { DailyMark, DailyOutcome } from "@/lib/progress";
 import AuctionTimer from "./ui/AuctionTimer";
 import HypeMeter from "./ui/HypeMeter";
 import BidButton, { QuickBids } from "./ui/BidButton";
@@ -29,7 +33,7 @@ export interface CrateItem { name: string; emoji: string; category: string; true
 export interface LotResult { won: boolean; price: number; kept: CrateItem[]; yardCash: number; profit: number }
 interface ThinkInfo { reasoning: string; trace: { tool: string; note: string }[]; source: "gemini" | "fallback"; model?: string; ms?: number; error?: string | null; hidden?: boolean }
 interface StartResp {
-  label: string; count: number; container: ContainerKey; lot: number; slots: Slot[]; rivals: RivalPublic[]; hype: string;
+  label: string; count: number; container: ContainerKey; lot: number; slots: Slot[]; rivals: RivalPublic[]; hype: string; daily?: number;
   war: { key: string; bid: number; line: string }[]; high: number; highBy: string; step: number; stateToken: string;
   ai: { source: "gemini" | "fallback"; model: string; ms: number; error: string | null; trace: { tool: string; note: string }[] };
 }
@@ -39,6 +43,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString("en-IN");
 const VAN_SPACE = 3; // items you can take to the shop each day
 const YARD_RATE = 0.7; // what the yard pays for everything else
 const LOTS = 3;
+const BIG_WIN = 1000; // profit on one container that earns a share card
 
 async function post<T>(body: unknown): Promise<T> {
   const res = await fetch("/api/auction", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -76,19 +81,23 @@ const TAUNTS: Record<string, string> = {
 };
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
-export default function Auction({ day, seed, sessionId, player, history, cash, demo, renderThinking, onLot, onDone, powers, spendPower, speed, onSpeed }: {
+export default function Auction({ day, seed, sessionId, player, history, cash, demo, renderThinking, onLot, onDone, powers, spendPower, speed, onSpeed, onShare, daily = false, onDaily }: {
   day: number; seed: string; sessionId: string; player: string; history: unknown[]; cash: number; demo: boolean;
   renderThinking: (title: string, info: ThinkInfo) => ReactNode;
   onLot: (r: LotResult) => void;
   onDone: () => void;
   powers: Powers; spendPower: (k: PowerKey) => boolean;
   speed: Speed; onSpeed: (s: Speed) => void;
+  onShare: (d: ShareData) => void;
+  daily?: boolean; onDaily?: (o: DailyOutcome) => void; // the daily challenge: one crate, same for everyone
 }) {
+  const lotCount = daily ? 1 : LOTS;
+  const marks = useRef<DailyMark[]>([]);
   const beats = useBeats(speed); // every rival pause, bubble and call plays through this one queue
-  const order = containersForDay(seed, day);
   const [lotNo, setLotNo] = useState(1);
   const [phase, setPhase] = useState<Phase>("loading");
   const [data, setData] = useState<StartResp | null>(null);
+  const order: ContainerKey[] = daily ? (data ? [data.container] : []) : containersForDay(seed, day);
   const [high, setHigh] = useState(0);
   const [highBy, setHighBy] = useState("");
   const [step, setStep] = useState(50);
@@ -136,7 +145,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   // Fetch a container (the next one loads in the background while you bid on this one).
   function fetchLot(n: number) {
     if (!lots.current[n]) {
-      lots.current[n] = post<StartResp>({ mode: "start", day, seed, history, player, sessionId, lot: n });
+      lots.current[n] = post<StartResp>({ mode: "start", day, seed, history, player, sessionId, lot: n, daily });
       lots.current[n].catch(() => { delete lots.current[n]; });
     }
     return lots.current[n];
@@ -151,7 +160,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     setDoor(100); setHigh(0); setHighBy(""); setBusy(false);
     try {
       const r = await fetchLot(n);
-      if (n < LOTS) fetchLot(n + 1).catch(() => {});
+      if (n < lotCount) fetchLot(n + 1).catch(() => {});
       tokenRef.current = r.stateToken;
       setData(r);
       setStep(r.step);
@@ -222,6 +231,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       if (r.snipe) {
         // Tiffany pounces as the hammer falls: the auction is back on.
         const sn = r.snipe;
+        marks.current.push("sniped");
         tokenRef.current = r.stateToken;
         beats.push(
           { kind: "do", run: () => { setCall("SOLD to… WAIT!"); say("Sold to, wait!"); sfx.whoosh(); } },
@@ -234,6 +244,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       }
       const hammer = () => {
         setResult(r);
+        if (daily && data?.daily) onDaily?.({ num: data.daily, won: r.won, score: r.won ? r.total - r.price : 0, dodged: !r.won && r.total <= r.price, marks: marks.current });
         setTally((t) => ({ ...t, [r.winner]: (t[r.winner] ?? 0) + r.total - r.price }));
         setHigh(r.price); setHighBy(r.winner);
         setPhase("sold");
@@ -367,6 +378,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     try {
       const r = await post<{ high: number; highBy: string; step: number; rival: { key: string; bid: number; line: string } | null; folded: { key: string; line: string }[]; rattled: { key: string; line: string }[]; stateToken: string }>({ mode: "bid", stateToken: tokenRef.current, amount });
       tokenRef.current = r.stateToken;
+      marks.current.push(r.rival ? "outbid" : "held");
       const steps: Beat[] = [];
       // A big jump rattles the nervous ones.
       r.rattled.filter((x) => !folded[x.key] && !r.folded.some((f) => f.key === x.key))
@@ -437,13 +449,14 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     setKeep((k) => ({ ...k, [i]: !k[i] }));
   }
   function next() {
+    if (daily) { onDone(); return; }
     if (result?.won) {
       const kept = keptIdx.map((i) => result.items[i]);
       onLot({ won: true, price: result.price, kept, yardCash, profit: result.total - result.price });
       setVanLeft((v) => v - kept.length);
       if (yardCash > 0) sfx.coin();
     }
-    if (lotNo < LOTS) startLot(lotNo + 1); else { setJackpot(null); setPhase("standings"); sfx.whoosh(); }
+    if (lotNo < lotCount) startLot(lotNo + 1); else { setJackpot(null); setPhase("standings"); sfx.whoosh(); }
   }
 
   useEffect(() => { setMusicHeat(phase === "bidding" || phase === "war" ? hype : 0); }, [phase, hype]);
@@ -467,7 +480,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       <div className="flex-1 flex flex-col items-center justify-center gap-4 py-24">
         <LotDots order={order} lotNo={lotNo} />
         <div className="text-7xl animate-gavel origin-bottom-right">🔨</div>
-        <p className="text-amber-200 text-sm font-bold">The auctioneer is walking to container {lotNo} of {LOTS}…</p>
+        <p className="on-scene text-base text-center">The auctioneer is walking to {daily ? "today's crate" : `container ${lotNo} of ${LOTS}`}…</p>
       </div>
     );
   }
@@ -476,7 +489,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       <div className="flex flex-col items-center gap-4 py-20 text-center">
         <div className="text-6xl">📦</div>
         <p>This container couldn&apos;t be auctioned.</p>
-        <button className="btn-primary" onClick={() => (lotNo < LOTS ? startLot(lotNo + 1) : onDone())}>{lotNo < LOTS ? "➡️ Next container" : "🔑 Open the shop"}</button>
+        <button className="btn-primary" onClick={() => (lotNo < lotCount ? startLot(lotNo + 1) : onDone())}>{lotNo < lotCount ? "➡️ Next container" : daily ? "🏠 Home" : "🔑 Open the shop"}</button>
       </div>
     );
   }
@@ -485,6 +498,17 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     : phase === "open" ? (result?.won ? "Let's see what you got!" : `Let's see what ${nameOf(result?.winner ?? "")} got…`) : call;
   const collect = (phase === "open" || phase === "reel") && !!result?.won;
   const valueSoFar = result ? result.items.slice(0, shown).reduce((t, it) => t + it.trueValue, 0) : 0;
+
+  // A legendary find or a huge profit earns a picture to show your friends.
+  const bestFind = result?.won ? [...result.items].sort((a, b) => b.trueValue - a.trueValue)[0] : undefined;
+  const gain = result ? result.total - result.price : 0;
+  const legendary = !!bestFind && (bestFind.jackpot || rarityFor(bestFind.trueValue) === "legendary");
+  const brag: ShareData | null = bestFind && (legendary || gain >= BIG_WIN) ? {
+    kicker: legendary ? "Legendary find!" : "Huge profit!", good: gain >= 0 || legendary, player,
+    headline: gain >= BIG_WIN || !legendary ? `+${fmt(gain)}` : fmt(bestFind.trueValue), caption: gain >= BIG_WIN || !legendary ? `I paid ${fmt(result!.price)}. It was worth ${fmt(result!.total)}!` : "That's what it's worth!",
+    item: { emoji: bestFind.emoji, name: bestFind.name, value: bestFind.trueValue },
+    text: `I found ${/^[aeiou]/i.test(bestFind.name) ? "an" : "a"} ${bestFind.name} worth ${fmt(bestFind.trueValue)} in a storage crate${gain >= BIG_WIN ? ` and made ${fmt(gain)} profit` : ""}! 🔨\nPlay Haggle House: ${typeof window === "undefined" ? "" : window.location.origin}`,
+  } : null;
 
   // End of the day: who made the most money at the yard?
   if (phase === "standings") {
@@ -526,7 +550,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     <div className={`flex flex-col gap-2.5 animate-pop ${phase !== "van" ? "side-by-side" : ""}`}>
       {phase !== "van" && (
         <Stage
-          box={box} slots={data.slots} door={door} phase={phase} lotNo={lotNo}
+          box={box} slots={data.slots} door={door} phase={phase} plate={daily ? "DAILY" : `${lotNo}/${LOTS}`}
           inspected={inspected} inspecting={inspecting} onInspect={inspectItem}
           flashes={flashes} flashMode={flashMode} onShine={shine}
           items={(phase === "open" || phase === "reel") && result ? result.items : null} shown={shown}
@@ -539,7 +563,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
 
       <div className="contents wide:flex flex-col gap-2.5">
       <div className="order-first flex items-center justify-between gap-2">
-        <LotDots order={order} lotNo={lotNo} />
+        {daily ? <span className="shrink-0 rounded-full border-[3px] border-stone-900 bg-rose-500 text-white font-display text-base px-3 py-0.5">📅 #{data.daily}</span> : <LotDots order={order} lotNo={lotNo} />}
         <span className="on-scene font-display !font-normal text-[17px] leading-tight text-center">{box.name}</span>
         <SpeedChip speed={speed} onSpeed={onSpeed} />
       </div>
@@ -595,7 +619,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       {/* Meet today's rivals */}
       {phase === "intro" && (
         <Overlay>
-          <Panel title="Today's rivals">
+          <Panel title={daily ? "📅 Today's daily crate" : "Today's rivals"}>
             <div className="flex flex-col gap-2.5">
               {rivals.map((r, i) => (
                 <div key={r.key} className="flex items-center gap-3 animate-pop" style={{ animationDelay: `${i * 0.15}s` }}>
@@ -608,7 +632,8 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
                 </div>
               ))}
             </div>
-            {data.hype && <p className="text-center text-sm font-bold text-amber-200 mt-3">🎙️ &ldquo;{data.hype}&rdquo;</p>}
+            {daily && <p className="text-center text-[15px] font-black text-white mt-3">One crate, one try, {fmt(cash)} coins. Everyone gets the same crate and the same rivals today. Most profit wins!</p>}
+            {data.hype && !daily && <p className="text-center text-sm font-bold text-amber-200 mt-3">🎙️ &ldquo;{data.hype}&rdquo;</p>}
           </Panel>
           <button className="btn-go mx-auto mt-3 text-2xl px-10" onClick={() => { sfx.tap(); beginInspect(1); }}>START ▶</button>
         </Overlay>
@@ -621,14 +646,15 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
             <ProfitReel paid={result.price} worth={result.total} />
             <p className="text-center text-sm font-bold text-sky-100 mt-2">Paid 💰{fmt(result.price)} · Worth 💰{fmt(result.total)}</p>
           </Panel>
-          <button className="btn-go mx-auto mt-3 text-2xl px-10" onClick={() => { sfx.tap(); setPhase("van"); }}>OK!</button>
+          {brag && !daily && <button className="btn-primary mt-3" onClick={() => { sfx.tap(); onShare(brag); }}>📸 Share this win</button>}
+          <button className="btn-go mx-auto mt-3 text-2xl px-10" onClick={() => { sfx.tap(); if (daily) onDone(); else setPhase("van"); }}>OK!</button>
         </Overlay>
       )}
 
       {/* Choose what goes in the van */}
       {phase === "van" && result && (
         <VanPicker items={result.items} keep={keep} keptIdx={keptIdx} vanLeft={vanLeft} yardCash={yardCash} onToggle={toggleKeep}
-          onDone={next} doneLabel={lotNo < LOTS ? `DONE · next container (${lotNo + 1}/${LOTS})` : "DONE · today's results"} />
+          onDone={next} doneLabel={lotNo < lotCount ? `DONE · next container (${lotNo + 1}/${LOTS})` : "DONE · today's results"} />
       )}
 
       {/* A rival's container: see what you missed (or dodged) */}
@@ -637,36 +663,14 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
           <Panel title={result.total > result.price ? "😩 You missed out!" : "😅 Lucky escape!"}>
             <MissedOut winner={nameOf(result.winner)} price={result.price} total={result.total} items={result.items} />
           </Panel>
-          <button className="btn-go mx-auto mt-3" onClick={next}>{lotNo < LOTS ? `Next container (${lotNo + 1}/${LOTS}) ▶` : "🏁 Today's results"}</button>
+          <button className="btn-go mx-auto mt-3" onClick={next}>{lotNo < lotCount ? `Next container (${lotNo + 1}/${LOTS}) ▶` : daily ? "See my result ▶" : "🏁 Today's results"}</button>
         </Overlay>
       )}
 
-      {ai && renderThinking("Auctioneer AI set the rivals", ai)}
+      {ai && !daily && renderThinking("Auctioneer AI set the rivals", ai)}
       </div>
     </div>
     </MotionConfig>
-  );
-}
-
-// A dark backdrop with a pop-up in the middle.
-function Overlay({ children }: { children: ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-[80] bg-black/75 flex flex-col items-center justify-center p-4 animate-pop">
-      <div className="w-full max-w-md flex flex-col">{children}</div>
-    </div>
-  );
-}
-
-// Our pop-up card: a riveted blue header plate over a dark panel.
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="rounded-3xl border-[4px] border-stone-900 overflow-hidden shadow-[0_8px_0_#1d1238] bg-gradient-to-b from-sky-950 to-slate-950">
-      <div className="relative bg-gradient-to-b from-sky-500 to-sky-700 border-b-[4px] border-stone-900 py-2 text-center font-display text-2xl text-white drop-shadow-[0_2px_0_#1d1238]">
-        {["left-2 top-2", "right-2 top-2", "left-2 bottom-2", "right-2 bottom-2"].map((c) => <span key={c} className={`absolute ${c} w-2 h-2 rounded-full bg-slate-300 border border-slate-500`} />)}
-        {title}
-      </div>
-      <div className="p-4">{children}</div>
-    </div>
   );
 }
 
@@ -784,9 +788,9 @@ function LotDots({ order, lotNo }: { order: ContainerKey[]; lotNo: number }) {
 // THE STAGE: you stand inside the container. Bidders down the left (with YOU at the bottom),
 // the auctioneer calling prices top right, items on the floor: things in the open at the front
 // (tap to inspect during the 5-second look) and sealed mystery boxes stacked at the back.
-function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspect, flashes, flashMode, onShine, items, shown, lock, canCut, onCut,
+function Stage({ box, slots, door, phase, plate, inspected, inspecting, onInspect, flashes, flashMode, onShine, items, shown, lock, canCut, onCut,
   collect, onCollect, paid, value, rivals, highBy, high, hype, reads, onStage, talking, folded, moodFor, winner, timeLeft, totalSeconds, frozen, busy }: {
-  box: ContainerType; slots: Slot[]; door: number; phase: string; lotNo: number;
+  box: ContainerType; slots: Slot[]; door: number; phase: string; plate: string;
   inspected: Record<number, boolean>; inspecting: number | null; onInspect: (i: number) => void;
   flashes: Record<number, { glimpse: string; clue: string }>; flashMode: boolean; onShine: (i: number) => void;
   items: CrateItem[] | null; shown: number; lock: "none" | "locked" | "cut"; canCut: boolean; onCut: () => void;
@@ -801,6 +805,7 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
   const front = slots.map((s, i) => ({ s, i })).filter((x) => x.s.visible);
   const leader = (k: string) => (phase === "sold" || open ? winner === k : highBy === k);
 
+  const look = useLook();
   const actFor = (k: string): Act => (folded[k] ? "fold" : onStage?.who === k ? (onStage.thinking ? "think" : onStage.amount ? "bid" : "idle") : "idle");
 
   const renderSlot = (s: Slot, i: number, big: boolean) => {
@@ -855,7 +860,7 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
 
       {/* Container frame along the top, with the lot plate */}
       <div className="absolute inset-x-0 top-0 h-10 z-40 border-b-[4px] border-stone-900" style={{ background: `linear-gradient(180deg,${box.frame[0]},${box.frame[1]})` }}>
-        <div className="absolute left-1/2 -translate-x-1/2 top-1 px-4 py-0.5 rounded-lg bg-stone-900 border-2 border-stone-600 font-display text-xl text-amber-300 leading-tight">{lotNo}/3</div>
+        <div className="absolute left-1/2 -translate-x-1/2 top-1 px-4 py-0.5 rounded-lg bg-stone-900 border-2 border-stone-600 font-display text-xl text-amber-300 leading-tight">{plate}</div>
         <span className="absolute left-2 top-2.5 text-[11px] font-black text-white/90 drop-shadow">{box.plate}</span>
       </div>
       {/* The roll-up door */}
@@ -896,7 +901,7 @@ function Stage({ box, slots, door, phase, lotNo, inspected, inspecting, onInspec
         ))}
         <div className="relative">
         {onStage?.who === "player" && <div key={onStage.id} className="absolute left-full ml-2.5 top-3 z-50 animate-pop"><SpeechBubble tone="you" amount={onStage.amount} text={onStage.text} /></div>}
-        <PortraitCard who="player" name="You" mood="neutral" act={actFor("player")} leading={leader("player")} folded={false} caption={leader("player") && high > 0 ? `💰${fmt(high)}` : undefined} />
+        <PortraitCard who="player" back={styleOf(look, "card").value} badge={styleOf(look, "badge").value} name="You" mood="neutral" act={actFor("player")} leading={leader("player")} folded={false} caption={leader("player") && high > 0 ? `💰${fmt(high)}` : undefined} />
         </div>
       </div>}
 

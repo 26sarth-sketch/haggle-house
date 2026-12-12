@@ -9,6 +9,9 @@ import { RIVALS, rivalsForDay, bidStep, clampRivalMax, fallbackRivalMax, generat
 import { containersForDay, type ContainerKey } from "@/lib/game/containers";
 import { runAuctioneerAgent } from "@/lib/ai/auctioneerAgent";
 import { describeError, hasKey, withTimeout } from "@/lib/ai/gemini";
+import { createHmac } from "crypto";
+import { makeRng } from "@/lib/game/engine";
+import { dailyNumber } from "@/lib/progress";
 import { seal, unseal } from "@/lib/server/seal";
 import { logEvent } from "@/lib/server/log";
 import type { HaggleRecord } from "@/lib/ai/rag";
@@ -29,6 +32,7 @@ interface AuctionState {
   sniped?: boolean; // Tiffany has used her last-second bid
   rattled?: boolean; // a big jump has already shaken the nervous rivals
   read?: boolean; // "Read the room" used on this container
+  daily?: string; // the daily crate's secret seed (then nothing may be random, so everyone faces the same auction)
   flashes?: number; // flashlight uses so far (1 free, +1 with the Extra Flashlight power-up)
 }
 
@@ -60,11 +64,16 @@ export async function POST(req: Request) {
   const mode = String(body.mode || "start");
 
   if (mode === "start") {
-    const day = Math.min(3, Math.max(1, Number(body.day) || 1));
-    const seed = String(body.seed || "seed").slice(0, 64);
+    // THE DAILY CRATE: the server picks the seed from today's date and a secret, so everyone gets the
+    // same crate and nobody can work out what's inside ahead of time.
+    const dailyNo = body.daily === true ? dailyNumber() : 0;
+    const day = dailyNo ? 2 : Math.min(3, Math.max(1, Number(body.day) || 1));
+    const seed = dailyNo
+      ? createHmac("sha256", process.env.GAME_SECRET || "dev-only-secret-change-me").update(`daily-${dailyNo}`).digest("hex").slice(0, 32)
+      : String(body.seed || "seed").slice(0, 64);
     const history: HaggleRecord[] = Array.isArray(body.history) ? body.history.slice(-20) : [];
     const offered = containersForDay(seed, day);
-    const lotNo = Math.min(3, Math.max(1, Number(body.lot) || 1));
+    const lotNo = dailyNo ? 1 + (dailyNo % 3) : Math.min(3, Math.max(1, Number(body.lot) || 1));
     const container = offered[lotNo - 1] as ContainerKey;
     const lot = generateLot(seed, day, container);
     const rivals = rivalsForDay(seed, day);
@@ -75,7 +84,9 @@ export async function POST(req: Request) {
     let error: string | null = null;
     let model = "";
     let raw: Record<string, unknown> = {};
-    if (hasKey()) {
+    if (dailyNo) {
+      error = "Daily crate: fixed rivals, so it's fair for everyone"; // the AI varies a little each time, the formula doesn't
+    } else if (hasKey()) {
       try {
         const r = await withTimeout(runAuctioneerAgent(lot, day, history, rivals), Number(process.env.AGENT_TIMEOUT_MS) || 9000, "Auctioneer");
         raw = r.final; trace = r.trace; model = r.model; source = "gemini";
@@ -105,15 +116,15 @@ export async function POST(req: Request) {
     const hype = source === "gemini" && raw.hype ? String(raw.hype).slice(0, 140) : `Who wants this mystery crate? ${lot.label}! Bidding starts now!`;
     const reasoning = source === "gemini" ? String(raw.reasoning ?? "").slice(0, 300) : "Rivals set by the built-in formula.";
 
-    const state: AuctionState = { lot, day, maxes, high, highBy: by, bids: 0, done: false, reasoning, rivals: rivals.map((r) => r.key) };
+    const state: AuctionState = { lot, day, maxes, high, highBy: by, bids: 0, done: false, reasoning, rivals: rivals.map((r) => r.key), daily: dailyNo ? seed : undefined };
     // What the player sees: items in the open (with a rough value range) and sealed mystery boxes.
     const slots = lot.items.map((it, i) => lot.visible.includes(i)
       ? { visible: true, name: it.name, emoji: it.emoji, low: lot.estimates[i][0], high: lot.estimates[i][1] }
       : { visible: false });
-    await logEvent("auction", { player: body.player, sessionId: body.sessionId, day, mode, total: lot.total, maxes, source, model, ms: Date.now() - started, error });
+    await logEvent("auction", { player: body.player, sessionId: body.sessionId, day, daily: dailyNo || undefined, mode, total: lot.total, maxes, source, model, ms: Date.now() - started, error });
 
     return Response.json({
-      label: lot.label, count: lot.items.length, container, lot: lotNo, slots,
+      label: lot.label, count: lot.items.length, container, lot: lotNo, slots, daily: dailyNo || undefined,
       rivals: rivals.map((r) => ({ key: r.key, name: r.name, look: r.look })),
       hype, war, high, highBy: by, step: bidStep(high),
       ai: { source, model, ms: Date.now() - started, error, trace: trace.map((t) => ({ tool: t.tool, note: t.tool === "get_crate_truth" ? "Checked the crate's secret contents." : t.note })) },
@@ -145,7 +156,7 @@ export async function POST(req: Request) {
     const willing = todays(state).filter((r) => state.maxes[r.key] >= next && (r.key !== "tiffany" || state.sniped)).sort((a, b) => state.maxes[b.key] - state.maxes[a.key]);
     // Vinnie's bluff: nobody else is left and he can't really afford it, but he bids anyway. Raise again and he folds.
     const vinnie = todays(state).find((r) => r.key === "vinnie");
-    const bluffing = !willing.length && !!vinnie && !state.bluff && state.maxes.vinnie < next && next <= state.maxes.vinnie * 1.3 && Math.random() < 0.6;
+    const bluffing = !willing.length && !!vinnie && !state.bluff && state.maxes.vinnie < next && next <= state.maxes.vinnie * 1.3 && (state.daily ? makeRng(`${state.daily}:bluff`)() : Math.random()) < 0.6;
     const calledNow = !!state.bluff && !state.called;
     if (calledNow) state.called = true;
     const folded = todays(state)

@@ -15,3 +15,5 @@ export function ItemArt({ emoji, className = "", style }: { emoji: string; class
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={`/items/${file}.png`} alt="" draggable={false} className={`object-contain drop-shadow-[0_4px_4px_rgba(0,0,0,0.45)] select-none ${className}`} style={style} />;
 }
+
+export const itemFile = (emoji: string) => (ITEM_ART[emoji] ? `/items/${ITEM_ART[emoji]}.png` : null);

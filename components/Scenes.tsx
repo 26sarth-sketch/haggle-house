@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 
 // The shop front on the welcome screen: brick building, striped awning, sign, window, door.
-export function ShopFront({ children }: { children?: ReactNode }) {
+export function ShopFront({ children, awning = "#e63946" }: { children?: ReactNode; awning?: string }) {
   return (
     <div className="relative">
       <svg viewBox="0 0 360 250" className="w-full h-auto block" aria-hidden="true">
@@ -32,7 +32,7 @@ export function ShopFront({ children }: { children?: ReactNode }) {
         <circle cx="312" cy="91" r="7" fill="#f5c542" stroke="#1d1238" strokeWidth="2" />
         {/* striped awning */}
         {Array.from({ length: 10 }, (_, i) => (
-          <path key={i} d={`M${40 + i * 28} 104 L${68 + i * 28} 104 L${68 + i * 28} 126 Q${54 + i * 28} 136 ${40 + i * 28} 126 Z`} fill={i % 2 ? "#fff6e5" : "#e63946"} stroke="#1d1238" strokeWidth="2.5" />
+          <path key={i} d={`M${40 + i * 28} 104 L${68 + i * 28} 104 L${68 + i * 28} 126 Q${54 + i * 28} 136 ${40 + i * 28} 126 Z`} fill={i % 2 ? "#fff6e5" : awning} stroke="#1d1238" strokeWidth="2.5" />
         ))}
         {/* window with goods */}
         <rect x="46" y="140" width="170" height="90" rx="4" fill="url(#glass)" stroke="#1d1238" strokeWidth="4" />

@@ -15,14 +15,15 @@ const MOVES = {
   fold: { y: 6, scaleY: 0.93, rotate: 7, transition: { type: "spring" as const, stiffness: 160, damping: 12 } },
 };
 
-export default function PortraitCard({ who, name, mood, act, leading, folded, caption }: {
-  who: string; name: string; mood: Mood; act: Act; leading: boolean; folded: boolean; caption?: string;
+export default function PortraitCard({ who, name, mood, act, leading, folded, caption, back, badge }: {
+  who: string; name: string; mood: Mood; act: Act; leading: boolean; folded: boolean; caption?: string; back?: string; badge?: string; // the player's unlocked style
 }) {
   const you = who === "player";
   return (
     <motion.div animate={{ scale: leading ? 1.07 : 1 }} transition={{ type: "spring", stiffness: 400, damping: 16 }}
       className={`relative rounded-2xl border-[3px] overflow-hidden shadow-[0_3px_0_#1d1238] ${leading ? "border-yellow-300 ring-[3px] ring-stone-900" : "border-stone-900"} ${folded ? "grayscale opacity-60" : ""}`}
-      style={{ background: you ? "linear-gradient(#c6f56b,#3fae3a)" : BACK[who] ?? "linear-gradient(#8fd0ff,#2f7de0)" }}>
+      style={{ background: you ? back ?? "linear-gradient(#c6f56b,#3fae3a)" : BACK[who] ?? "linear-gradient(#8fd0ff,#2f7de0)" }}>
+      {badge && <span aria-hidden className="absolute left-0.5 top-0 z-10 text-lg leading-none">{badge}</span>}
       <motion.div variants={MOVES} animate={act} className="h-[50px] flex items-end justify-center origin-bottom">
         {you ? <span className="font-display text-[28px] text-yellow-300 -rotate-6 self-center drop-shadow-[0_3px_0_#1d1238]" style={{ WebkitTextStroke: "1.5px #1d1238", paintOrder: "stroke" }}>YOU</span> : <Face k={who} mood={mood} size={50} />}
       </motion.div>

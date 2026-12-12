@@ -294,3 +294,13 @@ Note: the layout was inspired by the auction-game genre, but every character, na
 - **Landscape:** the scene sits on the left and the buttons on the right.
 - **Reduced motion:** if the phone's "reduce motion" setting is on, the animation and vibration switch off.
 - **Viva line:** "We drew everything in code (SVG) instead of loading big pictures and music files. It keeps the game quick to load, and the rules and the AI didn't change at all in this phase."
+
+## Phase 4: reasons to come back (12 Dec 2026)
+- **30-second tutorial** (`components/Tutorial.tsx`): you learn by tapping: check, bid, walk away, inspect, spot a fake. It shows up the first time you open the shop, and it uses fixed numbers so it never waits for the AI.
+- **Daily crate:** one crate a day, the same for everyone, one try, 8,000 coins. A **seed** is a starting number for the random generator; the same seed always gives the same crate. The server makes it from the date plus a secret, so nobody can work out the contents early. It changes at midnight, India time.
+- **Why the daily doesn't use the AI for rivals:** an AI can answer slightly differently each time, which would be unfair in a competition. The built-in formula gives everyone identical opponents. The main game still uses the Auctioneer agent.
+- **Share cards** (`components/ui/ShareCard.tsx`): the picture is drawn on the phone itself and nothing is uploaded. The daily's coloured squares show how your bidding went without giving away what's in the crate. You also get a card for a legendary find, 1,000+ profit on a container, or 800+ on one sale.
+- **Top runs, daily streak and styles** (`lib/progress.ts`, `components/Cosmetics.tsx`): saved on your own phone. XP unlocks card colours, badges and awnings. They only change looks, so nobody gets an unfair advantage from them.
+- **Bug fixed:** the last customer's bonus was missing from the final score, because the score was read before the bonus had been saved.
+- **Known limits:** the leaderboard is per phone, not worldwide, and someone could clear their browser data to replay the daily. A shared leaderboard would need player accounts and a database.
+- **Viva line:** "The daily crate is a fairness problem: same seed, same rivals, same budget for everyone. That's why we chose rules over AI in that one place."
