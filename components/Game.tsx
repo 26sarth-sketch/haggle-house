@@ -7,6 +7,7 @@ import { LuckyWheel, PowerBar, POWER_INFO, START_POWERS, randomPower, type Power
 import Face, { type Mood } from "./Face";
 import Auction, { type LotResult } from "./Auction";
 import { loadMuted, setMuted as saveMuted, sfx } from "@/lib/sound";
+import { DEFAULT_SPEED, SPEEDS, SPEED_ORDER, loadSpeed, saveSpeed, type Speed } from "@/lib/pacing";
 import { RARITY_LABEL, rarityFor } from "@/lib/rarity";
 import { LEVELS, levelFor, levelProgress, nextLevel, xpForGame, type ShopLevel, type XpBreakdown } from "@/lib/levels";
 
@@ -102,13 +103,18 @@ export default function Game() {
   const [streak, setStreak] = useState(0);
   const [spun, setSpun] = useState(false);
   const [streakPop, setStreakPop] = useState<string | null>(null);
+  const [speed, setSpeedState] = useState<Speed>(DEFAULT_SPEED);
+  function setSpeed(s: Speed) { saveSpeed(s); setSpeedState(s); }
 
+  // Saved progress lives in localStorage, which only exists after the page loads in the browser.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading saved data once after hydration
     setBest(Number(localStorage.getItem("hh_best") || 0));
     setPlayer(localStorage.getItem("hh_name") || "");
     try { historyRef.current = JSON.parse(localStorage.getItem("hh_history") || "[]"); } catch { historyRef.current = []; }
     setShowThinking(isDemo());
     setMutedState(loadMuted());
+    setSpeedState(loadSpeed());
     setXp(Number(localStorage.getItem("hh_xp") || 0));
   }, []);
 
@@ -448,7 +454,7 @@ export default function Game() {
         <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/55 to-black/80" />
       </div>
       <div className={`relative w-full max-w-md px-3 py-4 flex flex-col gap-3 ${shake ? "animate-shake" : ""}`}>
-        {screen === "welcome" && <Welcome xp={xp} player={player} setPlayer={setPlayer} best={best} onStart={() => { sfx.register(); startGame(); }} error={errorMsg} muted={muted} onMute={toggleMute} />}
+        {screen === "welcome" && <Welcome xp={xp} player={player} setPlayer={setPlayer} best={best} onStart={() => { sfx.register(); startGame(); }} error={errorMsg} muted={muted} onMute={toggleMute} speed={speed} onSpeed={setSpeed} />}
 
         {screen === "loading" && (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 py-24">
@@ -498,6 +504,7 @@ export default function Game() {
               renderThinking={(title, info) => <ThinkingPanel title={title} info={info} open={showThinking} setOpen={setShowThinking} />}
               onLot={onLot} onDone={onAuctionDone}
               powers={powers} spendPower={spendPower}
+              speed={speed} onSpeed={setSpeed}
             />
           </>
         )}
@@ -690,7 +697,7 @@ function CustomerQueue({ customers, idx }: { customers: PublicCustomer[]; idx: n
   );
 }
 
-function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute }: { xp: number; player: string; setPlayer: (s: string) => void; best: number; onStart: () => void; error: string; muted: boolean; onMute: () => void }) {
+function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute, speed, onSpeed }: { xp: number; player: string; setPlayer: (s: string) => void; best: number; onStart: () => void; error: string; muted: boolean; onMute: () => void; speed: Speed; onSpeed: (s: Speed) => void }) {
   const rules = [
     { icon: "🔨", title: "Outbid" },
     { icon: "🔍", title: "Inspect" },
@@ -745,6 +752,18 @@ function Welcome({ xp, player, setPlayer, best, onStart, error, muted, onMute }:
       </details>
 
       <ShopLevelCard xp={xp} />
+      <div className="panel bg-black/30 p-2">
+        <p className="text-center text-[11px] font-black uppercase tracking-widest text-amber-300 mb-1.5">Game speed</p>
+        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Game speed">
+          {SPEED_ORDER.map((s) => (
+            <button key={s} role="radio" aria-checked={speed === s} onClick={() => { sfx.tap(); onSpeed(s); }}
+              className={`rounded-xl border-2 border-stone-900 py-1.5 font-display text-sm transition ${speed === s ? "bg-amber-300 text-stone-900 scale-105 shadow-[0_3px_0_#1c1917]" : "bg-stone-800 text-amber-100"}`}>
+              {SPEEDS[s].icon} {SPEEDS[s].label}
+            </button>
+          ))}
+        </div>
+        <p className="text-center text-[11px] text-amber-100/80 mt-1">{speed === "chill" ? "Relaxed: more time to read and decide." : speed === "fast" ? "Quick auctions for pros." : "The standard pace."}</p>
+      </div>
       <input className="panel bg-[#fff6e5] px-4 py-3 text-stone-900 text-lg text-center font-display placeholder:text-stone-400" placeholder="✏️ Your name" value={player} maxLength={24} onChange={(e) => setPlayer(e.target.value)} aria-label="Your name" />
       {error && <p className="text-rose-300 text-sm text-center">{error}</p>}
       <button className="btn-primary" onClick={onStart}>🔑 Open the shop</button>

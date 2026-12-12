@@ -9,14 +9,23 @@ export interface Rival {
   key: string;
   name: string;
   style: string;
-  look: "bruno" | "pam" | "dot";
+  look: string;
 }
 
+// Five regulars at the yard. Three of them turn up each day.
 export const RIVALS: Rival[] = [
-  { key: "bruno", name: "Big Bruno", style: "loud, aggressive, bids fast and big, hates losing", look: "bruno" },
-  { key: "pam", name: "Penny Pam", style: "careful, counts every coin, drops out early if it gets pricey", look: "pam" },
-  { key: "dot", name: "Duchess Dot", style: "rich and stubborn, bids slowly but goes high for shiny things", look: "dot" },
+  { key: "rose", name: "Rose", style: "aggressive: bids fast and big, hates losing", look: "rose" },
+  { key: "vinnie", name: "Vinnie", style: "bluffer: acts rich and confident, but folds when it gets real", look: "vinnie" },
+  { key: "hank", name: "Hank", style: "cautious: counts every coin, drops out early when it gets pricey", look: "hank" },
+  { key: "tiffany", name: "Tiffany", style: "sniper: stays quiet, then pounces at the last second", look: "tiffany" },
+  { key: "cordelia", name: "Cordelia", style: "trash-talker: rich, stubborn and rude, goes high for shiny things", look: "cordelia" },
 ];
+
+// Which three rivals turn up today (the same for everyone with the same seed).
+export function rivalsForDay(seed: string, day: number): Rival[] {
+  const rng = makeRng(`${seed}:rivals${day}`);
+  return [...RIVALS].map((r) => ({ r, k: rng() })).sort((a, b) => a.k - b.k).slice(0, 3).map((x) => x.r);
+}
 
 const JUNK: Omit<ItemTruth, "trueValue">[] = [
   { key: "socks", name: "Box of old socks", emoji: "🧦", category: "junk", claimedValue: 0, isFake: false, visibleClue: "Smells funny", hiddenClue: "Definitely just socks" },
@@ -123,7 +132,9 @@ export function clampRivalMax(day: number, total: number, value: number) {
 // Built-in formula used if the Auctioneer agent fails.
 export function fallbackRivalMax(day: number, total: number, key: string, seed: string): number {
   const rng = makeRng(`${seed}:rival${key}${day}`);
-  const base = key === "bruno" ? 0.85 + rng() * 0.15 : key === "pam" ? 0.5 + rng() * 0.2 : 0.7 + rng() * 0.25;
+  const BASE: Record<string, [number, number]> = { rose: [0.85, 0.15], vinnie: [0.6, 0.2], hank: [0.5, 0.2], tiffany: [0.75, 0.2], cordelia: [0.7, 0.25] };
+  const [lo, spread] = BASE[key] ?? [0.7, 0.2];
+  const base = lo + rng() * spread;
   return clampRivalMax(day, total, total * (base + (day - 1) * 0.05));
 }
 

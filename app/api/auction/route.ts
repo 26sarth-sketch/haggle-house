@@ -3,7 +3,7 @@
 //               then the rivals open with a short bidding war.
 // mode "bid":   the player bids; rivals answer instantly using their secret max (no AI wait).
 // mode "settle": the hammer falls; the winner gets the crate and it is opened.
-import { RIVALS, bidStep, clampRivalMax, fallbackRivalMax, generateLot, openingBid, type LotTruth } from "@/lib/game/auction";
+import { RIVALS, rivalsForDay, bidStep, clampRivalMax, fallbackRivalMax, generateLot, openingBid, type LotTruth } from "@/lib/game/auction";
 import { containersForDay, type ContainerKey } from "@/lib/game/containers";
 import { runAuctioneerAgent } from "@/lib/ai/auctioneerAgent";
 import { describeError, hasKey, withTimeout } from "@/lib/ai/gemini";
@@ -21,6 +21,7 @@ interface AuctionState {
   bids: number;
   done: boolean;
   reasoning: string;
+  rivals?: string[]; // keys of today's three rivals
   flashes?: number; // flashlight uses so far (1 free, +1 with the Extra Flashlight power-up)
 }
 
@@ -32,12 +33,18 @@ const GLIMPSE: Record<string, string> = {
   watch: "A little box that ticks", junk: "A soggy, battered box", treasure: "Something heavy under a velvet cloth. It glints!",
 };
 
+// Short, punchy lines. Each rival sounds like themselves.
 const SHOUTS: Record<string, string[]> = {
-  bruno: ["MINE!", "Ha! Too slow!", "I'm not leaving without it!", "Bring it on!"],
-  pam: ["A little more…", "Hmm, fine, one more.", "That's my limit… almost.", "Okay, okay…"],
-  dot: ["Darling, please.", "Pocket change.", "I simply must have it.", "How quaint. More."],
+  rose: ["MINE!", "Too slow!", "Back off!", "Not today!"],
+  vinnie: ["Easy money.", "I got deep pockets, pal.", "Heh. Cute bid.", "Is that all?"],
+  hank: ["Hmm… one more.", "Okay… careful now.", "That's nearly my limit.", "Fine. Just this once."],
+  tiffany: ["Gotcha.", "Snipe!", "Surprise.", "Mine now."],
+  cordelia: ["Is that all, peasant?", "Adorable.", "Pocket change, darling.", "Try harder."],
 };
-const FOLDS: Record<string, string> = { bruno: "Ugh, take it!", pam: "Too rich for me.", dot: "Not worth my time." };
+const FOLDS: Record<string, string> = {
+  rose: "Ugh! Fine!", vinnie: "Eh… I was bluffing.", hank: "Too rich for me.", tiffany: "Not worth it.", cordelia: "Keep your junk.",
+};
+const todays = (state: AuctionState) => (state.rivals ? RIVALS.filter((r) => state.rivals!.includes(r.key)) : RIVALS.slice(0, 3));
 const pickLine = (arr: string[], n: number) => arr[n % arr.length];
 
 export async function POST(req: Request) {
@@ -52,6 +59,7 @@ export async function POST(req: Request) {
     const lotNo = Math.min(3, Math.max(1, Number(body.lot) || 1));
     const container = offered[lotNo - 1] as ContainerKey;
     const lot = generateLot(seed, day, container);
+    const rivals = rivalsForDay(seed, day);
 
     const started = Date.now();
     let source: "gemini" | "fallback" = "fallback";
@@ -61,25 +69,26 @@ export async function POST(req: Request) {
     let raw: Record<string, unknown> = {};
     if (hasKey()) {
       try {
-        const r = await withTimeout(runAuctioneerAgent(lot, day, history), Number(process.env.AGENT_TIMEOUT_MS) || 9000, "Auctioneer");
+        const r = await withTimeout(runAuctioneerAgent(lot, day, history, rivals), Number(process.env.AGENT_TIMEOUT_MS) || 9000, "Auctioneer");
         raw = r.final; trace = r.trace; model = r.model; source = "gemini";
       } catch (e) { error = describeError(e); }
     } else error = "No API key configured";
 
     // VALIDATOR: rival max bids are clamped to the engine's allowed range.
     const maxes: Record<string, number> = {};
-    for (const r of RIVALS) {
+    for (const r of rivals) {
       maxes[r.key] = source === "gemini" ? clampRivalMax(day, lot.total, Number(raw[r.key])) : fallbackRivalMax(day, lot.total, r.key, seed);
     }
     const opening = openingBid(lot.total);
     // A rival who can afford it opens the bidding, then the rivals fight it up a little
     // (each only while they still have plenty of room under their secret max).
-    const opener = RIVALS.find((r) => maxes[r.key] >= opening)?.key ?? "bruno";
+    const opener = rivals.find((r) => maxes[r.key] >= opening)?.key ?? rivals[0].key;
     const war: { key: string; bid: number; line: string }[] = [{ key: opener, bid: opening, line: pickLine(SHOUTS[opener], 0) }];
     let high = opening, by = opener;
-    for (let i = 0; i < 3; i++) {
+    // Kept short on purpose (opener + one answer): the player should be bidding within seconds.
+    for (let i = 0; i < 1; i++) {
       const next = high + bidStep(high);
-      const r = RIVALS.find((x) => x.key !== by && maxes[x.key] >= next * 1.4);
+      const r = rivals.find((x) => x.key !== by && maxes[x.key] >= next * 1.4);
       if (!r) break;
       high = next; by = r.key;
       war.push({ key: r.key, bid: high, line: pickLine(SHOUTS[r.key], i + 1) });
@@ -87,7 +96,7 @@ export async function POST(req: Request) {
     const hype = source === "gemini" && raw.hype ? String(raw.hype).slice(0, 140) : `Who wants this mystery crate? ${lot.label}! Bidding starts now!`;
     const reasoning = source === "gemini" ? String(raw.reasoning ?? "").slice(0, 300) : "Rivals set by the built-in formula.";
 
-    const state: AuctionState = { lot, day, maxes, high, highBy: by, bids: 0, done: false, reasoning };
+    const state: AuctionState = { lot, day, maxes, high, highBy: by, bids: 0, done: false, reasoning, rivals: rivals.map((r) => r.key) };
     // What the player sees: items in the open (with a rough value range) and sealed mystery boxes.
     const slots = lot.items.map((it, i) => lot.visible.includes(i)
       ? { visible: true, name: it.name, emoji: it.emoji, low: lot.estimates[i][0], high: lot.estimates[i][1] }
@@ -96,7 +105,7 @@ export async function POST(req: Request) {
 
     return Response.json({
       label: lot.label, count: lot.items.length, container, lot: lotNo, slots,
-      rivals: RIVALS.map((r) => ({ key: r.key, name: r.name, look: r.look })),
+      rivals: rivals.map((r) => ({ key: r.key, name: r.name, look: r.look })),
       hype, war, high, highBy: by, step: bidStep(high),
       ai: { source, model, ms: Date.now() - started, error, trace: trace.map((t) => ({ tool: t.tool, note: t.tool === "get_crate_truth" ? "Checked the crate's secret contents." : t.note })) },
       stateToken: seal(state),
@@ -115,12 +124,12 @@ export async function POST(req: Request) {
     state.bids += 1;
     // Rivals who can still afford to beat it may jump in (the boldest first).
     const next = amount + bidStep(amount);
-    const willing = RIVALS.filter((r) => state.maxes[r.key] >= next).sort((a, b) => state.maxes[b.key] - state.maxes[a.key]);
-    const folded = RIVALS.filter((r) => state.maxes[r.key] < next && state.maxes[r.key] >= amount - bidStep(amount) * 2).map((r) => ({ key: r.key, line: FOLDS[r.key] }));
+    const willing = todays(state).filter((r) => state.maxes[r.key] >= next).sort((a, b) => state.maxes[b.key] - state.maxes[a.key]);
+    const folded = todays(state).filter((r) => state.maxes[r.key] < next && state.maxes[r.key] >= amount - bidStep(amount) * 2).map((r) => ({ key: r.key, line: FOLDS[r.key] }));
     let rival: { key: string; bid: number; line: string } | null = null;
     if (willing.length) {
       const r = willing[state.bids % willing.length === 0 ? 0 : Math.min(willing.length - 1, state.bids % 2)];
-      const jump = r.key === "bruno" ? bidStep(amount) * 2 : bidStep(amount);
+      const jump = r.key === "rose" ? bidStep(amount) * 2 : bidStep(amount); // Rose jumps big
       const bid = Math.min(state.maxes[r.key], amount + jump);
       state.high = bid;
       state.highBy = r.key;
@@ -145,11 +154,15 @@ export async function POST(req: Request) {
     state.done = true;
     // If a rival holds the bid when the hammer falls, the other rivals don't give up quietly:
     // they bid it up until only the one with the deepest pocket is left.
+    let runnerUp: { key: string; bid: number } | null = null; // who fought the winner, so the screen can show the fight
     if (state.highBy !== "player") {
-      const ranked = RIVALS.map((r) => r.key).sort((a, b) => state.maxes[b] - state.maxes[a]);
+      const ranked = todays(state).map((r) => r.key).sort((a, b) => state.maxes[b] - state.maxes[a]);
       const second = state.maxes[ranked[1]];
       const fight = Math.min(state.maxes[ranked[0]], second + bidStep(second));
-      if (fight > state.high) { state.high = fight; state.highBy = ranked[0]; }
+      if (fight > state.high) {
+        if (ranked[1] && second > state.high) runnerUp = { key: ranked[1], bid: Math.max(state.high, second) };
+        state.high = fight; state.highBy = ranked[0];
+      }
     }
     const won = state.highBy === "player";
     const realItems = state.lot.items.filter((i) => i.category !== "junk");
@@ -166,6 +179,7 @@ export async function POST(req: Request) {
       won, winner: state.highBy, price: state.high, total: state.lot.total, items,
       reasoning: state.reasoning,
       maxes: state.maxes,
+      runnerUp,
     });
   }
 

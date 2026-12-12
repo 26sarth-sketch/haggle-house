@@ -167,3 +167,12 @@ h1, h2, .font-display { font-family: var(--font-display); }
 .animate-snip { animation: snip 0.8s ease-in-out infinite; }
 @keyframes lock-drop { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(70px) rotate(60deg); opacity: 0; } }
 .animate-lock-drop { animation: lock-drop 0.7s ease-in forwards; }
+
+/* Thinking dots */
+@keyframes dot { 0%, 80%, 100% { transform: translateY(0); opacity: 0.35; } 40% { transform: translateY(-4px); opacity: 1; } }
+.animate-dot { animation: dot 1s ease-in-out infinite; }
+
+/* Respect "reduce motion": keep the game playable, drop the movement */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
