@@ -31,9 +31,9 @@ export function untilNextDaily(now = Date.now()) {
 // One mark per moment of the auction. They tell the story without giving away what was in the crate.
 export type DailyMark = "held" | "outbid" | "sniped";
 export const MARKS: Record<DailyMark, { text: string; color: string; label: string }> = {
-  held: { text: "🟩", color: "#5fd13a", label: "Nobody answered" },
-  outbid: { text: "🟨", color: "#ffcf33", label: "A rival outbid you" },
-  sniped: { text: "🟥", color: "#ff4d5e", label: "Sniped at the last second" },
+  held: { text: "🟩", color: "#5da65c", label: "Nobody answered" },
+  outbid: { text: "🟨", color: "#f0c264", label: "A rival outbid you" },
+  sniped: { text: "🟥", color: "#c8473a", label: "Sniped at the last second" },
 };
 export interface DailyOutcome { num: number; won: boolean; score: number; dodged: boolean; marks: DailyMark[] }
 export interface DailySave { last: DailyOutcome | null; streak: number; best: number }

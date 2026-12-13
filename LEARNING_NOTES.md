@@ -285,7 +285,7 @@ Note: the layout was inspired by the auction-game genre, but every character, na
 - **Haggle duel:** patience is a bar that drains with each offer (never with time), and offers slide in like a chat.
 - **Viva line:** "The AI sets each rival's limit; simple server rules turn that limit into behaviour like bluffing and sniping. That keeps bids instant and fair while the rivals still feel different."
 
-## Phase 3: the cartoon makeover (12 Dec 2026)
+## Phase 3: the cartoon makeover (12 Dec 2026, replaced on 13 Dec, see "The painted look" below)
 - **Our own icons:** 119 cartoon icons drawn in code and packed into one 32 KB colour font (`scripts/build-icons.py` makes `public/fonts/hh-icons.woff2`). Normal emoji look different on iPhone, Samsung and Windows; ours look the same everywhere.
 - **The living yard** (`components/ui/YardScene.tsx`): four layers (sky, hills, units, clutter) slide at different speeds, which your eye reads as depth. That trick is called parallax. The sky goes from morning on day 1 to sunset on day 2 and night on day 3.
 - **Portrait cards** (`components/ui/PortraitCard.tsx`): rivals breathe while waiting, rock while thinking, jump when they bid and slump when they fold. The springy movement uses a library called Motion (the new name of Framer Motion).
@@ -304,3 +304,13 @@ Note: the layout was inspired by the auction-game genre, but every character, na
 - **Bug fixed:** the last customer's bonus was missing from the final score, because the score was read before the bonus had been saved.
 - **Known limits:** the leaderboard is per phone, not worldwide, and someone could clear their browser data to replay the daily. A shared leaderboard would need player accounts and a database.
 - **Viva line:** "The daily crate is a fairness problem: same seed, same rivals, same budget for everyone. That's why we chose rules over AI in that one place."
+
+## The painted look (13 Dec 2026)
+- **What was wrong:** the Phase 3 cartoon street sat behind realistic oil-painted people and items. Two art styles on one screen look like a collage. On top of that everything was bright and outlined, so nothing stood out, and on a laptop the game was a phone-sized strip.
+- **The rule now: one art style.** Everything looks like the same oil painting of a lamplit pawn shop. Colours come from the subject: dark walnut, brass, cream price tags. Green only means "go" and dark red only means "stop".
+- **Real places instead of drawings:** the home screen is the full shop-front painting, customers stand behind the painted shop counter, and the auction happens inside painted rooms (`components/ui/Backdrop.tsx`, `ShopInterior.tsx`, `StorageRoom.tsx`).
+- **No new AI images were bought.** `scripts/build-art.py` reuses the paintings we already had: it cuts the wooden chest out of one, builds the four container rooms from textures in others, and cleans the white bits left inside handles and rings.
+- **Warning:** run `build-art.py` only on the original pictures, or it trims the edges twice.
+- **Laptop layout:** the scene takes the big left side and the controls sit on the right. Phones keep the single column.
+- **Nothing in the rules changed.** Bidding, values and the AI agents are the same code as before. Only the look changed.
+- **In the viva:** "Our first makeover mixed two art styles and looked cheap. We fixed it by choosing one style and removing things, not by adding more."

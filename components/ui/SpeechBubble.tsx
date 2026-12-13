@@ -5,9 +5,9 @@ const fmt = (n: number) => Math.round(n).toLocaleString("en-IN");
 export default function SpeechBubble({ amount, text, thinking, name, tone = "white" }: {
   amount?: number; text?: string; thinking?: boolean; name?: string; tone?: "white" | "you";
 }) {
-  const bg = tone === "you" ? "bg-lime-200" : "bg-white";
+  const bg = tone === "you" ? "bg-lime-200" : "bg-[#fbf3e2]";
   return (
-    <div role="status" aria-live="polite" className={`relative rounded-2xl ${bg} border-[3px] border-stone-900 px-2.5 py-1 text-stone-900 shadow-[0_3px_0_#1d1238] w-max max-w-[180px]`}>
+    <div role="status" aria-live="polite" className={`relative rounded-2xl ${bg} border border-stone-950/80 px-2.5 py-1 text-stone-900 shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] w-max max-w-[180px]`}>
       {thinking ? (
         <div className="flex items-center gap-1.5 py-0.5">
           <span className="text-[13px] font-black whitespace-nowrap">{name} is thinking</span>
@@ -21,7 +21,7 @@ export default function SpeechBubble({ amount, text, thinking, name, tone = "whi
           {text ? <div className={amount ? "text-[13px] font-bold leading-snug" : "text-[15px] font-black leading-snug"}>{text}</div> : null}
         </>
       )}
-      <span className={`absolute -left-[9px] top-3 w-3 h-3 ${bg} border-l-[3px] border-b-[3px] border-stone-900 rotate-45`} />
+      <span className={`absolute -left-[5px] top-3 w-3 h-3 ${bg} rotate-45`} />
     </div>
   );
 }

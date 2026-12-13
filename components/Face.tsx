@@ -41,15 +41,15 @@ const LOOKS: Record<string, Look> = {
 const PAINTED = new Set(["rose", "ellis", "dave", "priya", "hank", "mei", "tiffany", "kyle", "vinnie", "cordelia", "jack", "bruno", "pam", "dot", "auctioneer"]);
 const MOOD_BADGE: Record<Mood, string> = { happy: "😊", neutral: "", annoyed: "😒", angry: "😠", thinking: "🤔", smug: "😏" };
 
-export default function Face({ k, mood = "neutral", size = 64, className = "" }: { k: string; mood?: Mood; size?: number; className?: string }) {
+export default function Face({ k, mood = "neutral", size = 64, className = "", badged = true }: { badged?: boolean; k: string; mood?: Mood; size?: number; className?: string }) {
   if (PAINTED.has(k)) {
     const badge = MOOD_BADGE[mood];
     return (
       <span className={`relative inline-block shrink-0 ${mood === "angry" ? "animate-shake" : ""} ${className}`} style={{ width: size, height: size }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/chars/${k}.png`} alt="" draggable={false} className="sticker w-full h-full object-contain object-bottom select-none" />
-        {badge && (
-          <span key={mood} className="absolute -top-1 -right-1 rounded-full bg-white border-2 border-stone-900 leading-none flex items-center justify-center animate-pop shadow" style={{ width: Math.max(20, size * 0.3), height: Math.max(20, size * 0.3), fontSize: Math.max(12, size * 0.19) }}>{badge}</span>
+        <img src={`/chars/${k}.png`} alt="" draggable={false} className="w-full h-full object-contain object-bottom select-none" />
+        {badged && badge && (
+          <span key={mood} className="absolute top-0.5 right-0.5 rounded-full bg-stone-900 border border-amber-300/60 leading-none flex items-center justify-center animate-pop shadow" style={{ width: Math.max(20, size * 0.3), height: Math.max(20, size * 0.3), fontSize: Math.max(12, size * 0.19) }}>{badge}</span>
         )}
       </span>
     );

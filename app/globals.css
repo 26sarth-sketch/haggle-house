@@ -12,20 +12,25 @@
 @theme inline {
   --font-sans: "HH Icons", var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-display: "HH Icons", var(--font-lilita);
-  /* The cartoon palette: deep ink outlines instead of black, and royal blue panels instead of brown */
-  --color-stone-950: #130b2b;
-  --color-stone-900: #1d1238;
-  --color-stone-800: #2e2160;
-  --color-stone-700: #453584;
-  --color-stone-600: #6556a8;
-  --color-slate-950: #17104a;
-  --color-slate-900: #1f1760;
-  --color-slate-800: #2a2180;
-  --color-amber-950: #241a66;
-  --color-amber-900: #33289a;
-  --color-amber-800: #4a3cc0;
-  --color-amber-700: #6656e0;
+  --font-display: "HH Icons", var(--font-sign);
+  /* THE PALETTE: one lamplit pawn shop. Walnut for surfaces, brass for money and highlights,
+     cream for price tags, felt green for "go", oxblood for "stop". Nothing else. */
+  --color-stone-950: #0f0906; --color-stone-900: #1a100a; --color-stone-800: #2a1b12; --color-stone-700: #43301f; --color-stone-600: #6a5138;
+  --color-stone-500: #8f745a; --color-stone-400: #b39a7d; --color-stone-300: #d6c3a5; --color-stone-200: #eadcc2; --color-stone-100: #f6ecd9;
+  --color-slate-950: #130b07; --color-slate-900: #1c110b; --color-slate-800: #2a1b12; --color-slate-600: #5a4230; --color-slate-500: #7d6044; --color-slate-300: #cdb48f;
+  --color-amber-950: #1a100a; --color-amber-900: #22150d; --color-amber-800: #38261a; --color-amber-700: #54391f; --color-amber-600: #8f5f1f;
+  --color-amber-500: #c4852a; --color-amber-400: #e0a43c; --color-amber-300: #f0c264; --color-amber-200: #f6d998; --color-amber-100: #fae9c6; --color-amber-50: #fdf5e4;
+  --color-yellow-300: #f7cf6d; --color-yellow-200: #fbe3a4; --color-yellow-100: #fdf1cf;
+  --color-orange-600: #a8521f; --color-orange-500: #c96d2a;
+  --color-sky-950: #2a1b12; --color-sky-900: #3a271a; --color-sky-700: #7a4f24; --color-sky-600: #3f6f8a; --color-sky-500: #a06a2c; --color-sky-400: #b98d52;
+  --color-sky-300: #d6b98c; --color-sky-200: #ecd9b4; --color-sky-100: #f3e6cb;
+  --color-teal-900: #23301f; --color-teal-700: #38261a; --color-teal-400: #5a4029; --color-teal-200: #8f6f45;
+  --color-lime-200: #e6eec6; --color-lime-300: #bfe08a; --color-lime-400: #7fb95a; --color-lime-500: #4d9150; --color-lime-700: #2c6038;
+  --color-emerald-50: #f6ecd9; --color-emerald-100: #f6ecd9; --color-emerald-300: #a5d99a; --color-emerald-400: #69b56a; --color-emerald-500: #3f8a50; --color-emerald-600: #2b6b40; --color-emerald-700: #1f5232; --color-emerald-800: #1f5232; --color-emerald-900: #17402a; --color-emerald-950: #0c2416;
+  --color-rose-50: #f6ecd9; --color-rose-100: #f6ecd9; --color-rose-200: #efb9a8; --color-rose-300: #f2a08c; --color-rose-400: #c9503f; --color-rose-500: #ab382e; --color-rose-600: #8c2a23; --color-rose-700: #6c1d19; --color-rose-900: #5a1713;
+  --color-violet-200: #ddd0e6; --color-violet-400: #6b5038; --color-violet-500: #5a412c; --color-violet-600: #4a3423; --color-violet-700: #38261a; --color-violet-900: #38261a;
+  --color-purple-700: #6b4687;
+  --radius-3xl: 14px; --radius-2xl: 11px; --radius-xl: 9px; --radius-lg: 7px;
   --animate-shake: shake 0.5s ease-in-out;
   --animate-pop: pop 0.3s ease-out;
 }
@@ -48,114 +53,47 @@
 }
 
 body {
-  background: #2fa8ff;
+  background: #0f0906;
   font-family: "HH Icons", var(--font-geist-sans), system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
 @layer components {
-  /* Chunky "game" buttons: thick outline + a solid shadow underneath that squashes when pressed. */
-  .btn-primary {
-    @apply w-full rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 px-4 py-3.5 text-xl text-stone-900 border-[3px] border-stone-900 transition active:translate-y-1 disabled:saturate-[0.25] disabled:brightness-[0.72];
-    font-family: "HH Icons", var(--font-lilita);
-    letter-spacing: 0.02em;
-    box-shadow: 0 6px 0 #1d1238, inset 0 2px 0 rgba(255,255,255,0.6);
+  /* Buttons: solid, slightly domed, lit from above. Brass = main action, green = go, cream = everything else. */
+  .btn-primary, .btn-go, .btn-secondary, .btn-icon, .btn-round {
+    @apply rounded-xl border border-stone-950/80 transition active:translate-y-0.5 active:brightness-90 disabled:saturate-[0.5] disabled:brightness-[0.55];
+    font-family: "HH Icons", var(--font-sign);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -3px 0 rgba(0,0,0,0.22), 0 5px 14px rgba(0,0,0,0.45);
   }
-  .btn-primary:active { box-shadow: 0 2px 0 #1d1238, inset 0 2px 0 rgba(255,255,255,0.6); }
-  .btn-go {
-    @apply rounded-xl bg-gradient-to-b from-emerald-300 to-emerald-500 px-3 py-3 text-emerald-950 border-[3px] border-stone-900 transition active:translate-y-1 disabled:saturate-[0.25] disabled:brightness-[0.72];
-    font-family: "HH Icons", var(--font-lilita);
-    box-shadow: 0 4px 0 #1d1238;
-  }
-  .btn-secondary {
-    @apply rounded-xl bg-stone-200 px-3 py-3 font-semibold text-stone-800 border-[3px] border-stone-900 transition active:translate-y-1 disabled:saturate-[0.25] disabled:brightness-[0.72];
-    box-shadow: 0 4px 0 #1d1238;
-  }
-}
+  .btn-primary { @apply w-full px-4 py-3.5 text-xl text-stone-900; background: linear-gradient(180deg, #f9d88a, #e3a83f 55%, #c98a2b); }
+  .btn-go { @apply px-4 py-3 text-lg text-white; background: linear-gradient(180deg, #5fa862, #357c49 55%, #28643a); text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+  .btn-secondary { @apply px-4 py-3 text-stone-900; background: linear-gradient(180deg, #f8eed9, #ddc8a2); }
+  .btn-icon { @apply flex flex-col items-center justify-center py-2 leading-tight text-base; }
+  .btn-round { @apply w-11 h-11 !rounded-full text-stone-900 text-2xl; background: linear-gradient(180deg, #f9d88a, #d0922f); }
+  :is(button, a, input, summary):focus-visible { outline: 3px solid #f7cf6d; outline-offset: 2px; }
 
+  .price-tag { @apply flex flex-col items-center rounded-lg px-2 py-1.5; box-shadow: 0 3px 10px rgba(0,0,0,0.4); }
+  .game-title { font-family: "HH Icons", var(--font-sign); color: #fbe0a0; text-shadow: 0 2px 0 rgba(60,30,8,0.9), 0 6px 22px rgba(0,0,0,0.75); line-height: 1.05; }
+  .game-num { font-family: "HH Icons", var(--font-sign); font-variant-numeric: tabular-nums; }
+  /* A dark wooden panel with a thin brass edge */
+  .panel { @apply rounded-xl; border: 1px solid rgba(224,164,60,0.28); box-shadow: 0 8px 24px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,226,170,0.10); }
+  /* Cream paper, for anything you can pick */
+  .ticket { @apply rounded-xl text-stone-900; background: linear-gradient(180deg, #f8eed9, #e2cfab); box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 5px 14px rgba(0,0,0,0.45); }
 
-/* ---------- Visual shop scene ---------- */
-.bg-shop {
-  background: radial-gradient(ellipse at top, #4a3020 0%, #2a1d14 60%);
+  .rarity-common { background: linear-gradient(160deg,#f1e7d3,#cbb894); }
+  .rarity-rare { background: linear-gradient(160deg,#f1e7d3,#cbb894); box-shadow: 0 0 0 3px #5d8fa5; }
+  .rarity-epic { background: linear-gradient(160deg,#f1e7d3,#cbb894); box-shadow: 0 0 0 3px #8d68ab; }
+  .rarity-legendary { background: linear-gradient(160deg,#fdf0c4,#e0a43c); }
+  .stamp { @apply inline-block border-4 rounded px-4 py-1 text-3xl -rotate-12; font-family: var(--font-sign); animation: stamp 0.35s ease-out; }
 }
-.bg-wall {
-  background:
-    repeating-linear-gradient(90deg, rgba(0,0,0,0.08) 0 2px, transparent 2px 48px),
-    linear-gradient(180deg, #7a4f32 0%, #5c3a24 100%);
-}
-.bg-counter {
-  background:
-    repeating-linear-gradient(0deg, rgba(120,60,10,0.16) 0 3px, transparent 3px 34px),
-    linear-gradient(180deg, #c9742c 0%, #9c4f1c 100%);
-  border-top: 8px solid #ffbe5c;
-}
-.bg-shelf {
-  background: linear-gradient(180deg, #4a3cc0 0%, #33289a 100%);
-  box-shadow: 0 5px 0 #1d1238;
-}
-@layer components {
-  .price-tag {
-    @apply flex flex-col items-center rounded-xl px-2 py-1 border-[3px] border-stone-900; box-shadow: 0 4px 0 rgba(0,0,0,0.4);
-  }
-  .btn-icon {
-    @apply flex flex-col items-center justify-center gap-0 rounded-2xl py-1.5 leading-tight text-base border-[3px] border-stone-900 transition active:translate-y-1 disabled:saturate-[0.25] disabled:brightness-[0.72] disabled:active:translate-y-0;
-    font-family: "HH Icons", var(--font-lilita);
-    letter-spacing: 0.02em;
-    box-shadow: 0 5px 0 #1d1238, inset 0 2px 0 rgba(255,255,255,0.5);
-  }
-  .btn-round {
-    @apply w-11 h-11 rounded-full bg-gradient-to-b from-amber-200 to-amber-400 text-stone-900 text-2xl border-[3px] border-stone-900 transition active:translate-y-0.5 disabled:saturate-[0.25] disabled:brightness-[0.72];
-    font-family: "HH Icons", var(--font-lilita);
-    box-shadow: 0 3px 0 #1d1238;
-  }
-  /* Outlined cartoon text for titles and big numbers */
-  .game-title {
-    font-family: "HH Icons", var(--font-lilita);
-    color: #ffd54f;
-    -webkit-text-stroke: 2px #1d1238;
-    paint-order: stroke fill;
-    text-shadow: 0 4px 0 #1d1238;
-    letter-spacing: 0.01em;
-  }
-  .game-num {
-    font-family: "HH Icons", var(--font-lilita);
-    letter-spacing: 0.02em;
-  }
-  .panel {
-    @apply rounded-2xl border-[3px] border-stone-900;
-    box-shadow: 0 5px 0 rgba(0,0,0,0.45);
-  }
-  /* Item rarity frames (like loot in games) */
-  .rarity-common { background: linear-gradient(160deg,#f5f5f4,#d6d3d1); box-shadow: 0 0 0 3px #78716c; }
-  .rarity-rare { background: linear-gradient(160deg,#e0f2fe,#7dd3fc); box-shadow: 0 0 0 3px #0284c7, 0 0 14px #38bdf8; }
-  .rarity-epic { background: linear-gradient(160deg,#f3e8ff,#c084fc); box-shadow: 0 0 0 3px #7e22ce, 0 0 16px #a855f7; }
-  .rarity-legendary { background: linear-gradient(160deg,#fef9c3,#fbbf24); box-shadow: 0 0 0 3px #b45309, 0 0 20px #f59e0b; animation: legend-glow 1.6s ease-in-out infinite; }
-  @keyframes legend-glow { 50% { box-shadow: 0 0 0 3px #b45309, 0 0 30px #fde047; } }
-  .stamp {
-    @apply inline-block border-4 rounded-lg px-4 py-1 text-3xl font-black tracking-widest -rotate-12;
-    animation: stamp 0.35s ease-out;
-  }
-}
+.bg-counter { background: linear-gradient(180deg, #2c1c12, #1a100a); border-top: 1px solid rgba(224,164,60,0.28); }
+.bg-shelf { background: linear-gradient(180deg, #38261a, #22150d); }
 @keyframes stamp {
   from { transform: rotate(-12deg) scale(2.2); opacity: 0; }
   to { transform: rotate(-12deg) scale(1); opacity: 1; }
 }
 
 /* ---------- Auction, money and character animations ---------- */
-.crate {
-  background:
-    repeating-linear-gradient(90deg, rgba(0,0,0,0.18) 0 3px, transparent 3px 60px),
-    repeating-linear-gradient(0deg, rgba(0,0,0,0.10) 0 1px, transparent 1px 12px),
-    linear-gradient(180deg, #c8914f 0%, #9c6a34 100%);
-  border: 5px solid #6e4520;
-  box-shadow: 0 10px 0 #4a2e14, 0 14px 24px rgba(0,0,0,0.5);
-}
-.crate-open { animation: crate-open 0.6s ease-out forwards; }
-@keyframes crate-open {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.08) rotate(-2deg); }
-  100% { transform: scale(0.75); opacity: 0.35; height: 3rem; }
-}
 @keyframes gavel { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-35deg); } }
 @keyframes float-up { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-34px); opacity: 0; } }
 @keyframes coin-burst {
@@ -171,7 +109,7 @@ body {
 .animate-coin-spin { animation: coin-spin 0.6s ease-in-out 2; display: inline-block; }
 .animate-bob { animation: bob 1s ease-in-out infinite; }
 
-h1, h2, .font-display { font-family: "HH Icons", var(--font-lilita); }
+h1, h2, .font-display { font-family: "HH Icons", var(--font-sign); }
 @keyframes sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
 .animate-sway { animation: sway 3s ease-in-out infinite; transform-origin: top center; }
 @keyframes shine { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
@@ -210,10 +148,9 @@ h1, h2, .font-display { font-family: "HH Icons", var(--font-lilita); }
 @keyframes flicker { 0%, 92%, 100% { opacity: 1; } 93% { opacity: 0.55; } 95% { opacity: 1; } 96% { opacity: 0.7; } }
 .animate-flicker { animation: flicker 6s linear infinite; }
 
-/* Chunky game buttons: a shiny strip across the top, text kept upright inside a slanted button */
-.game-btn { position: relative; overflow: hidden; }
-.game-btn::before { content: ""; position: absolute; inset: 3px 6px auto 6px; height: 38%; border-radius: 8px; background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.08)); pointer-events: none; }
-.game-btn > * { position: relative; display: block; transform: skewX(6deg); }
+/* The big auction buttons: two stacked lines of text */
+.game-btn { position: relative; overflow: hidden; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -4px 0 rgba(0,0,0,0.25), 0 5px 14px rgba(0,0,0,0.5); }
+.game-btn > * { position: relative; display: block; }
 
 /* Phase 2: hype, charging, reveals, emotes, the haggle duel */
 @keyframes heart { 0%, 40%, 100% { transform: scale(1); } 15% { transform: scale(1.35); } 28% { transform: scale(1.1); } }
@@ -235,33 +172,58 @@ h1, h2, .font-display { font-family: "HH Icons", var(--font-lilita); }
 @keyframes deal-stamp { 0% { transform: scale(3) rotate(-24deg); opacity: 0; } 60% { transform: scale(0.92) rotate(-9deg); opacity: 1; } 100% { transform: scale(1) rotate(-9deg); opacity: 1; } }
 .animate-deal { animation: deal-stamp 0.35s cubic-bezier(0.3, 0, 0.6, 1) both; }
 
-/* ---------- Phase 3: living yard, motion and landscape ---------- */
-/* Text that sits straight on the background gets an ink outline, so it reads on any sky */
-.on-scene { color: #fff; font-weight: 900; -webkit-text-stroke: 4px #1d1238; paint-order: stroke fill; }
-.yard-layer { transform: translate3d(calc(var(--px, 0) * var(--d)), 0, 0) scale(1.07); transform-origin: bottom; will-change: transform; }
-@keyframes cloud-drift { from { transform: translateX(-200px); } to { transform: translateX(1560px); } }
-.yard-cloud { animation: cloud-drift 90s linear infinite; }
-@keyframes bird { 0% { transform: translate(-200px, 40px); } 50% { transform: translate(650px, -30px); } 100% { transform: translate(1600px, 30px); } }
-.yard-bird { animation: bird 26s linear infinite; }
-@keyframes yard-sway { 0%, 100% { transform: translateY(0) rotate(-0.25deg); } 50% { transform: translateY(7px) rotate(0.25deg); } }
-.yard-sway { animation: yard-sway 4s ease-in-out infinite; transform-origin: 700px 400px; }
-@keyframes twinkle { 50% { opacity: 0.15; } }
-.yard-twinkle { animation: twinkle 3s ease-in-out infinite; }
-@keyframes yard-glow { 50% { opacity: 0.18; } }
-.yard-glow { animation: yard-glow 4s ease-in-out infinite; }
+/* ---------- Home: a title screen. The painting on top, the menu at the bottom (or down the right on wide screens) ---------- */
+.home { display: flex; flex-direction: column; min-height: calc(100dvh - 2rem); }
+.home-title { padding: 2px 2px 0; }
+.logo { font-family: var(--font-sign); font-size: 62px; line-height: 0.88; letter-spacing: -0.01em; background: linear-gradient(180deg, #fff3cf 8%, #f3c766 46%, #c98f35 60%, #f6d27c 96%) 0 0 / 100% 0.88em; background-clip: text; -webkit-background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 #4a260b) drop-shadow(0 8px 16px rgba(0,0,0,0.75)); padding-bottom: 0.08em; }
+.home-cast { flex: 1; display: flex; align-items: flex-end; justify-content: center; min-height: 300px; margin: 0 -8px -2px; }
+.home-cast > * { filter: drop-shadow(0 6px 14px rgba(0,0,0,0.6)); margin: 0 -17px; }
+.home-cast > :nth-child(3) { translate: 0 9px; }
+.home-cast > :nth-child(2) { z-index: 1; scale: 1.14; transform-origin: bottom; }
+.home-menu { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 10px; }
+@media (orientation: landscape) and (min-width: 640px) {
+  .home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); grid-template-rows: auto 1fr; column-gap: 28px; min-height: calc(100dvh - 1rem); }
+  .home-title { grid-area: 1 / 1; padding: 10px 8px; } .home-cast { grid-area: 2 / 1; min-height: 0; margin-bottom: -10px; position: sticky; top: 0; }
+  .home-menu { grid-area: 1 / 2 / 3 / 3; align-self: center; padding: 60px 0 16px; }
+}
+@media (orientation: landscape) and (min-width: 1100px) and (min-height: 660px) { .logo { font-size: 132px; } .home-cast { zoom: 2; } .home-title p { font-size: 24px; } .home-menu { gap: 14px; } }
+@media (orientation: landscape) and (max-height: 500px) { .home-cast { zoom: 1.1; align-self: start; justify-content: flex-start; padding: 8px 0 0 24px; margin-bottom: 0; } .home-title { padding-top: 2px; } .home-title .logo { font-size: 50px; } }
+
+/* ---------- The painted backdrop ---------- */
+/* Text that sits straight on a painting */
+.on-scene { color: #fdf3dc; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 2px 14px rgba(0,0,0,0.9); }
+.backdrop-lean { transform: translate3d(calc(var(--px, 0) * -10px), 0, 0) scale(1.04); }
+.backdrop-soft { filter: blur(5px) brightness(0.82); transform: scale(1.04); }
+.backdrop-in { animation: backdrop-in 0.7s ease-out; }
+@keyframes backdrop-in { from { opacity: 0; } }
+/* Fills the screen like "cover", but as a real box, so the awning tint lines up with the picture */
+.shop-painting { --w: max(100vw, 56dvh); position: absolute; width: var(--w); height: calc(var(--w) * 1.7917); left: calc((100vw - var(--w)) * 0.62); top: calc((100dvh - var(--w) * 1.7917) * 0.27); }
+.mote { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #ffdf9a; opacity: 0; animation: mote 15s linear infinite; }
+@keyframes mote { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 0.7; } 80% { opacity: 0.45; } 100% { transform: translate(46px, -150px); opacity: 0; } }
 @keyframes price-pop { 0% { transform: scale(1.5); } 60% { transform: scale(0.93); } 100% { transform: scale(1); } }
 .animate-price { animation: price-pop 0.32s ease-out; }
 
 /* Side by side: the scene on the left, the controls on the right */
 @media (orientation: landscape) and (min-width: 640px) {
+  .two-page { flex-direction: row !important; align-items: center; gap: 28px !important; margin-block: auto; } .two-page > * { flex: 1; min-width: 0; }
   .side-by-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); gap: 14px; align-items: start; }
 }
+.two-page { display: flex; flex-direction: column; gap: 1rem; padding-block: 1rem; }
 /* Short landscape phones: shrink the scene so it fits without scrolling */
 @media (orientation: landscape) and (min-width: 640px) and (max-height: 500px) { .scene-fit { zoom: 0.84; } }
 @media (orientation: landscape) and (min-width: 640px) and (max-height: 425px) { .scene-fit { zoom: 0.71; } .haggle-fit { zoom: 0.84; } }
+/* Laptops: everything grows to fill the window instead of sitting in a phone-sized strip */
+@media (orientation: landscape) and (min-width: 1100px) and (min-height: 660px) {
+  .side-by-side { grid-template-columns: minmax(0, 1fr) 400px; gap: 22px; }
+  .scene-fit { zoom: 1.45; }
+  .tutorial-fit { zoom: 1.75; height: 320px !important; }
+  .side-fit { zoom: 1.12; }
+  .haggle-fit { grid-template-columns: 1.2fr 1fr !important; }
+  .haggle-fit > :last-child { justify-content: center; }
+}
 
-/* Painted characters get an ink outline, like a sticker, to match the cartoon world */
-.sticker { filter: saturate(1.25) contrast(1.05) drop-shadow(1.5px 0 0 #1d1238) drop-shadow(-1.5px 0 0 #1d1238) drop-shadow(0 -1.5px 0 #1d1238); }
+@media (orientation: landscape) and (min-width: 1300px) and (min-height: 790px) { .scene-fit { zoom: 1.74; } .side-by-side > .side-fit { align-self: center; } .two-page { zoom: 1.2; max-width: 980px; margin-inline: auto; width: 100%; } }
+
 /* Last 3 seconds: the clock beats bigger and smaller, so the price never fades out */
 @keyframes throb { 50% { transform: scale(1.09); } }
 .animate-throb { animation: throb 0.5s ease-in-out infinite; }

@@ -6,7 +6,7 @@ import { ItemArt } from "../Art";
 import { RARITY_LABEL, rarityFor, type Rarity } from "@/lib/rarity";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-IN");
-export const GLOW: Record<Rarity, string> = { common: "#d6d3d1", rare: "#38bdf8", epic: "#c084fc", legendary: "#fbbf24" };
+export const GLOW: Record<Rarity, string> = { common: "#d6c3a5", rare: "#7fb3c8", epic: "#b48ad0", legendary: "#f0b94a" };
 
 // Spinning light rays behind a freshly opened item. Rarer = bigger.
 export function RarityGlow({ rarity }: { rarity: Rarity }) {
@@ -56,11 +56,11 @@ export function MissedOut({ winner, price, total, items }: {
         <RarityGlow rarity={r} />
         <ItemArt emoji={best.emoji} className="w-24 h-24 text-7xl animate-pop" />
       </div>
-      <span className={`relative font-display text-xs px-2 py-0.5 rounded border-2 border-stone-900 ${RARITY_LABEL[r].color}`}>{RARITY_LABEL[r].text}</span>
+      <span className={`relative font-display text-xs px-2 py-0.5 rounded border border-stone-950/80 ${RARITY_LABEL[r].color}`}>{RARITY_LABEL[r].text}</span>
       <p className="font-display text-xl text-white mt-1">{best.name} · 💰{fmt(best.trueValue)}</p>
       <div className="flex flex-wrap justify-center gap-1.5 mt-2">
         {sorted.slice(1).map((it, i) => (
-          <div key={i} className={`w-14 rounded-xl border-2 p-1 ${it.junk ? "opacity-60" : ""}`} style={{ borderColor: it.junk ? "#57534e" : GLOW[rarityFor(it.trueValue)], background: "#0f172a" }}>
+          <div key={i} className={`w-14 rounded-xl border-2 p-1 ${it.junk ? "opacity-60" : ""}`} style={{ borderColor: it.junk ? "#57534e" : GLOW[rarityFor(it.trueValue)], background: "#1a100a" }}>
             <ItemArt emoji={it.emoji} className="w-8 h-8 mx-auto text-2xl" />
             <span className="block text-[11px] font-black text-white">{it.junk ? "junk" : fmt(it.trueValue)}</span>
           </div>

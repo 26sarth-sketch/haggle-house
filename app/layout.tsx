@@ -1,14 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Lilita_One, Nunito } from "next/font/google";
+import { Barlow, Geist_Mono, Patua_One } from "next/font/google";
 import "./globals.css";
 
-// Nunito: rounded, friendly body text. Lilita One: chunky cartoon font for titles and numbers.
-const geistSans = Nunito({
+// Patua One: a sturdy slab, like painted shop signs and price tags. Barlow: plain, clear body text.
+const geistSans = Barlow({
+  weight: ["500", "600", "700", "800"],
   variable: "--font-geist-sans",
   subsets: ["latin"],
 });
-const display = Lilita_One({
-  variable: "--font-lilita",
+const display = Patua_One({
+  variable: "--font-sign",
   weight: "400",
   subsets: ["latin"],
 });
@@ -26,7 +27,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#2fa8ff",
+  themeColor: "#0f0906",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

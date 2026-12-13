@@ -24,7 +24,7 @@ import AuctionTimer from "./ui/AuctionTimer";
 import HypeMeter from "./ui/HypeMeter";
 import BidButton, { QuickBids } from "./ui/BidButton";
 import { CountUp, MissedOut, RarityGlow } from "./ui/CrateReveal";
-import StorageRoom, { Crate3D } from "./ui/StorageRoom";
+import StorageRoom, { MysteryChest } from "./ui/StorageRoom";
 import { CONTAINERS, containersForDay, type ContainerKey, type ContainerType } from "@/lib/game/containers";
 
 interface RivalPublic { key: string; name: string; look: string }
@@ -479,7 +479,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-4 py-24">
         <LotDots order={order} lotNo={lotNo} />
-        <div className="text-7xl animate-gavel origin-bottom-right">🔨</div>
+        <div className="w-28 h-28 rounded-full border-2 border-amber-300 bg-stone-800 overflow-hidden flex items-end justify-center animate-bob"><Face k="auctioneer" mood="neutral" size={108} /></div>
         <p className="on-scene text-base text-center">The auctioneer is walking to {daily ? "today's crate" : `container ${lotNo} of ${LOTS}`}…</p>
       </div>
     );
@@ -489,7 +489,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       <div className="flex flex-col items-center gap-4 py-20 text-center">
         <div className="text-6xl">📦</div>
         <p>This container couldn&apos;t be auctioned.</p>
-        <button className="btn-primary" onClick={() => (lotNo < lotCount ? startLot(lotNo + 1) : onDone())}>{lotNo < lotCount ? "➡️ Next container" : daily ? "🏠 Home" : "🔑 Open the shop"}</button>
+        <button className="btn-primary" onClick={() => (lotNo < lotCount ? startLot(lotNo + 1) : onDone())}>{lotNo < lotCount ? "➡️ Next container" : daily ? "🏠 Home" : "Open the shop"}</button>
       </div>
     );
   }
@@ -520,18 +520,18 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     const ord = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
     return (
       <div className="flex flex-col gap-3 animate-pop">
-        <Panel title="🏁 Today's yard results">
+        <Panel title="Today's yard results">
           <div className="flex flex-col gap-2.5">
             {people.map((p, i) => (
               <div key={p.key} className="flex items-center gap-2 animate-pop" style={{ animationDelay: `${i * 0.15}s` }}>
                 <span className="w-9 font-display text-lg text-white text-right">{ord(place(i))}</span>
-                <div className={`relative shrink-0 w-12 h-12 rounded-xl border-[3px] overflow-hidden flex items-end justify-center ${p.key === "player" ? "border-emerald-400 bg-emerald-900" : "border-sky-400 bg-slate-800"}`}>
+                <div className={`relative shrink-0 w-12 h-12 rounded-xl border-2 overflow-hidden flex items-end justify-center ${p.key === "player" ? "border-emerald-400 bg-emerald-900" : "border-sky-400 bg-slate-800"}`}>
                   {p.key === "player" ? <span className="font-display text-yellow-300 text-sm -rotate-6 self-center">YOU</span> : <Face k={p.look} mood={p.profit > 0 ? "happy" : p.profit < 0 ? "annoyed" : "neutral"} size={46} />}
                   {place(i) === 1 && p.profit > 0 && <span className="absolute -top-1 left-1/2 -translate-x-1/2 text-base">👑</span>}
                 </div>
                 <div className="relative flex-1 h-10 rounded-xl bg-stone-950 border-2 border-stone-600 overflow-hidden">
                   {p.profit !== 0 && <div className={`absolute inset-y-0 left-0 ${p.profit > 0 ? "bg-gradient-to-b from-lime-400 to-emerald-600" : "bg-gradient-to-b from-rose-400 to-rose-700"}`} style={{ width: `${Math.max(18, (Math.abs(p.profit) / top) * 100)}%` }} />}
-                  <span className="relative px-2 leading-10 font-black text-white drop-shadow-[0_2px_0_#1d1238]">
+                  <span className="relative px-2 leading-10 font-black text-white drop-shadow-[0_2px_3px_rgba(0,0,0,0.65)]">
                     {!p.bought ? "Bought nothing" : p.profit === 0 ? "Broke even" : `${p.profit > 0 ? "+" : "−"}💰${fmt(Math.abs(p.profit))}`}
                   </span>
                 </div>
@@ -540,7 +540,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
           </div>
           <p className="text-[11px] text-sky-100/80 text-center mt-3">Profit = what the containers were worth − what was paid. Your van items still need selling in the shop!</p>
         </Panel>
-        <button className="btn-go mx-auto" onClick={onDone}>🔑 Open the shop</button>
+        <button className="btn-go mx-auto" onClick={onDone}>Open the shop</button>
       </div>
     );
   }
@@ -561,9 +561,9 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         />
       )}
 
-      <div className="contents wide:flex flex-col gap-2.5">
+      <div className="side-fit contents wide:flex flex-col gap-2.5">
       <div className="order-first flex items-center justify-between gap-2">
-        {daily ? <span className="shrink-0 rounded-full border-[3px] border-stone-900 bg-rose-500 text-white font-display text-base px-3 py-0.5">📅 #{data.daily}</span> : <LotDots order={order} lotNo={lotNo} />}
+        {daily ? <span className="shrink-0 rounded-full border border-stone-950/80 bg-rose-500 text-white font-display text-base px-3 py-0.5">📅 #{data.daily}</span> : <LotDots order={order} lotNo={lotNo} />}
         <span className="on-scene font-display !font-normal text-[17px] leading-tight text-center">{box.name}</span>
         <SpeedChip speed={speed} onSpeed={onSpeed} />
       </div>
@@ -574,11 +574,11 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       )}
 
       {jackpot && phase !== "van" && !missed && (
-        <div className="relative rounded-3xl border-[3px] border-stone-900 p-3 text-center animate-pop overflow-hidden" style={{ background: result?.won ? "radial-gradient(circle at 50% 30%, #fff7c2, #fbbf24 45%, #b45309)" : "radial-gradient(circle at 50% 30%, #e7e5e4, #a8a29e 50%, #57534e)" }}>
+        <div className="relative rounded-3xl border border-stone-950/80 p-3 text-center animate-pop overflow-hidden" style={{ background: result?.won ? "radial-gradient(circle at 50% 30%, #fff7c2, #fbbf24 45%, #b45309)" : "radial-gradient(circle at 50% 30%, #e7e5e4, #a8a29e 50%, #57534e)" }}>
           <div className="absolute inset-0 pointer-events-none text-2xl">
             {result?.won && Array.from({ length: 10 }, (_, i) => <span key={i} className="absolute animate-float-up" style={{ left: `${8 + i * 9}%`, top: `${30 + (i % 3) * 20}%`, animationDelay: `${i * 0.12}s` }}>{i % 2 ? "✨" : "💰"}</span>)}
           </div>
-          <p className="game-title text-4xl">{result?.won ? "💎 JACKPOT!" : "💔 Missed a jackpot!"}</p>
+          <p className="game-title text-4xl">{result?.won ? "Jackpot!" : "Missed a jackpot!"}</p>
           <ItemArt emoji={jackpot.emoji} className="w-24 h-24 mx-auto my-1 text-6xl animate-bob" />
           <p className="font-black text-stone-900">{jackpot.name}</p>
           <p className="game-num text-2xl text-emerald-900">💰 {fmt(jackpot.trueValue)}</p>
@@ -588,16 +588,16 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       {/* SKIP/LEAVE · power-ups · BID, with the auctioneer's call as a subtitle above */}
       {bidding && (
         <>
-          <div key={callText} aria-live="polite" className="rounded-xl bg-stone-950/90 border-2 border-amber-300/80 px-3 py-1.5 text-center text-base font-black leading-tight text-amber-100 animate-pop">🔨 {callText}</div>
+          <div key={callText} aria-live="polite" className="rounded-xl bg-stone-950/80 px-3 py-2 text-center text-[17px] font-bold leading-tight text-amber-100 animate-pop">{callText}</div>
           <div className="flex items-center gap-3">
             <PowerBar compact powers={powers} where="auction" onUse={usePower} disabled={busy || talking || phase === "war"}
               used={{ flash: flashMode || Object.keys(flashes).length >= 2 || data.slots.every((s, i) => s.visible || flashes[i]), freeze: phase !== "bidding", read: phase !== "bidding" || readUsed }} />
             <QuickBids high={high} cash={cash} disabled={!canBid} onBid={bid} />
           </div>
           <div className="grid grid-cols-[2fr_3fr] gap-2 items-center">
-            <button className="game-btn h-[68px] -skew-x-6 rounded-xl border-[4px] border-stone-900 bg-gradient-to-b from-rose-400 via-rose-500 to-rose-700 text-white shadow-[0_5px_0_#1d1238] active:translate-y-1 active:shadow-none transition disabled:saturate-[0.25] disabled:brightness-[0.72] "
+            <button className="game-btn h-[68px] rounded-xl border border-stone-950/80 bg-gradient-to-b from-rose-400 via-rose-500 to-rose-700 text-white shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] active:translate-y-1 active:shadow-none transition disabled:saturate-[0.5] disabled:brightness-[0.55] "
               disabled={phase === "inspect" ? false : phase !== "bidding" || busy || talking || highBy === "player"} onClick={() => { sfx.tap(); if (phase === "inspect") skip(); else settle(); }}>
-              <span className="font-display text-2xl leading-none drop-shadow-[0_2px_0_#1d1238]">{phase === "inspect" ? "SKIP" : "LEAVE"}</span>
+              <span className="font-display text-2xl leading-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.65)]">{phase === "inspect" ? "SKIP" : "LEAVE"}</span>
               <span className="text-[12px] font-black opacity-90">{phase === "inspect" ? "start bidding" : "drop out"}</span>
             </button>
             <BidButton high={high} step={step} cash={cash} disabled={!canBid} onBid={bid}
@@ -607,7 +607,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
           {Object.keys(flashes).length > 0 && (
             <div className="flex flex-col gap-1">
               {Object.entries(flashes).map(([i, f]) => (
-                <div key={i} className="rounded-lg bg-yellow-100 text-stone-900 text-[11px] font-bold leading-snug px-2 py-1 border-2 border-stone-900 animate-pop">
+                <div key={i} className="rounded-lg bg-yellow-100 text-stone-900 text-[11px] font-bold leading-snug px-2 py-1 border border-stone-950/80 animate-pop">
                   🔦 Box {Number(i) + 1}: {f.glimpse}. <i className="font-semibold">&ldquo;{f.clue}&rdquo;</i>
                 </div>
               ))}
@@ -619,15 +619,15 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       {/* Meet today's rivals */}
       {phase === "intro" && (
         <Overlay>
-          <Panel title={daily ? "📅 Today's daily crate" : "Today's rivals"}>
+          <Panel title={daily ? "Today's daily crate" : "Today's rivals"}>
             <div className="flex flex-col gap-2.5">
               {rivals.map((r, i) => (
                 <div key={r.key} className="flex items-center gap-3 animate-pop" style={{ animationDelay: `${i * 0.15}s` }}>
-                  <div className="shrink-0 w-16 h-16 rounded-2xl border-[3px] border-sky-400 bg-gradient-to-b from-sky-300 to-sky-600 overflow-hidden flex items-end justify-center"><Face k={r.look} mood="smug" size={62} /></div>
-                  <div className="relative flex-1 rounded-xl bg-white border-[3px] border-stone-900 px-2.5 py-1.5 text-stone-900">
+                  <div className="shrink-0 w-16 h-16 rounded-2xl border-2 border-sky-400 bg-gradient-to-b from-stone-600 to-stone-900 overflow-hidden flex items-end justify-center"><Face k={r.look} mood="smug" size={62} /></div>
+                  <div className="relative flex-1 rounded-xl bg-[#fbf3e2] px-2.5 py-1.5 text-stone-900">
                     <p className="font-display text-lg leading-tight">{r.name}</p>
                     <p className="text-[13px] font-bold leading-snug">{TAUNTS[r.key] ?? "Let's do this."}</p>
-                    <span className="absolute -left-[9px] top-4 w-3 h-3 bg-white border-l-[3px] border-b-[3px] border-stone-900 rotate-45" />
+                    <span className="absolute -left-[5px] top-4 w-3 h-3 bg-[#fbf3e2] rotate-45" />
                   </div>
                 </div>
               ))}
@@ -635,35 +635,35 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
             {daily && <p className="text-center text-[15px] font-black text-white mt-3">One crate, one try, {fmt(cash)} coins. Everyone gets the same crate and the same rivals today. Most profit wins!</p>}
             {data.hype && !daily && <p className="text-center text-sm font-bold text-amber-200 mt-3">🎙️ &ldquo;{data.hype}&rdquo;</p>}
           </Panel>
-          <button className="btn-go mx-auto mt-3 text-2xl px-10" onClick={() => { sfx.tap(); beginInspect(1); }}>START ▶</button>
+          <button className="btn-go mx-auto mt-3 text-2xl px-10" onClick={() => { sfx.tap(); beginInspect(1); }}>Start</button>
         </Overlay>
       )}
 
       {/* The profit reel */}
       {phase === "reel" && result && (
         <Overlay>
-          <Panel title={result.total >= result.price ? "💰 Container result" : "💸 Container result"}>
+          <Panel title={result.total >= result.price ? "Container result" : "Container result"}>
             <ProfitReel paid={result.price} worth={result.total} />
             <p className="text-center text-sm font-bold text-sky-100 mt-2">Paid 💰{fmt(result.price)} · Worth 💰{fmt(result.total)}</p>
           </Panel>
-          {brag && !daily && <button className="btn-primary mt-3" onClick={() => { sfx.tap(); onShare(brag); }}>📸 Share this win</button>}
-          <button className="btn-go mx-auto mt-3 text-2xl px-10" onClick={() => { sfx.tap(); if (daily) onDone(); else setPhase("van"); }}>OK!</button>
+          {brag && !daily && <button className="btn-primary mt-3" onClick={() => { sfx.tap(); onShare(brag); }}>Share this win</button>}
+          <button className="btn-go mx-auto mt-3 text-2xl px-10" onClick={() => { sfx.tap(); if (daily) onDone(); else setPhase("van"); }}>Continue</button>
         </Overlay>
       )}
 
       {/* Choose what goes in the van */}
       {phase === "van" && result && (
         <VanPicker items={result.items} keep={keep} keptIdx={keptIdx} vanLeft={vanLeft} yardCash={yardCash} onToggle={toggleKeep}
-          onDone={next} doneLabel={lotNo < lotCount ? `DONE · next container (${lotNo + 1}/${LOTS})` : "DONE · today's results"} />
+          onDone={next} doneLabel={lotNo < lotCount ? `Next container (${lotNo + 1}/${LOTS})` : "See today's results"} />
       )}
 
       {/* A rival's container: see what you missed (or dodged) */}
       {phase === "open" && result && !result.won && missed && (
         <Overlay>
-          <Panel title={result.total > result.price ? "😩 You missed out!" : "😅 Lucky escape!"}>
+          <Panel title={result.total > result.price ? "You missed out!" : "Lucky escape!"}>
             <MissedOut winner={nameOf(result.winner)} price={result.price} total={result.total} items={result.items} />
           </Panel>
-          <button className="btn-go mx-auto mt-3" onClick={next}>{lotNo < lotCount ? `Next container (${lotNo + 1}/${LOTS}) ▶` : daily ? "See my result ▶" : "🏁 Today's results"}</button>
+          <button className="btn-go mx-auto mt-3" onClick={next}>{lotNo < lotCount ? `Next container (${lotNo + 1}/${LOTS})` : daily ? "See my result" : "Today's results"}</button>
         </Overlay>
       )}
 
@@ -686,7 +686,7 @@ function ProfitReel({ paid, worth }: { paid: number; worth: number }) {
   const color = profit >= 0 ? "#16a34a" : "#dc2626";
   const chars = [profit >= 0 ? "+" : "−", "💰", ...fmt(Math.abs(profit))];
   return (
-    <div className="mx-auto flex gap-1 rounded-2xl border-[4px] border-stone-900 bg-gradient-to-b from-yellow-200 via-amber-300 to-amber-500 p-1.5 w-fit">
+    <div className="mx-auto flex gap-1 rounded-2xl border border-stone-950/80 bg-gradient-to-b from-yellow-200 via-amber-300 to-amber-500 p-1.5 w-fit">
       {chars.map((ch, i) => <ReelCell key={i} ch={ch} go={go} delay={i * 200} color={color} />)}
     </div>
   );
@@ -696,13 +696,13 @@ function ReelCell({ ch, go, delay, color }: { ch: string; go: boolean; delay: nu
   const digit = /\d/.test(ch);
   const narrow = ch === ",";
   return (
-    <div className={`relative overflow-hidden rounded-lg border-2 border-stone-900 ${narrow ? "w-4" : "w-10"}`} style={{ height: H, background: "linear-gradient(180deg,#d6d3d1,#fffdf5 30%,#fffdf5 70%,#d6d3d1)" }}>
+    <div className={`relative overflow-hidden rounded-lg border border-stone-950/80 ${narrow ? "w-4" : "w-10"}`} style={{ height: H, background: "linear-gradient(180deg,#d6d3d1,#fffdf5 30%,#fffdf5 70%,#d6d3d1)" }}>
       {digit ? (
         <div className="absolute inset-x-0 top-0 transition-transform ease-out" style={{ transform: `translateY(-${(go ? 20 + Number(ch) : 0) * H}px)`, transitionDuration: "1500ms", transitionDelay: `${delay}ms` }}>
-          {Array.from({ length: 30 }, (_, i) => <div key={i} className="flex items-center justify-center font-display text-4xl" style={{ height: H, color, WebkitTextStroke: "1.5px #1d1238" }}>{i % 10}</div>)}
+          {Array.from({ length: 30 }, (_, i) => <div key={i} className="flex items-center justify-center font-display text-4xl" style={{ height: H, color, WebkitTextStroke: "1.5px #1a0f08" }}>{i % 10}</div>)}
         </div>
       ) : (
-        <div className="h-full flex items-center justify-center font-display text-3xl" style={{ color, WebkitTextStroke: ch === "💰" ? undefined : "1.5px #1d1238" }}>{ch}</div>
+        <div className="h-full flex items-center justify-center font-display text-3xl" style={{ color, WebkitTextStroke: ch === "💰" ? undefined : "1.5px #1a0f08" }}>{ch}</div>
       )}
     </div>
   );
@@ -720,19 +720,19 @@ function VanPicker({ items, keep, keptIdx, vanLeft, yardCash, onToggle, onDone, 
     <div className="flex flex-col gap-3 animate-pop">
       <Panel title="Choose items to take">
         {/* The van */}
-        <div className="rounded-2xl border-[3px] border-stone-900 bg-gradient-to-b from-lime-500 to-emerald-700 p-2">
-          <div className="flex items-center gap-2 font-display text-white text-lg drop-shadow-[0_2px_0_#1d1238]">
+        <div className="rounded-2xl border border-stone-950/80 bg-gradient-to-b from-[#2b6b40] to-[#17402a] p-2">
+          <div className="flex items-center gap-2 font-display text-white text-lg drop-shadow-[0_2px_3px_rgba(0,0,0,0.65)]">
             <span className="text-3xl">🚐</span> Take to shop
             <span className="ml-auto text-sm">worth 💰{fmt(vanValue)}</span>
           </div>
           <div className="grid grid-cols-3 gap-2 mt-1.5">
             {Array.from({ length: VAN_SPACE }, (_, s) => {
-              if (s < used) return <div key={s} className="h-[66px] rounded-xl border-[3px] border-stone-900 bg-stone-700 flex flex-col items-center justify-center text-stone-300"><span className="text-2xl">🔒</span><span className="text-[11px] font-black">full today</span></div>;
+              if (s < used) return <div key={s} className="h-[66px] rounded-xl border border-stone-950/80 bg-stone-700 flex flex-col items-center justify-center text-stone-300"><span className="text-2xl">🔒</span><span className="text-[11px] font-black">full today</span></div>;
               const idx = keptIdx[s - used];
-              if (idx === undefined) return <div key={s} className="h-[66px] rounded-xl border-[3px] border-dashed border-white/70 bg-black/20 flex items-center justify-center text-3xl"><span className="opacity-25 grayscale">📦</span></div>;
+              if (idx === undefined) return <div key={s} className="h-[66px] rounded-xl border-2 border-dashed border-white/70 bg-black/20 flex items-center justify-center text-3xl"><span className="opacity-25 grayscale">📦</span></div>;
               const it = items[idx];
               return (
-                <button key={s} onClick={() => onToggle(idx)} className="h-[66px] rounded-xl border-[3px] border-stone-900 bg-amber-100 flex flex-col items-center justify-center animate-pop">
+                <button key={s} onClick={() => onToggle(idx)} className="h-[66px] rounded-xl border border-stone-950/80 bg-amber-100 flex flex-col items-center justify-center animate-pop">
                   <ItemArt emoji={it.emoji} className="w-9 h-9 text-2xl" />
                   <span className="text-[11px] font-black text-emerald-800">💰{fmt(it.trueValue)}</span>
                 </button>
@@ -749,12 +749,12 @@ function VanPicker({ items, keep, keptIdx, vanLeft, yardCash, onToggle, onDone, 
             const on = !!keep[i];
             return (
               <button key={i} onClick={() => onToggle(i)} disabled={it.junk}
-                className={`relative rounded-2xl p-1.5 pt-2.5 text-center transition active:scale-90 border-[3px] ${it.junk ? "bg-stone-700 text-stone-300 border-stone-800 opacity-70" : on ? "bg-teal-900/60 border-lime-300 opacity-60" : "bg-gradient-to-b from-teal-400 to-teal-700 border-teal-200 text-white"}`}>
-                {!it.junk && <span className={`absolute -top-2 left-1/2 -translate-x-1/2 font-display text-[11px] px-1 rounded border-2 border-stone-900 ${RARITY_LABEL[r].color}`}>{RARITY_LABEL[r].text}</span>}
+                className={`relative rounded-2xl p-1.5 pt-2.5 text-center transition active:scale-90 border-2 ${it.junk ? "bg-stone-700 text-stone-300 border-stone-800 opacity-70" : on ? "bg-teal-900/60 border-lime-300 opacity-60" : "bg-gradient-to-b from-stone-700 to-stone-900 border-amber-300/40 text-white"}`}>
+                {!it.junk && <span className={`absolute -top-2 left-1/2 -translate-x-1/2 font-display text-[11px] px-1 rounded border border-stone-950/80 ${RARITY_LABEL[r].color}`}>{RARITY_LABEL[r].text}</span>}
                 {on && <span className="absolute top-0.5 right-1 text-lg">✅</span>}
                 <ItemArt emoji={it.emoji} className="w-11 h-11 mx-auto text-3xl" />
                 <div className="text-[11px] font-bold leading-tight mt-0.5 line-clamp-1">{it.name}</div>
-                <div className="font-display text-base drop-shadow-[0_2px_0_#1d1238]">{it.junk ? "JUNK" : `💰${fmt(it.trueValue)}`}</div>
+                <div className="font-display text-base drop-shadow-[0_2px_3px_rgba(0,0,0,0.65)]">{it.junk ? "Junk" : `💰${fmt(it.trueValue)}`}</div>
               </button>
             );
           })}
@@ -776,7 +776,7 @@ function LotDots({ order, lotNo }: { order: ContainerKey[]; lotNo: number }) {
   return (
     <div className="flex gap-1.5">
       {order.map((k, i) => (
-        <div key={k} className={`w-9 h-9 rounded-lg border-[3px] border-stone-900 relative transition ${i + 1 === lotNo ? "scale-110 ring-2 ring-yellow-300" : i + 1 < lotNo ? "brightness-75 grayscale" : ""}`}>
+        <div key={k} className={`w-9 h-9 rounded-lg border border-stone-950/80 relative transition ${i + 1 === lotNo ? "scale-110 ring-2 ring-yellow-300" : i + 1 < lotNo ? "brightness-75 grayscale" : ""}`}>
           <div className="absolute inset-0 rounded-[5px] overflow-hidden"><ContainerDoor type={k} /></div>
           <span className="absolute -bottom-1.5 -right-1.5 bg-stone-900 text-amber-300 text-[11px] font-black rounded px-1">{i + 1}</span>
         </div>
@@ -813,7 +813,7 @@ function Stage({ box, slots, door, phase, plate, inspected, inspecting, onInspec
     const revealed = !!item && i < shown;
     const shineable = flashMode && !s.visible && !flashes[i] && !open;
     const lit = !!flashes[i];
-    const size = big ? "w-[76px] h-[76px] text-5xl" : "w-14 h-14 text-4xl";
+    const size = big ? "w-[84px] h-[84px] text-5xl" : "w-14 h-14 text-4xl";
     return (
       <button key={i} type="button" onClick={() => (s.visible ? onInspect(i) : onShine(i))}
         disabled={!(shineable || (s.visible && phase === "inspect" && !inspected[i]))}
@@ -830,33 +830,33 @@ function Stage({ box, slots, door, phase, plate, inspected, inspecting, onInspec
         ) : s.visible ? (
           <ItemArt emoji={s.emoji!} className={`${size} ${inspecting === i ? "animate-bob" : ""}`} />
         ) : (
-          <Crate3D variant={i} lit={lit} label={lit ? "💡" : "?"} size={back.length > 3 ? 60 : 70} />
+          <MysteryChest lit={lit} label={lit ? "" : "?"} size={back.length > 3 ? 58 : 70} />
         )}
         {/* a soft shadow on the floor, so things sit in the room instead of floating */}
         <span aria-hidden className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-[80%] h-2.5 rounded-[50%] bg-black/40 blur-[2px] -z-10" />
         {!open && s.visible && (
-          <span className={`absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md px-1 text-[11px] font-black border-2 border-stone-900 ${inspected[i] ? "bg-emerald-300 text-stone-900" : inspecting === i ? "bg-white text-stone-900" : "bg-stone-900/80 text-white"}`}>
+          <span className={`absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md px-1 text-[11px] font-black border border-stone-950/80 ${inspected[i] ? "bg-emerald-300 text-stone-900" : inspecting === i ? "bg-[#fbf3e2] text-stone-900" : "bg-stone-900/80 text-white"}`}>
             {inspected[i] ? `💰${fmt(s.low!)}–${fmt(s.high!)}` : inspecting === i ? "🔍…" : phase === "inspect" ? "🔍 tap" : "?"}
           </span>
         )}
         {revealed && i === shown - 1 && (
           <span key={`lbl${shown}`} className="absolute left-1/2 bottom-full z-50 pointer-events-none w-[130px] text-center font-display leading-tight animate-float-label"
-            style={{ color: item!.junk ? "#d6d3d1" : "#4ade80", WebkitTextStroke: "1px #14532d", textShadow: "0 2px 0 #1d1238" }}>
+            style={{ color: item!.junk ? "#d8ccbb" : "#ffe3a0", textShadow: "0 1px 2px #000, 0 0 10px rgba(0,0,0,0.9)" }}>
             <span className="block text-[13px]">{item!.name}</span>
-            {!item!.junk && <span className={`inline-block rounded border-2 border-stone-900 px-1.5 text-[11px] ${RARITY_LABEL[rarityFor(item!.trueValue)].color}`} style={{ WebkitTextStroke: "0", textShadow: "none" }}>{RARITY_LABEL[rarityFor(item!.trueValue)].text}</span>}
-            <span className="block text-2xl">{item!.junk ? "JUNK" : `💰${fmt(item!.trueValue)}`}</span>
+            {!item!.junk && <span className={`inline-block rounded border border-stone-950/80 px-1.5 text-[11px] ${RARITY_LABEL[rarityFor(item!.trueValue)].color}`} style={{ textShadow: "none" }}>{RARITY_LABEL[rarityFor(item!.trueValue)].text}</span>}
+            <span className="block text-2xl">{item!.junk ? "Junk" : `💰${fmt(item!.trueValue)}`}</span>
           </span>
         )}
-        {!open && lit && <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[11px] font-black rounded px-1 bg-yellow-200 text-stone-900 border-2 border-stone-900">Box {i + 1}</span>}
+        {!open && lit && <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[11px] font-black rounded px-1 bg-yellow-200 text-stone-900 border border-stone-950/80">Box {i + 1}</span>}
       </button>
     );
   };
 
   return (
-    <div className={`scene-fit relative h-[416px] rounded-3xl border-[4px] border-stone-900 overflow-hidden shadow-[0_6px_0_#1d1238] bg-stone-900 ${phase === "sold" ? "animate-shake" : ""}`}>
+    <div className={`scene-fit relative h-[416px] rounded-3xl border border-stone-950/80 overflow-hidden shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] bg-stone-900 ${phase === "sold" ? "animate-shake" : ""}`}>
       {/* The room itself, seen through the doorway */}
       <div className="absolute inset-x-0 top-10 bottom-0"><StorageRoom type={box.key} /></div>
-      <div className="absolute inset-x-0 bottom-0 h-16 pointer-events-none" style={{ background: "linear-gradient(0deg, rgba(29,18,56,0.25), transparent)" }} />
+      <div className="absolute inset-x-0 bottom-0 h-16 pointer-events-none" style={{ background: "linear-gradient(0deg, rgba(15,9,6,0.35), transparent)" }} />
 
       {/* Container frame along the top, with the lot plate */}
       <div className="absolute inset-x-0 top-0 h-10 z-40 border-b-[4px] border-stone-900" style={{ background: `linear-gradient(180deg,${box.frame[0]},${box.frame[1]})` }}>
@@ -870,7 +870,7 @@ function Stage({ box, slots, door, phase, plate, inspected, inspecting, onInspec
         {lock !== "none" && door >= 100 && (
           <button type="button" onClick={onCut} disabled={!canCut} className="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center">
             <div className="relative w-28 h-16">
-              <div className="absolute left-2 right-2 top-2 h-3 rounded-full bg-stone-700 border-2 border-stone-900" />
+              <div className="absolute left-2 right-2 top-2 h-3 rounded-full bg-stone-700 border border-stone-950/80" />
               <span className={`absolute left-1/2 -translate-x-1/2 top-3 text-5xl drop-shadow ${lock === "cut" ? "animate-lock-drop" : ""}`}>{lock === "cut" ? "🔓" : "🔒"}</span>
               <span className={`absolute -right-3 -top-3 text-5xl ${lock === "locked" && canCut ? "animate-snip" : lock === "cut" ? "rotate-[-30deg]" : ""}`}>✂️</span>
             </div>
@@ -889,7 +889,7 @@ function Stage({ box, slots, door, phase, plate, inspected, inspecting, onInspec
               <span key={`e${onStage.id}`} aria-hidden className="absolute left-1 -top-3 z-50 text-3xl animate-emote pointer-events-none">{onStage.amount ? EMOTES[r.key]?.bid : EMOTES[r.key]?.fold}</span>
             )}
             {reads?.[r.key] && (
-              <span className={`absolute left-full ml-2 ${n === 0 ? "top-[54px]" : "top-5"} z-50 whitespace-nowrap rounded-lg border-[3px] border-stone-900 px-2 py-0.5 text-[14px] font-black text-stone-900 animate-pop ${READS[reads[r.key]].color}`}>{READS[reads[r.key]].text}</span>
+              <span className={`absolute left-full ml-2 ${n === 0 ? "top-[54px]" : "top-5"} z-50 whitespace-nowrap rounded-lg border border-stone-950/80 px-2 py-0.5 text-[14px] font-black text-stone-900 animate-pop ${READS[reads[r.key]].color}`}>{READS[reads[r.key]].text}</span>
             )}
             {onStage?.who === r.key && (
               <motion.div key={onStage.id} initial={{ scale: 0.3, x: -14, opacity: 0 }} animate={{ scale: 1, x: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 520, damping: 20 }}
@@ -914,18 +914,20 @@ function Stage({ box, slots, door, phase, plate, inspected, inspecting, onInspec
               label={phase === "inspect" ? `look ${Math.ceil(timeLeft)}s` : phase === "sold" || phase === "open" || phase === "reel" ? "SOLD" : frozen ? "🧊 frozen" : undefined} />
           </div>
           {live || phase === "war" ? <div className="absolute right-3 top-[112px] z-40"><HypeMeter level={hype} beating={live && !frozen} /></div> : null}
-          <div className="absolute right-2 top-[58px] z-40 w-12 h-12 rounded-full border-[3px] border-stone-900 bg-amber-200 overflow-hidden flex items-end justify-center"><Face k="auctioneer" mood={phase === "sold" ? "smug" : "happy"} size={48} /></div>
+          <div className="absolute right-2 top-[58px] z-40 w-12 h-12 rounded-full border border-stone-950/80 bg-amber-200 overflow-hidden flex items-end justify-center"><Face k="auctioneer" mood={phase === "sold" ? "smug" : "happy"} size={48} /></div>
         </>
       )}
 
       {/* Your container: the scoreboard, falling cash and "tap to collect" */}
       {collect && (
-        <div className="absolute left-2 right-2 top-[50px] z-[46] pointer-events-none grid grid-cols-2 gap-1.5 font-display">
-          <div className="rounded-xl bg-slate-900/90 border-2 border-slate-500 px-2.5 py-0.5 text-white text-base">Paid: 💰{fmt(paid)}</div>
-          <div className="rounded-xl bg-stone-900/90 border-2 border-stone-500 px-2.5 py-0.5 text-white text-base">Value: 💰<CountUp value={value} /></div>
-          <div className={`rounded-xl bg-stone-900/90 border-2 px-2.5 py-0.5 text-lg whitespace-nowrap ${value >= paid ? "border-lime-400 text-lime-300" : "border-rose-400 text-rose-300"}`}>Profit: <CountUp value={value - paid} sign /></div>
-          {phase === "open" && items && shown > 0 && shown < items.length && <div className="text-right pr-2 text-2xl text-white drop-shadow-[0_3px_0_#1d1238] animate-pulse">Tap again!</div>}
+        <div className="absolute inset-x-2 top-[48px] z-[46] pointer-events-none grid grid-cols-3 rounded-lg border border-amber-300/50 bg-stone-950/85 py-1 text-center font-display text-lg leading-tight text-white divide-x divide-amber-300/25">
+          <div><span className="block font-sans text-xs font-semibold text-stone-300">Paid</span>{fmt(paid)}</div>
+          <div><span className="block font-sans text-xs font-semibold text-stone-300">Worth</span><CountUp value={value} /></div>
+          <div className={value >= paid ? "text-lime-300" : "text-rose-300"}><span className="block font-sans text-xs font-semibold text-stone-300">Profit</span><CountUp value={value - paid} sign /></div>
         </div>
+      )}
+      {collect && phase === "open" && items && shown > 0 && shown < items.length && (
+        <p className="absolute bottom-1 inset-x-0 z-[46] pointer-events-none text-center on-scene font-display text-lg animate-pulse">Tap again!</p>
       )}
       {collect && latest && !latest.junk && (
         <div key={`cash${shown}`} className="absolute inset-0 z-[44] pointer-events-none overflow-hidden">
@@ -937,14 +939,14 @@ function Stage({ box, slots, door, phase, plate, inspected, inspecting, onInspec
       )}
       {collect && phase === "open" && items && shown < items.length && (
         <button type="button" onClick={onCollect} className="absolute inset-0 z-[45] flex items-start justify-center pt-[150px]">
-          {shown === 0 ? <span className="font-display text-4xl text-white drop-shadow-[0_3px_0_#1d1238] animate-pulse">Tap to collect!</span> : <span className="sr-only">Tap!</span>}
+          {shown === 0 ? <span className="font-display text-4xl text-white drop-shadow-[0_2px_3px_rgba(0,0,0,0.65)] animate-pulse">Tap to collect!</span> : <span className="sr-only">Tap!</span>}
         </button>
       )}
 
       {/* Items on the floor: sealed boxes at the back, things in the open at the front */}
       {/* Sealed crates stacked against the back wall; things in the open stand on the floor in front */}
       <div className={`absolute left-[88px] right-2 top-[204px] bottom-2 ${open ? "z-[42]" : "z-20"} flex flex-col justify-between`}>
-        <div className="flex justify-center items-end -space-x-1.5">
+        <div className="flex justify-center items-end -space-x-1 pr-7">
           {back.map(({ s, i }, k) => <div key={i} style={{ marginBottom: k % 2 ? 6 : 0 }}>{renderSlot(s, i, false)}</div>)}
         </div>
         <div className="flex justify-around items-end gap-x-1 px-1 pb-1">{front.map(({ s, i }) => renderSlot(s, i, true))}</div>
@@ -964,7 +966,7 @@ function SpeedChip({ speed, onSpeed }: { speed: Speed; onSpeed: (s: Speed) => vo
   const next = SPEED_ORDER[(SPEED_ORDER.indexOf(speed) + 1) % SPEED_ORDER.length];
   return (
     <button type="button" onClick={() => { sfx.tap(); onSpeed(next); }} aria-label={`Game speed: ${SPEEDS[speed].label}. Tap for ${SPEEDS[next].label}.`}
-      className="shrink-0 rounded-full border-2 border-stone-900 bg-amber-200 text-stone-900 text-xs font-black px-2 py-1 shadow-[0_2px_0_#1d1238] active:translate-y-0.5">
+      className="shrink-0 rounded-full border border-stone-950/80 bg-amber-200 text-stone-900 text-xs font-black px-2 py-1 shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] active:translate-y-0.5">
       {SPEEDS[speed].icon} {SPEEDS[speed].label}
     </button>
   );

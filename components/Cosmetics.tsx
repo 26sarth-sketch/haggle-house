@@ -11,10 +11,10 @@ export type Slot = "card" | "badge" | "awning";
 export type Look = Record<Slot, string>; // the chosen id in each slot
 export const STYLES: Record<Slot, Style[]> = {
   card: [
-    { id: "lime", name: "Lime", xp: 0, value: "linear-gradient(#c6f56b,#3fae3a)" },
-    { id: "sunset", name: "Sunset", xp: 250, value: "linear-gradient(#ffd36b,#ff5d73)" },
-    { id: "ocean", name: "Ocean", xp: 700, value: "linear-gradient(#8fe6ff,#2468d8)" },
-    { id: "galaxy", name: "Galaxy", xp: 1500, value: "radial-gradient(circle at 25% 25%,#fff 0 2px,transparent 3px),radial-gradient(circle at 75% 40%,#fff 0 1.5px,transparent 2.5px),radial-gradient(circle at 55% 15%,#ffe14d 0 2px,transparent 3px),linear-gradient(#7a3fe0,#1a1157)" },
+    { id: "lime", name: "Felt", xp: 0, value: "radial-gradient(circle at 50% 25%,#6fa868,#1f4a2c)" },
+    { id: "sunset", name: "Sunset", xp: 250, value: "linear-gradient(#e6a04a,#8c2f2a)" },
+    { id: "ocean", name: "Ocean", xp: 700, value: "linear-gradient(#6fa5b5,#1c3f58)" },
+    { id: "galaxy", name: "Galaxy", xp: 1500, value: "radial-gradient(circle at 25% 25%,#fff 0 2px,transparent 3px),radial-gradient(circle at 75% 40%,#fff 0 1.5px,transparent 2.5px),radial-gradient(circle at 55% 15%,#ffe14d 0 2px,transparent 3px),linear-gradient(#4f3a78,#150f2b)" },
     { id: "gold", name: "Solid gold", xp: 3000, value: "linear-gradient(135deg,#fff3a8,#ffb92e 45%,#fff3a8 55%,#e07a00)" },
   ],
   badge: [
@@ -25,11 +25,11 @@ export const STYLES: Record<Slot, Style[]> = {
     { id: "crown", name: "Yard royalty", xp: 2400, value: "👑" },
   ],
   awning: [
-    { id: "red", name: "Classic", xp: 0, value: "#e0454f" },
-    { id: "teal", name: "Mint", xp: 350, value: "#1fb5a0" },
-    { id: "purple", name: "Grape", xp: 900, value: "#8a4be0" },
-    { id: "orange", name: "Tangerine", xp: 1800, value: "#ff8a1f" },
-    { id: "gold", name: "Gold", xp: 2700, value: "#e8a800" },
+    { id: "red", name: "Classic", xp: 0, value: "red" },
+    { id: "teal", name: "Mint", xp: 350, value: "#3d8f80" },
+    { id: "purple", name: "Grape", xp: 900, value: "#6d4a9a" },
+    { id: "orange", name: "Tangerine", xp: 1800, value: "#d07a2c" },
+    { id: "gold", name: "Gold", xp: 2700, value: "#c9962a" },
   ],
 };
 const SLOT_NAME: Record<Slot, string> = { card: "Your bidder card", badge: "Your badge", awning: "Shop awning" };
@@ -51,7 +51,7 @@ export function StylePicker({ xp, look, onPick }: { xp: number; look: Look; onPi
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
         <div className="w-[84px] shrink-0"><PortraitCard who="player" name="You" mood="neutral" act="idle" leading={false} folded={false} back={card.value} badge={badge.value} /></div>
-        <div className="flex-1 rounded-2xl border-[3px] border-stone-900 overflow-hidden"><ShopFront awning={awning.value} /></div>
+        <div className="flex-1 rounded-2xl border border-stone-950/80 overflow-hidden"><ShopFront awning={awning.value} /></div>
       </div>
       {(Object.keys(STYLES) as Slot[]).map((slot) => (
         <div key={slot}>
@@ -62,8 +62,8 @@ export function StylePicker({ xp, look, onPick }: { xp: number; look: Look; onPi
               return (
                 <button key={s.id} type="button" role="radio" aria-checked={on} disabled={locked} onClick={() => { sfx.tap(); onPick(slot, s.id); }}
                   aria-label={locked ? `${s.name}, unlocks at ${s.xp} XP` : s.name}
-                  className={`flex flex-col items-center rounded-xl border-[3px] p-1 transition active:scale-95 ${on ? "border-yellow-300 bg-amber-700" : "border-stone-900 bg-stone-800"}`}>
-                  <span className={`w-full h-10 rounded-lg border-2 border-stone-900 flex items-center justify-center text-2xl ${locked ? "brightness-[0.8] saturate-[0.8]" : ""}`} style={{ background: slot === "badge" ? "#fff6e5" : s.value }}>{slot === "badge" ? s.value || <span className="text-sm text-stone-500 font-black">–</span> : ""}</span>
+                  className={`flex flex-col items-center rounded-xl border-2 p-1 transition active:scale-95 ${on ? "border-yellow-300 bg-amber-700" : "border-stone-900 bg-stone-800"}`}>
+                  <span className={`w-full h-10 rounded-lg border border-stone-950/80 flex items-center justify-center text-2xl ${locked ? "brightness-[0.8] saturate-[0.8]" : ""}`} style={{ background: slot === "badge" ? "#f3e6cb" : s.value === "red" ? "#a8322b" : s.value }}>{slot === "badge" ? s.value || <span className="text-sm text-stone-500 font-black">–</span> : ""}</span>
                   <span className="text-[11px] font-black text-white leading-tight mt-1 text-center">{locked ? `🔒 ${s.xp.toLocaleString("en-IN")}` : s.name}</span>
                 </button>
               );

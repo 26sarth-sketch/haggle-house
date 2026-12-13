@@ -18,10 +18,10 @@ export interface ContainerType {
 }
 
 export const CONTAINERS: Record<ContainerKey, ContainerType> = {
-  garage: { key: "garage", name: "Old Garage", plate: "GARAGE", door: "/scenes/door-garage.jpg", frame: ["#a8a29e", "#57534e"], items: 6, visible: 3, extraJunk: 2, valueMult: 0.5, jackpot: 0.05, tagline: "Cheap, but lots of junk", risk: "Low" },
-  storage: { key: "storage", name: "Storage Unit", plate: "UNIT", door: "/scenes/door-storage.jpg", frame: ["#f08a3c", "#c9651f"], items: 5, visible: 2, extraJunk: 1, valueMult: 0.6, jackpot: 0.08, tagline: "A balanced gamble", risk: "Medium" },
-  shipping: { key: "shipping", name: "Shipping Container", plate: "BAY", door: "/scenes/door-shipping.jpg", frame: ["#3b82f6", "#1e3a8a"], items: 7, visible: 3, extraJunk: 2, valueMult: 0.6, jackpot: 0.15, tagline: "Huge haul, huge price", risk: "High" },
-  vault: { key: "vault", name: "Bank Vault", plate: "VAULT", door: "/scenes/door-vault.jpg", frame: ["#52525b", "#18181b"], items: 4, visible: 1, extraJunk: 0, valueMult: 0.8, jackpot: 0.3, tagline: "Tiny but rich. Maybe a treasure", risk: "Very high" },
+  garage: { key: "garage", name: "Old Garage", plate: "GARAGE", door: "/scenes/door-garage.jpg", frame: ["#6b5f52", "#332a22"], items: 6, visible: 3, extraJunk: 2, valueMult: 0.5, jackpot: 0.05, tagline: "Cheap, but lots of junk", risk: "Low" },
+  storage: { key: "storage", name: "Storage Unit", plate: "UNIT", door: "/scenes/door-storage.jpg", frame: ["#a85a24", "#5e2d12"], items: 5, visible: 2, extraJunk: 1, valueMult: 0.6, jackpot: 0.08, tagline: "A balanced gamble", risk: "Medium" },
+  shipping: { key: "shipping", name: "Shipping Container", plate: "BAY", door: "/scenes/door-shipping.jpg", frame: ["#3c6482", "#1b3346"], items: 7, visible: 3, extraJunk: 2, valueMult: 0.6, jackpot: 0.15, tagline: "Huge haul, huge price", risk: "High" },
+  vault: { key: "vault", name: "Bank Vault", plate: "VAULT", door: "/scenes/door-vault.jpg", frame: ["#4c4a4e", "#1c1b1f"], items: 4, visible: 1, extraJunk: 0, valueMult: 0.8, jackpot: 0.3, tagline: "Tiny but rich. Maybe a treasure", risk: "Very high" },
 };
 
 // Today's three containers, in auction order (different each day, fixed by the game's seed).

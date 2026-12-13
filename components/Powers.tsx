@@ -35,9 +35,9 @@ export function PowerBar({ powers, where, onUse, disabled, used, compact }: {
           const off = disabled || n <= 0 || used?.[k];
           return (
             <button key={k} onClick={() => !off && onUse(k)} disabled={off} title={`${POWER_INFO[k].name}: ${POWER_INFO[k].what}`} aria-label={POWER_INFO[k].name}
-              className={`relative w-12 h-12 rounded-xl border-[3px] border-stone-900 text-2xl flex items-center justify-center transition active:scale-90 ${off ? "bg-stone-700 grayscale brightness-75" : "bg-gradient-to-b from-violet-400 to-violet-700 shadow-[0_3px_0_#1d1238]"}`}>
+              className={`relative w-12 h-12 rounded-xl border border-stone-950/80 text-2xl flex items-center justify-center transition active:scale-90 ${off ? "bg-stone-700 grayscale brightness-75" : "bg-gradient-to-b from-violet-400 to-violet-700 shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)]"}`}>
               {POWER_INFO[k].icon}
-              <span className={`absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full border-2 border-stone-900 text-[11px] font-black flex items-center justify-center ${n > 0 ? "bg-yellow-300 text-stone-900" : "bg-stone-500 text-stone-300"}`}>{n}</span>
+              <span className={`absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full border border-stone-950/80 text-[11px] font-black flex items-center justify-center ${n > 0 ? "bg-yellow-300 text-stone-900" : "bg-stone-500 text-stone-300"}`}>{n}</span>
             </button>
           );
         })}
@@ -55,11 +55,11 @@ export function PowerBar({ powers, where, onUse, disabled, used, compact }: {
             onClick={() => !off && onUse(k)}
             disabled={off}
             title={POWER_INFO[k].what}
-            className={`relative flex items-center gap-1.5 rounded-2xl border-[3px] border-stone-900 px-3 py-1.5 text-xs font-black transition active:scale-90 ${off ? "bg-stone-700 text-stone-400" : "bg-gradient-to-b from-violet-400 to-violet-600 text-white shadow-[0_3px_0_#1d1238] hover:scale-105"}`}
+            className={`relative flex items-center gap-1.5 rounded-2xl border border-stone-950/80 px-3 py-1.5 text-xs font-black transition active:scale-90 ${off ? "bg-stone-700 text-stone-400" : "bg-gradient-to-b from-violet-400 to-violet-600 text-white shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] hover:scale-105"}`}
           >
             <span className="text-lg leading-none">{POWER_INFO[k].icon}</span>
             {POWER_INFO[k].name}
-            <span className={`absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full border-2 border-stone-900 text-[11px] flex items-center justify-center ${n > 0 ? "bg-yellow-300 text-stone-900" : "bg-stone-500 text-stone-300"}`}>{n}</span>
+            <span className={`absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full border border-stone-950/80 text-[11px] flex items-center justify-center ${n > 0 ? "bg-yellow-300 text-stone-900" : "bg-stone-500 text-stone-300"}`}>{n}</span>
           </button>
         );
       })}
@@ -70,14 +70,14 @@ export function PowerBar({ powers, where, onUse, disabled, used, compact }: {
 // The daily lucky wheel: one free spin each morning.
 export type Prize = { kind: "power"; power: PowerKey } | { kind: "cash"; amount: number } | { kind: "bonus"; amount: number };
 const SEGMENTS: { label: string; icon: string; color: string; prize: Prize }[] = [
-  { label: "X-Ray", icon: "🔬", color: "#8b5cf6", prize: { kind: "power", power: "xray" } },
-  { label: "+300", icon: "💰", color: "#f59e0b", prize: { kind: "cash", amount: 300 } },
-  { label: "Charm", icon: "💬", color: "#ec4899", prize: { kind: "power", power: "charm" } },
-  { label: "+150 ⭐", icon: "⭐", color: "#10b981", prize: { kind: "bonus", amount: 150 } },
-  { label: "Freeze", icon: "🧊", color: "#0ea5e9", prize: { kind: "power", power: "freeze" } },
-  { label: "+600", icon: "💎", color: "#ef4444", prize: { kind: "cash", amount: 600 } },
-  { label: "Flashlight", icon: "🔦", color: "#6366f1", prize: { kind: "power", power: "flash" } },
-  { label: "+100", icon: "🪙", color: "#eab308", prize: { kind: "cash", amount: 100 } },
+  { label: "X-Ray", icon: "🔬", color: "#5b3f2a", prize: { kind: "power", power: "xray" } },
+  { label: "+300", icon: "💰", color: "#b9822f", prize: { kind: "cash", amount: 300 } },
+  { label: "Charm", icon: "💬", color: "#7a2a22", prize: { kind: "power", power: "charm" } },
+  { label: "+150 ⭐", icon: "⭐", color: "#2f6f42", prize: { kind: "bonus", amount: 150 } },
+  { label: "Freeze", icon: "🧊", color: "#5b3f2a", prize: { kind: "power", power: "freeze" } },
+  { label: "+600", icon: "💎", color: "#b9822f", prize: { kind: "cash", amount: 600 } },
+  { label: "Flashlight", icon: "🔦", color: "#7a2a22", prize: { kind: "power", power: "flash" } },
+  { label: "+100", icon: "🪙", color: "#2f6f42", prize: { kind: "cash", amount: 100 } },
 ];
 
 export function LuckyWheel({ onPrize }: { onPrize: (p: Prize, label: string) => void }) {
@@ -109,11 +109,11 @@ export function LuckyWheel({ onPrize }: { onPrize: (p: Prize, label: string) => 
   const gradient = `conic-gradient(${SEGMENTS.map((s, i) => `${s.color} ${i * seg}deg ${(i + 1) * seg}deg`).join(",")})`;
   return (
     <div className="panel bg-gradient-to-b from-stone-800 to-stone-900 p-3 flex flex-col items-center gap-2">
-      <p className="font-display text-amber-200 text-lg">🎡 Daily Lucky Wheel</p>
+      <p className="font-display text-amber-200 text-lg">Spin for a free gift</p>
       <div className="relative w-56 h-56">
         <div className="absolute left-1/2 -top-1 -translate-x-1/2 z-10 text-3xl drop-shadow">🔻</div>
         <div
-          className="w-full h-full rounded-full border-[5px] border-stone-900 shadow-[0_5px_0_#1d1238]"
+          className="w-full h-full rounded-full border border-stone-950/80 shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)]"
           style={{ background: gradient, transform: `rotate(${angle}deg)`, transition: state === "spinning" ? "transform 3.5s cubic-bezier(0.15, 0.85, 0.25, 1)" : "none" }}
         >
           {SEGMENTS.map((s, i) => (
@@ -127,7 +127,7 @@ export function LuckyWheel({ onPrize }: { onPrize: (p: Prize, label: string) => 
         <button
           onClick={spin}
           disabled={state !== "ready"}
-          className="absolute inset-0 m-auto w-16 h-16 rounded-full bg-yellow-300 border-[4px] border-stone-900 font-display text-stone-900 text-sm shadow-[0_3px_0_#1d1238] active:scale-90 disabled:opacity-90"
+          className="absolute inset-0 m-auto w-16 h-16 rounded-full bg-yellow-300 border border-stone-950/80 font-display text-stone-900 text-sm shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] active:scale-90 disabled:opacity-90"
         >
           {state === "ready" ? "SPIN!" : state === "spinning" ? "…" : "🎉"}
         </button>

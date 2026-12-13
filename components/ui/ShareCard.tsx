@@ -19,28 +19,29 @@ export interface ShareData {
   text: string; // what gets pasted next to the picture
 }
 
-const W = 1080, H = 1350, INK = "#1d1238";
-const GLOW: Record<string, [string, string]> = { common: ["#8fd8ff", "#2f8fe8"], rare: ["#7cc4ff", "#2458d8"], epic: ["#d79bff", "#6a2fd0"], legendary: ["#ffe78a", "#ff8a1f"] };
+const W = 1080, H = 1350, INK = "#1a0f08";
+const GLOW: Record<string, string> = { common: "214,195,165", rare: "127,179,200", epic: "180,138,208", legendary: "255,196,96" };
 
 function loadImage(src: string) {
   return new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 }
 
 async function draw(d: ShareData): Promise<Blob> {
-  const lilita = getComputedStyle(document.documentElement).getPropertyValue("--font-lilita").trim() || "sans-serif";
+  const lilita = getComputedStyle(document.documentElement).getPropertyValue("--font-sign").trim() || "sans-serif";
   const font = (px: number) => `${px}px "HH Icons", ${lilita}`;
   await Promise.all([document.fonts.load(font(80), "Haggle 0123"), document.fonts.load(`80px "HH Icons"`, "💰🔨🏆" + (d.icon ?? ""))]).catch(() => {});
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const g = c.getContext("2d")!;
-  const [a, b] = d.item ? GLOW[rarityFor(d.item.value)] : d.good ? GLOW.legendary : GLOW.common;
-  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, a); bg.addColorStop(1, b);
-  g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  // sunburst
-  g.fillStyle = "rgba(255,255,255,0.2)";
-  for (let i = 0; i < 16; i++) { const t = (i * Math.PI) / 8; g.beginPath(); g.moveTo(W / 2, 560); g.lineTo(W / 2 + 1500 * Math.cos(t), 560 + 1500 * Math.sin(t)); g.lineTo(W / 2 + 1500 * Math.cos(t + 0.2), 560 + 1500 * Math.sin(t + 0.2)); g.fill(); }
+  // The painted street at night or in the evening, with a glow in the rarity's colour
+  const scene = await loadImage(`/scenes/${d.good ? "shop-front" : "night-street"}.jpg`).catch(() => null);
+  g.fillStyle = INK; g.fillRect(0, 0, W, H);
+  if (scene) { g.filter = "blur(5px)"; g.drawImage(scene, -20, -330, W + 40, ((W + 40) * scene.height) / scene.width); g.filter = "none"; }
+  const shade = g.createLinearGradient(0, 0, 0, H); shade.addColorStop(0, "rgba(15,9,6,0.72)"); shade.addColorStop(0.4, "rgba(15,9,6,0.35)"); shade.addColorStop(1, "rgba(15,9,6,0.95)");
+  g.fillStyle = shade; g.fillRect(0, 0, W, H);
+  const rgb = d.item ? GLOW[rarityFor(d.item.value)] : d.good ? GLOW.legendary : GLOW.common;
 
   // Outlined text that shrinks to fit the width
-  const text = (s: string, y: number, px: number, fill: string, stroke = px / 5) => {
+  const text = (s: string, y: number, px: number, fill: string, stroke = px / 12) => {
     g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
     g.font = font(px);
     const w = g.measureText(s).width; if (w > W - 130) g.font = font(px = (px * (W - 130)) / w);
@@ -50,15 +51,15 @@ async function draw(d: ShareData): Promise<Blob> {
   };
   const box = (x: number, y: number, w: number, h: number, r: number, fill: string, line = 12) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fill; g.fill(); g.strokeStyle = INK; g.lineWidth = line; g.stroke(); };
 
-  text("Haggle House", 120, 118, "#ffcf33");
-  text(d.kicker, 235, 52, "#ffffff");
-  const glow = g.createRadialGradient(W / 2, 560, 30, W / 2, 560, 330); glow.addColorStop(0, "rgba(255,255,255,0.95)"); glow.addColorStop(1, "rgba(255,255,255,0)");
+  text("Haggle House", 125, 124, "#f9d88a");
+  text(d.kicker, 235, 52, "#fdf3dc");
+  const glow = g.createRadialGradient(W / 2, 560, 30, W / 2, 560, 330); glow.addColorStop(0, `rgba(${rgb},0.85)`); glow.addColorStop(1, `rgba(${rgb},0)`);
   g.fillStyle = glow; g.fillRect(150, 230, 780, 660);
   const file = d.item && itemFile(d.item.emoji);
   const pic = file ? await loadImage(file).catch(() => null) : null;
   if (pic) {
     const k = Math.min(440 / pic.width, 440 / pic.height);
-    g.save(); g.shadowColor = "rgba(29,18,56,0.45)"; g.shadowBlur = 24; g.shadowOffsetY = 20;
+    g.save(); g.shadowColor = "rgba(0,0,0,0.6)"; g.shadowBlur = 24; g.shadowOffsetY = 20;
     g.drawImage(pic, W / 2 - (pic.width * k) / 2, 545 - (pic.height * k) / 2, pic.width * k, pic.height * k); g.restore();
   } else text(d.icon ?? "💰", 545, 340, INK, 0);
 
@@ -67,13 +68,13 @@ async function draw(d: ShareData): Promise<Blob> {
     d.marks.slice(-n).forEach((m, i) => box(x0 + i * (size + 14), 790, size, size, 16, m, 8));
   } else if (d.item) {
     const r = RARITY_LABEL[rarityFor(d.item.value)].text;
-    text(r, 775, 54, rarityFor(d.item.value) === "legendary" ? "#ffcf33" : "#ffffff");
-    text(d.item.name, 845, 58, "#ffffff");
+    text(r, 775, 54, rarityFor(d.item.value) === "legendary" ? "#f9d88a" : "#fdf3dc");
+    text(d.item.name, 845, 58, "#fdf3dc");
   }
-  box(70, 915, W - 140, 270, 48, INK, 0);
-  text(d.headline, 1020, 150, d.good ? "#8df35a" : "#ff8a98", 0);
-  text(d.caption, 1130, 48, "#ffffff", 0);
-  text(`${d.player ? `${d.player} · ` : ""}${window.location.host}`, 1265, 44, "#ffffff");
+  box(70, 915, W - 140, 270, 26, "rgba(15,9,6,0.82)", 0);
+  text(d.headline, 1020, 150, d.good ? "#f9d88a" : "#f2a08c", 0);
+  text(d.caption, 1130, 48, "#fdf3dc", 0);
+  text(`${d.player ? `${d.player} · ` : ""}${window.location.host}`, 1265, 44, "#fdf3dc");
   return new Promise((ok, no) => c.toBlob((x) => (x ? ok(x) : no(new Error("no picture"))), "image/png"));
 }
 
@@ -103,7 +104,7 @@ export default function ShareCard({ data, onClose }: { data: ShareData; onClose:
   return (
     <Overlay>
       <Panel title="Share it">
-        <div className="mx-auto w-[min(62vw,250px)] wide:w-[180px] aspect-[4/5] rounded-2xl border-[4px] border-stone-900 overflow-hidden bg-sky-400 flex items-center justify-center">
+        <div className="mx-auto w-[min(62vw,250px)] wide:w-[180px] aspect-[4/5] rounded-2xl border border-stone-950/80 overflow-hidden bg-stone-800 flex items-center justify-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {pic ? <img src={pic.url} alt={`${data.kicker}: ${data.headline}. ${data.caption}`} className="w-full h-full animate-pop" /> : <span className="text-5xl animate-bob">📸</span>}
         </div>
@@ -111,9 +112,9 @@ export default function ShareCard({ data, onClose }: { data: ShareData; onClose:
         {note && <p role="status" className="mt-2 text-center text-sm font-black text-lime-300">{note}</p>}
       </Panel>
       <div className="grid grid-cols-2 gap-2 mt-3">
-        {canShare && <button className="btn-primary col-span-2" onClick={share}>📤 Share</button>}
-        <button className="btn-go" onClick={copy}>📋 Copy text</button>
-        {pic ? <a className="btn-go text-center" href={pic.url} download="haggle-house.png" onClick={() => sfx.tap()}>📸 Save picture</a> : <button className="btn-go" disabled>📸 Save picture</button>}
+        {canShare && <button className="btn-primary col-span-2" onClick={share}>Share</button>}
+        <button className="btn-go" onClick={copy}>Copy text</button>
+        {pic ? <a className="btn-go text-center" href={pic.url} download="haggle-house.png" onClick={() => sfx.tap()}>Save picture</a> : <button className="btn-go" disabled>Save picture</button>}
         <button className="btn-secondary col-span-2" onClick={() => { sfx.tap(); onClose(); }}>Close</button>
       </div>
     </Overlay>
