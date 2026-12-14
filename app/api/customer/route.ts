@@ -6,6 +6,7 @@ import {
 } from "@/lib/game/engine";
 import { runCustomerAgent, type ChatLine } from "@/lib/ai/customerAgent";
 import { describeError, hasKey, withTimeout } from "@/lib/ai/gemini";
+import { GRADES, gradeFor } from "@/lib/game/restore";
 import { seal, unseal } from "@/lib/server/seal";
 import { logEvent } from "@/lib/server/log";
 import type { HaggleRecord } from "@/lib/ai/rag";
@@ -20,8 +21,22 @@ interface HaggleState {
   charmed?: boolean; // the Charm power-up was used: the customer softens a little
 }
 
+// THE WORKBENCH: the phone says how clean the item got, but the value only changes here,
+// in fixed steps, once per item, and never for a fake.
+async function restore(body: Record<string, unknown>) {
+  let item: ItemTruth;
+  try { item = unseal<ItemTruth>(String(body.itemToken)); if (!(item.trueValue > 0) || !item.key) throw new Error("not an item"); } catch { return Response.json({ error: "Invalid or tampered game data" }, { status: 400 }); }
+  if (item.isFake || item.restored || item.category === "junk") return Response.json({ error: "This item can't be restored" }, { status: 400 });
+  const clean = Math.min(1, Math.max(0, Number(body.clean) || 0));
+  const grade = gradeFor(clean);
+  const trueValue = Math.round((item.trueValue * GRADES[grade].mult) / 10) * 10;
+  await logEvent("ai_decision", { player: body.player, sessionId: body.sessionId, day: body.day, mode: "restore", item: item.name, grade, trueValue });
+  return Response.json({ grade, trueValue, itemToken: seal({ ...item, trueValue, restored: true, hiddenClue: `Beautifully restored to ${grade} condition` }) });
+}
+
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
+  if (body.mode === "restore") return restore(body);
   let customer: CustomerTruth;
   let item: ItemTruth;
   try {

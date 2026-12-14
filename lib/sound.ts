@@ -79,6 +79,7 @@ export const sfx = {
     const notes = { common: [880], rare: [784, 1047], epic: [659, 880, 1175], legendary: [523, 659, 784, 1047, 1319] }[r];
     notes.forEach((f, i) => tone(f, 0.22, "triangle", 0.14, i * 0.08));
   },
+  rub: () => { noise(0.09, 0.12, 0, 2600); tone(1500 + Math.random() * 500, 0.06, "sine", 0.03); },
   pop: () => tone(880, 0.12, "sine", 0.15, 0, 1400),
 };
 

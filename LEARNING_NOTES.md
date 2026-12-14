@@ -314,3 +314,14 @@ Note: the layout was inspired by the auction-game genre, but every character, na
 - **Laptop layout:** the scene takes the big left side and the controls sit on the right. Phones keep the single column.
 - **Nothing in the rules changed.** Bidding, values and the AI agents are the same code as before. Only the look changed.
 - **In the viva:** "Our first makeover mixed two art styles and looked cheap. We fixed it by choosing one style and removing things, not by adding more."
+
+## Learning from Bid Wars (14 Dec 2026)
+- **How we compared:** Bid Wars is a phone app with no browser version, so we studied its guides, its store reviews and our own screenshots instead of playing it on the computer.
+- **What it does better than our old version:** story missions to chase, finds you can have appraised or restored, and lots of reasons to come back.
+- **What its players complain about:** waiting hours for energy, adverts after every game, and the same loot again and again. We have no energy and no adverts.
+- **The workbench** (`components/Workbench.tsx`): once a day you rub the grime off one find with your finger. The cloth wears out, so tidy strokes win. Fair is +8%, fine is +18%, mint is +30%.
+- **Why the server decides the value** (`mode: "restore"` in `app/api/customer/route.ts`): the phone only says how clean the item got. The server picks one of three fixed steps, works once per item, and refuses fakes. We tried restoring the same item twice and sending an edited item: both were refused. A cheater could still claim "100% clean", but the most they gain is 30%.
+- **It links to the AI:** a restored item's description changes, so the AI buyer knows it was "beautifully restored" when it haggles.
+- **Missions** (`lib/missions.ts`): three a day, one for the auction, one for the shop and one for skill. Each pays 150 stars; all three give a free power-up.
+- **The collection** (`lib/album.ts`): 22 things in 6 sets, saved on the phone. Only items you take to your shop count, so you must choose between the new item and the most valuable one. A finished set gives a perk in every run.
+- **In the viva:** "We looked at what Bid Wars players love and hate. We made our own version of the good parts, left out the waiting and the adverts, and kept what they don't have: customers who are real AI characters you haggle with."

@@ -189,6 +189,15 @@ h1, h2, .font-display { font-family: "HH Icons", var(--font-sign); }
 @media (orientation: landscape) and (min-width: 1100px) and (min-height: 660px) { .logo { font-size: 132px; } .home-cast { zoom: 2; } .home-title p { font-size: 24px; } .home-menu { gap: 14px; } }
 @media (orientation: landscape) and (max-height: 500px) { .home-cast { zoom: 1.1; align-self: start; justify-content: flex-start; padding: 8px 0 0 24px; margin-bottom: 0; } .home-title { padding-top: 2px; } .home-title .logo { font-size: 50px; } }
 
+/* ---------- The workbench ---------- */
+.bench-mat { background: radial-gradient(circle at 50% 35%, rgba(255,214,140,0.5), rgba(255,190,100,0.12) 55%, transparent 75%), repeating-linear-gradient(92deg, #5a3a20 0 22px, #4f321b 22px 24px, #61401f 24px 47px, #4a2e18 47px 49px); box-shadow: inset 0 0 0 1px rgba(247,207,109,0.3), inset 0 -18px 40px rgba(0,0,0,0.55); overflow: hidden; }
+.bench-shine::after { content: ""; position: absolute; inset: -20%; background: linear-gradient(115deg, transparent 42%, rgba(255,246,214,0.85) 50%, transparent 58%); animation: bench-shine 1.1s ease-out 1 both; pointer-events: none; }
+@keyframes bench-shine { from { transform: translateX(-70%); } to { transform: translateX(70%); } }
+.bench-hint { animation: bench-hint 1.3s ease-in-out infinite; }
+@keyframes bench-hint { 0%, 100% { transform: translate(-90%, -40%); } 50% { transform: translate(10%, -60%); } }
+.animate-notice { animation: notice 2.7s ease-out both; }
+@keyframes notice { 0% { transform: translateY(-130%); } 12%, 88% { transform: none; opacity: 1; } 100% { transform: translateY(-30%); opacity: 0; } }
+
 /* ---------- The painted backdrop ---------- */
 /* Text that sits straight on a painting */
 .on-scene { color: #fdf3dc; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,0.95), 0 2px 14px rgba(0,0,0,0.9); }

@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ItemArt } from "./Art";
 import Face, { type Mood } from "./Face";
+import { loadAlbum } from "@/lib/album";
 import { RARITY_LABEL, rarityFor } from "@/lib/rarity";
 import { say, sfx, setMusicHeat } from "@/lib/sound";
 import { PowerBar, type PowerKey, type Powers } from "./Powers";
@@ -714,6 +715,7 @@ function VanPicker({ items, keep, keptIdx, vanLeft, yardCash, onToggle, onDone, 
   onToggle: (i: number) => void; onDone: () => void; doneLabel: string;
 }) {
   const used = VAN_SPACE - vanLeft;
+  const [album] = useState(loadAlbum); // things you take go in your collection, so point out the new ones
   const sorted = items.map((it, i) => ({ it, i })).sort((a, b) => Number(a.it.junk) - Number(b.it.junk) || b.it.trueValue - a.it.trueValue);
   const vanValue = keptIdx.reduce((t, i) => t + items[i].trueValue, 0);
   return (
@@ -751,7 +753,8 @@ function VanPicker({ items, keep, keptIdx, vanLeft, yardCash, onToggle, onDone, 
               <button key={i} onClick={() => onToggle(i)} disabled={it.junk}
                 className={`relative rounded-2xl p-1.5 pt-2.5 text-center transition active:scale-90 border-2 ${it.junk ? "bg-stone-700 text-stone-300 border-stone-800 opacity-70" : on ? "bg-teal-900/60 border-lime-300 opacity-60" : "bg-gradient-to-b from-stone-700 to-stone-900 border-amber-300/40 text-white"}`}>
                 {!it.junk && <span className={`absolute -top-2 left-1/2 -translate-x-1/2 font-display text-[11px] px-1 rounded border border-stone-950/80 ${RARITY_LABEL[r].color}`}>{RARITY_LABEL[r].text}</span>}
-                {on && <span className="absolute top-0.5 right-1 text-lg">✅</span>}
+                {on ? <span className="absolute top-0.5 right-1 text-lg">✅</span>
+                  : !it.junk && !album.includes(it.emoji) && <span className="absolute top-2.5 left-1 rounded bg-emerald-500 text-white font-display text-xs px-1.5">New</span>}
                 <ItemArt emoji={it.emoji} className="w-11 h-11 mx-auto text-3xl" />
                 <div className="text-[11px] font-bold leading-tight mt-0.5 line-clamp-1">{it.name}</div>
                 <div className="font-display text-base drop-shadow-[0_2px_3px_rgba(0,0,0,0.65)]">{it.junk ? "Junk" : `💰${fmt(it.trueValue)}`}</div>
@@ -764,7 +767,7 @@ function VanPicker({ items, keep, keptIdx, vanLeft, yardCash, onToggle, onDone, 
           <span className="font-display text-white text-lg">🏷️ Sell now:</span>
           <span className="font-display text-2xl text-lime-300">💰{fmt(yardCash)}</span>
         </div>
-        <p className="text-[11px] text-sky-100/80 text-center mt-1">The yard pays {Math.round(YARD_RATE * 100)}% of value for anything you leave behind.</p>
+        <p className="text-[13px] text-stone-200 text-center mt-1 leading-snug">The yard pays {Math.round(YARD_RATE * 100)}% of value for anything you leave behind. New items you take join your collection.</p>
       </Panel>
       <button className="btn-go mx-auto" onClick={onDone}>{doneLabel}</button>
     </div>

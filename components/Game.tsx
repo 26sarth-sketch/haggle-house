@@ -19,6 +19,12 @@ import { buzz } from "@/lib/haptics";
 import { loadMusic, loadMuted, setMuted as saveMuted, setMusic as saveMusic, sfx, startMusic } from "@/lib/sound";
 import { DEFAULT_SPEED, SPEEDS, SPEED_ORDER, loadSpeed, saveSpeed, type Speed } from "@/lib/pacing";
 import { RARITY_LABEL, rarityFor } from "@/lib/rarity";
+import Workbench, { type BenchItem } from "./Workbench";
+import Missions from "./Missions";
+import Album from "./Album";
+import { ALBUM_SIZE, albumPerks, collect, loadAlbum } from "@/lib/album";
+import { MISSION_STARS, MISSION_XP, isDone, missionsFor, type Mission, type MissionEvent } from "@/lib/missions";
+import type { Grade } from "@/lib/game/restore";
 import { LEVELS, levelFor, levelProgress, nextLevel, xpForGame, type ShopLevel, type XpBreakdown } from "@/lib/levels";
 
 // ---------- Types matching the server's responses ----------
@@ -36,7 +42,7 @@ interface PublicCustomer {
 }
 interface TraceStep { tool: string; note: string }
 interface PlanInfo { day: number; news: string; reasoning: string; source: "gemini" | "fallback"; patience: number; trace: TraceStep[]; error: string | null }
-interface ShelfItem { token: string; name: string; emoji: string; category: string; paid: number; isFake: boolean; trueValue: number }
+interface ShelfItem { token: string; name: string; emoji: string; category: string; paid: number; isFake: boolean; trueValue: number; restored?: boolean }
 interface ChatLine { who: "player" | "customer"; text: string }
 interface AIInfo { reasoning: string; trace: TraceStep[]; source: "gemini" | "fallback"; model?: string; ms?: number; corrected?: string | null; error?: string | null; hidden?: boolean }
 interface Reveal { emoji: string; name: string; fake: boolean; value: number; kind: "bought" | "passed" }
@@ -60,7 +66,7 @@ interface Haggle {
   brag?: ShareData; // a share card, earned by a huge sale
 }
 
-type Screen = "tutorial" | "daily" | "dailyResult" | "welcome" | "loading" | "dayIntro" | "auction" | "shop" | "dayEnd" | "gameOver";
+type Screen = "tutorial" | "daily" | "dailyResult" | "welcome" | "loading" | "dayIntro" | "auction" | "bench" | "shop" | "dayEnd" | "gameOver";
 
 const START_CASH = 5000;
 const MAX_STRIKES = 3;
@@ -125,7 +131,14 @@ export default function Game() {
   const [daily, setDaily] = useState<DailySave>({ last: null, streak: 0, best: 0 });
   const [dailyXp, setDailyXp] = useState(0);
   const [share, setShare] = useState<ShareData | null>(null);
-  const [menu, setMenu] = useState<"board" | "styles" | null>(null);
+  const [menu, setMenu] = useState<"board" | "styles" | "album" | null>(null);
+  const [album, setAlbum] = useState<string[]>([]);
+  const [missions, setMissionsState] = useState<Mission[]>([]);
+  const missionsNow = useRef<Mission[]>([]); // always the newest, even inside delayed calls
+  const missionsDone = useRef(0); // in this whole run
+  const [notice, setNotice] = useState<{ id: number; title: string; text: string; art?: string } | null>(null);
+  const notices = useRef<{ title: string; text: string; art?: string }[]>([]);
+  const noticeOn = useRef(false);
   const afterTutorial = useRef<"play" | "home">("home");
   function setSpeed(s: Speed) { saveSpeed(s); setSpeedState(s); }
 
@@ -139,7 +152,7 @@ export default function Game() {
     setMutedState(loadMuted()); setMusicState(loadMusic());
     setSpeedState(loadSpeed());
     setXp(Number(localStorage.getItem("hh_xp") || 0));
-    setLook(loadLook()); setBoard(loadBoard()); setDaily(loadDaily());
+    setLook(loadLook()); setBoard(loadBoard()); setDaily(loadDaily()); setAlbum(loadAlbum());
   }, []);
 
   const profit = cash - startCash;
@@ -155,6 +168,44 @@ export default function Game() {
     return () => window.removeEventListener("pointerdown", go);
   }, []);
   function toggleMute() { const m = !muted; saveMuted(m); setMutedState(m); if (!m) sfx.tap(); }
+  // ---------- Missions and the collection ----------
+  function setMissions(m: Mission[]) { missionsNow.current = m; setMissionsState(m); }
+  // Good news slides in at the top, one card at a time.
+  function tell(title: string, text: string, art?: string) {
+    notices.current.push({ title, text, art });
+    const next = () => {
+      const n = notices.current.shift();
+      noticeOn.current = !!n;
+      setNotice(n ? { ...n, id: Date.now() } : null);
+      if (n) { sfx.win(); setTimeout(next, 2800); }
+    };
+    if (!noticeOn.current) { noticeOn.current = true; setTimeout(next, 500); }
+  }
+  function track(event: MissionEvent) {
+    const before = missionsNow.current;
+    const after = before.map((m) => (m.event === event && !isDone(m) ? { ...m, count: m.count + 1 } : m));
+    const finished = after.filter((m, i) => isDone(m) && !isDone(before[i]));
+    setMissions(after);
+    if (!finished.length) return;
+    missionsDone.current += finished.length;
+    setBonus((b) => b + MISSION_STARS * finished.length);
+    finished.forEach((m) => tell("Mission done!", `${m.text}. +${MISSION_STARS} ⭐`));
+    if (after.every(isDone)) { const k = randomPower(); addPower(k); tell("All three missions done!", `Free ${POWER_INFO[k].name} ${POWER_INFO[k].icon}`); }
+  }
+  function found(emojis: string[]) {
+    const r = collect(emojis);
+    setAlbum(r.album);
+    if (r.fresh.length) tell(r.fresh.length === 1 ? "New in your collection" : `${r.fresh.length} new in your collection`, `${r.album.length} of ${ALBUM_SIZE} found`, r.fresh[0]);
+    r.finished.forEach((s) => tell(`Set complete: ${s.name}`, s.perk, s.items[0]));
+  }
+  async function restoreItem(item: BenchItem, clean: number): Promise<{ grade: Grade; trueValue: number } | null> {
+    try {
+      const r = await post<{ grade: Grade; trueValue: number; itemToken: string }>("/api/customer", { mode: "restore", itemToken: item.token, clean, sessionId, player, day });
+      setShelf((sh) => sh.map((s) => (s.token === item.token ? { ...s, token: r.itemToken, trueValue: r.trueValue, restored: true } : s)));
+      track("restored"); if (r.grade === "mint") track("mint");
+      return r;
+    } catch { return null; }
+  }
   // Each container you win: pay for it, cash in what the yard bought, and load the van items onto the shelf.
   function onLot(r: LotResult) {
     if (!r.won) return;
@@ -165,9 +216,19 @@ export default function Game() {
     }));
     setShelf((sh) => [...sh, ...items]);
     setStats((st) => ({ ...st, deals: st.deals + 1, auctionsWon: st.auctionsWon + 1 }));
+    track("lotWon");
+    if (r.profit > 0) track("lotProfit");
+    if (r.profit >= 400) track("lotBig");
+    if (r.price < 1000) track("lotCheap");
+    found(items.map((i) => i.emoji));
     if (r.yardCash > 0) flash(`🏷️ Yard paid ${fmt(r.yardCash)}`, "good");
   }
   function onAuctionDone() {
+    window.scrollTo(0, 0);
+    if (shelf.some((s) => !s.isFake && !s.restored)) setScreen("bench"); else openShop();
+  }
+  function openShop() {
+    window.scrollTo(0, 0);
     setScreen("shop");
     nextCustomer(-1, shelf);
   }
@@ -217,10 +278,14 @@ export default function Game() {
     setSessionId(sid);
     const s = Math.random().toString(36).slice(2);
     setSeed(s);
-    const begin = START_CASH + levelFor(xp).startBonus; // shop-level perk: more starting cash
+    const perks = albumPerks(loadAlbum()); // finished sets help in every run
+    const begin = START_CASH + levelFor(xp).startBonus + perks.reduce((t, p) => t + (p.cash ?? 0), 0);
+    const kit = { ...START_POWERS };
+    perks.forEach((p) => { if (p.power) kit[p.power] += 1; });
+    missionsDone.current = 0;
     setStartCash(begin); setXpGain(null);
     setDay(1); setCash(begin); setStrikes(0); setBonus(0); setShelf([]);
-    setPowers(START_POWERS); setStreak(0); setComboPop(null);
+    setPowers(kit); setStreak(0); setComboPop(null);
     setStats({ fakesBought: 0, fakesSpotted: 0, deals: 0, auctionsWon: 0 });
     await loadDay(1, s, sid, name, { cash: begin, profit: 0, strikes: 0, fakesBought: 0, fakesSpotted: 0, deals: 0 });
   }
@@ -239,6 +304,7 @@ export default function Game() {
       setIdx(-1);
       setDay(d);
       setSpun(false);
+      setMissions(missionsFor(s, d));
       setScreen("dayIntro");
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : "Could not load the day");
@@ -363,13 +429,16 @@ export default function Game() {
   function inspect() {
     if (!haggle || haggle.inspected) return;
     sfx.pop();
+    track("inspect");
     setHaggle({ ...haggle, inspected: true, transcript: [...haggle.transcript, { who: "player", text: "🔍 *inspects the item closely*" }] });
   }
 
   async function makeOffer() {
     if (!haggle || haggle.done || busy) return;
     const isSeller = haggle.customer.role === "seller";
+    if (isSeller && cash < 10) { flash("No cash left. Pass, and sell something to the next buyer.", "bad"); return; }
     if (isSeller && offer > cash) { flash("You don't have that much cash.", "bad"); return; }
+    if (offer < 10) return;
     const myLine = isSeller ? `I'll give you ${fmt(offer)}.` : `I want ${fmt(offer)} for it.`;
     const transcript = [...haggle.transcript, { who: "player" as const, text: myLine }];
     const firstOffer = haggle.firstOffer ?? offer;
@@ -410,7 +479,7 @@ export default function Game() {
       sfx.stamp(); buzz("sold");
       await new Promise((ok) => setTimeout(ok, 1300));
       const quick = res.round <= 2 ? QUICK_DEAL_BONUS : 0;
-      if (quick) setBonus((b) => b + quick);
+      if (quick) { setBonus((b) => b + quick); track("quickDeal"); }
       setStats((s) => ({ ...s, deals: s.deals + 1 }));
       if (isSeller && res.reveal && res.itemToken) {
         const newCash = cash - res.price;
@@ -423,6 +492,7 @@ export default function Game() {
         record("deal", res.reveal.isFake);
         setReveal({ emoji: haggle.item.emoji, name: haggle.item.name, fake: res.reveal.isFake, value: res.reveal.trueValue, kind: "bought" });
         goodDeal(!res.reveal.isFake);
+        if (!res.reveal.isFake) { track("boughtReal"); found([haggle.item.emoji]); }
         if (res.reveal.isFake) {
           const ns = strikes + 1;
           setStrikes(ns);
@@ -442,6 +512,8 @@ export default function Game() {
         setShelf((sh) => sh.filter((s) => s.token !== haggle.shelfItem!.token));
         record("deal");
         goodDeal(gain > 0);
+        if (gain > 0) track("goodSale");
+        if (gain >= 300) track("bigSale");
         flash(`💰 Sold! ${gain >= 0 ? "+" : ""}${fmt(gain)} profit`, gain >= 0 ? "good" : "bad");
         if (gain >= BIG_SALE) setHaggle((h) => h && { ...h, brag: {
           kicker: "What a sale!", headline: `+${fmt(gain)}`, good: true, player, caption: `Bought for ${fmt(haggle.shelfItem!.paid)}, sold for ${fmt(res.price)}`,
@@ -450,6 +522,7 @@ export default function Game() {
         } });
       }
     } catch (e) {
+      setHaggle((h) => h && !h.done ? haggle : h); // the offer never arrived, so take the line back
       flash(e instanceof Error ? e.message : "Something went wrong", "bad");
     } finally {
       setBusy(false);
@@ -469,6 +542,7 @@ export default function Game() {
         setReveal({ emoji: haggle.item.emoji, name: haggle.item.name, fake: res.reveal.isFake, value: res.reveal.trueValue, kind: "passed" });
         if (res.reveal.isFake) {
           setBonus((b) => b + FAKE_SPOTTED_BONUS);
+          track("spotFake");
           setStats((s) => ({ ...s, fakesSpotted: s.fakesSpotted + 1 }));
           flash(`🕵️ +${FAKE_SPOTTED_BONUS} fake spotted`, "good");
           sfx.win();
@@ -503,6 +577,7 @@ export default function Game() {
   function finishGame(didWin: boolean, finalCash: number) {
     const s = finalCash - startCash + bonus;
     const parts = xpForGame({ profit: finalCash - startCash, deals: stats.deals, fakesSpotted: stats.fakesSpotted, auctionsWon: stats.auctionsWon, won: didWin });
+    if (missionsDone.current) parts.push({ label: "Missions", icon: "🎯", xp: missionsDone.current * MISSION_XP });
     const gained = parts.reduce((t, p) => t + p.xp, 0);
     setXpGain({ before: xp, after: xp + gained, parts });
     setXp(xp + gained);
@@ -524,14 +599,14 @@ export default function Game() {
 
   // ---------- Rendering ----------
   // Day 1 is bright, day 2 is sunset, day 3 is night. Each day also gets later after the auction.
-  const time = screen === "welcome" || screen === "loading" || screen === "tutorial" ? 0 : screen === "daily" || screen === "dailyResult" ? 1 : screen === "gameOver" ? 4 : Math.min(4, (day - 1) * 2 + (screen === "shop" || screen === "dayEnd" ? 1 : 0));
-  const place: Place = screen === "shop" ? "shop" : screen === "dayEnd" || (screen === "gameOver" && !won) ? "night" : ["auction", "daily", "dailyResult", "tutorial"].includes(screen) ? "yard" : "front";
+  const time = screen === "welcome" || screen === "loading" || screen === "tutorial" ? 0 : screen === "daily" || screen === "dailyResult" ? 1 : screen === "gameOver" ? 4 : Math.min(4, (day - 1) * 2 + (["bench", "shop", "dayEnd"].includes(screen) ? 1 : 0));
+  const place: Place = screen === "shop" || screen === "bench" ? "shop" : screen === "dayEnd" || (screen === "gameOver" && !won) ? "night" : ["auction", "daily", "dailyResult", "tutorial"].includes(screen) ? "yard" : "front";
   return (
     <LookContext.Provider value={look}>
     <main className="relative min-h-dvh text-amber-50 flex justify-center overflow-x-clip">
       <div className="fixed inset-0 -z-0 pointer-events-none"><Backdrop place={place} time={time} sharp={["welcome", "loading", "dayEnd"].includes(screen)} awning={styleOf(look, "awning").value} /></div>
-      <div className={`relative w-full max-w-md ${["auction", "shop", "daily", "tutorial", "dayIntro", "dayEnd", "gameOver"].includes(screen) ? "wide:max-w-4xl min-[1100px]:!max-w-[1240px]" : screen === "welcome" ? "wide:max-w-[1240px]" : ""} px-3 py-4 wide:py-2 flex flex-col gap-3 wide:gap-2 ${shake ? "animate-shake" : ""}`}>
-        {screen === "welcome" && <Welcome xp={xp} player={player} setPlayer={setPlayer} best={best} daily={daily} onStart={pressStart} onDaily={openDaily} onTutorial={() => { sfx.tap(); openTutorial("home"); }} onMenu={(m) => { sfx.tap(); setMenu(m); }} error={errorMsg} muted={muted} onMute={toggleMute} music={music} onMusic={toggleMusic} speed={speed} onSpeed={setSpeed} />}
+      <div className={`relative w-full max-w-md ${["auction", "shop", "daily", "tutorial", "dayIntro", "bench", "dayEnd", "gameOver"].includes(screen) ? "wide:max-w-4xl min-[1100px]:!max-w-[1240px]" : screen === "welcome" ? "wide:max-w-[1240px]" : ""} px-3 py-4 wide:py-2 flex flex-col gap-3 wide:gap-2 ${shake ? "animate-shake" : ""}`}>
+        {screen === "welcome" && <Welcome xp={xp} player={player} setPlayer={setPlayer} best={best} daily={daily} found={album.length} onStart={pressStart} onDaily={openDaily} onTutorial={() => { sfx.tap(); openTutorial("home"); }} onMenu={(m) => { sfx.tap(); setMenu(m); }} error={errorMsg} muted={muted} onMute={toggleMute} music={music} onMusic={toggleMusic} speed={speed} onSpeed={setSpeed} />}
 
         {screen === "tutorial" && <Tutorial onDone={tutorialDone} doneLabel="Got it!" />}
 
@@ -577,6 +652,7 @@ export default function Game() {
             </div>
             </div>
             <div className="flex flex-col gap-4">
+            <Missions missions={missions} />
             {!spun && <LuckyWheel onPrize={onPrize} />}
             <ThinkingPanel title="Market Master set today's difficulty" info={{ reasoning: plan.reasoning, trace: plan.trace, source: plan.source, error: plan.error }} open={showThinking} setOpen={setShowThinking} />
             <button className="btn-primary" onClick={() => { sfx.gavel(); setScreen("auction"); }}>Go to the morning auction</button>
@@ -596,6 +672,8 @@ export default function Game() {
             />
           </>
         )}
+
+        {screen === "bench" && <Workbench items={shelf.filter((s) => !s.isFake && !s.restored)} onRestore={restoreItem} onDone={openShop} />}
 
         {screen === "shop" && (
           <>
@@ -624,6 +702,7 @@ export default function Game() {
 
             {ai && <ThinkingPanel title={`${haggle?.customer.name ?? "Customer"}'s AI brain`} info={ai} open={showThinking} setOpen={setShowThinking} />}
             <Shelf shelf={shelf} />
+            <Missions missions={missions} />
           </>
         )}
 
@@ -637,6 +716,7 @@ export default function Game() {
               <Tile icon="❤️" label="Lives" value={`${MAX_STRIKES - strikes} / ${MAX_STRIKES}`} tone={strikes ? "bad" : "good"} />
               <Tile icon="🗄️" label="On shelf" value={String(shelf.length)} />
             </div>
+            <Missions missions={missions} title={`Missions done: ${missions.filter(isDone).length} of 3`} />
             <p className="on-scene text-base">Tomorrow gets harder</p>
             <button className="btn-primary" onClick={() => loadDay(day + 1)}>Start Day {day + 1}</button>
           </div>
@@ -650,6 +730,15 @@ export default function Game() {
 
         {menu === "styles" && <Overlay><Panel title="My style"><StylePicker xp={xp} look={look} onPick={(slot, id) => setLook((old) => { const l = { ...old, [slot]: id }; saveLook(l); return l; })} /></Panel><button className="btn-go mt-3" onClick={() => { sfx.tap(); setMenu(null); }}>Done</button></Overlay>}
         {menu === "board" && <Overlay><Panel title="Top runs"><Board board={board} /></Panel><button className="btn-go mt-3" onClick={() => { sfx.tap(); setMenu(null); }}>Close</button></Overlay>}
+        {menu === "album" && <Overlay><Panel title="My collection"><Album album={album} /></Panel><button className="btn-go mt-3" onClick={() => { sfx.tap(); setMenu(null); }}>Done</button></Overlay>}
+        {notice && (
+          <div key={notice.id} role="status" className="fixed inset-x-0 top-3 z-[75] flex justify-center pointer-events-none px-3">
+            <div className="ticket rounded-xl flex items-center gap-3 px-4 py-2 animate-notice">
+              {notice.art ? <ItemArt emoji={notice.art} className="w-12 h-12" /> : <span className="text-3xl">🎯</span>}
+              <span><span className="block font-display text-lg leading-tight">{notice.title}</span><span className="block text-[15px] font-semibold leading-snug">{notice.text}</span></span>
+            </div>
+          </div>
+        )}
         {share && <ShareCard data={share} onClose={() => setShare(null)} />}
 
         {toast && !reveal && (
@@ -779,7 +868,7 @@ function CustomerQueue({ customers, idx }: { customers: PublicCustomer[]; idx: n
   );
 }
 
-function Welcome({ xp, player, setPlayer, best, daily, onStart, onDaily, onTutorial, onMenu, error, muted, onMute, music, onMusic, speed, onSpeed }: { xp: number; player: string; setPlayer: (s: string) => void; best: number; daily: DailySave; onStart: () => void; onDaily: () => void; onTutorial: () => void; onMenu: (m: "board" | "styles") => void; error: string; muted: boolean; onMute: () => void; music: boolean; onMusic: () => void; speed: Speed; onSpeed: (s: Speed) => void }) {
+function Welcome({ xp, player, setPlayer, best, daily, found, onStart, onDaily, onTutorial, onMenu, error, muted, onMute, music, onMusic, speed, onSpeed }: { xp: number; player: string; setPlayer: (s: string) => void; best: number; daily: DailySave; found: number; onStart: () => void; onDaily: () => void; onTutorial: () => void; onMenu: (m: "board" | "styles" | "album") => void; error: string; muted: boolean; onMute: () => void; music: boolean; onMusic: () => void; speed: Speed; onSpeed: (s: Speed) => void }) {
   return (
     <div className="home">
       <div className="absolute top-4 right-3 z-10 flex gap-1.5">
@@ -798,11 +887,11 @@ function Welcome({ xp, player, setPlayer, best, daily, onStart, onDaily, onTutor
       {error && <p className="text-rose-300 text-sm text-center">{error}</p>}
       <button className="btn-primary" onClick={onStart}>Open the shop</button>
       <DailyCard daily={daily} onOpen={onDaily} />
-      <div className="grid grid-cols-3 gap-2">
-        {([["🎓", "How to play", onTutorial], ["🏆", best > 0 ? `Best ${fmt(best)}` : "Top runs", () => onMenu("board")], ["🎨", "My style", () => onMenu("styles")]] as const).map(([icon, label, go]) => (
+      <div className="grid grid-cols-4 gap-2">
+        {([["🖼️", `Found ${found}/${ALBUM_SIZE}`, () => onMenu("album")], ["🎓", "How to play", onTutorial], ["🏆", best > 0 ? `Best ${fmt(best)}` : "Top runs", () => onMenu("board")], ["🎨", "My style", () => onMenu("styles")]] as const).map(([icon, label, go]) => (
           <button key={label} onClick={go} className="ticket py-1.5 text-center transition active:translate-y-0.5">
             <span className="block text-2xl leading-tight">{icon}</span>
-            <span className="block font-display text-sm">{label}</span>
+            <span className="block font-display text-[13px] whitespace-nowrap">{label}</span>
           </button>
         ))}
       </div>
@@ -1065,6 +1154,7 @@ function Shelf({ shelf }: { shelf: ShelfItem[] }) {
             <div key={s.token} className={`relative rounded-xl p-1.5 text-center text-stone-900 ${s.isFake ? "bg-rose-200 ring-[3px] ring-rose-600" : `rarity-${rarityFor(s.trueValue)}`}`}>
               <ItemArt emoji={s.emoji} className="w-10 h-10 mx-auto text-3xl" />
               <div className="text-[12px] game-num">💰{fmt(s.paid)}</div>
+              {s.restored && <span className="absolute -top-1 -left-1 text-base" title="Restored">✨</span>}
               {s.isFake && <span className="absolute -top-1.5 -right-1.5 text-[12px] font-black bg-rose-600 text-white rounded px-1">FAKE</span>}
             </div>
           ))}
@@ -1255,7 +1345,7 @@ function XpPanel({ gain }: { gain: { before: number; after: number; parts: XpBre
         <button className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-6 animate-pop" onClick={() => setCelebrate(false)}>
           <div className="relative w-full max-w-xs rounded-3xl bg-gradient-to-b from-amber-300 to-amber-500 text-stone-900 p-6 text-center shadow-2xl">
             <div className="text-3xl tracking-[0.3em]">🎉✨🎊</div>
-            <p className="text-xs font-black tracking-widest mt-2">SHOP UPGRADED!</p>
+            <p className="text-base font-semibold mt-2">Shop upgraded!</p>
             <div className="text-[90px] leading-none my-2 animate-bob">{newLevel.emoji}</div>
             <p className="text-sm font-bold opacity-70">Level {newLevel.level}</p>
             <p className="text-3xl font-black">{newLevel.title}</p>

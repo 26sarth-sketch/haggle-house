@@ -72,6 +72,7 @@ export interface ItemTruth {
   trueValue: number; // what it is REALLY worth
   visibleClue: string;
   hiddenClue: string; // revealed by Inspect
+  restored?: boolean; // cleaned up at the workbench (once per item)
 }
 
 export interface CustomerTruth {
