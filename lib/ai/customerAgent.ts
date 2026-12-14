@@ -28,11 +28,18 @@ const decisionTool: ToolDeclaration = {
     properties: {
       action: { type: "string", enum: ["accept", "counter", "walk"], description: "accept the owner's price, counter with a new price, or walk out" },
       price: { type: "number", description: "If counter: your new price in coins. If accept: the owner's price. If walk: 0." },
-      reply: { type: "string", description: "What you say out loud to the shop owner, in character, max 30 words. Never reveal your secret limit." },
+      reply: { type: "string", description: "What you say out loud to the shop owner, in character, like a quick shout across a shop counter: 12 words at most. Never reveal your secret limit." },
       reasoning: { type: "string", description: "1-2 plain-English sentences explaining your decision and what you learned from your tools, for the 'AI thinking' panel." },
     },
     required: ["action", "price", "reply", "reasoning"],
   },
+};
+
+// The speech bubble has room for about 160 letters. A longer answer is cut at the end of a word.
+const clip = (s: string, max = 160) => {
+  if (s.length <= max) return s;
+  const cut = s.lastIndexOf(" ", max - 1);
+  return s.slice(0, cut > 40 ? cut : max - 1).replace(/[\s,;:.!?-]+$/, "") + "…";
 };
 
 export async function runCustomerAgent(input: CustomerTurnInput): Promise<{ decision: Decision; trace: TraceStep[]; model: string; steps: number }> {
@@ -129,7 +136,7 @@ export async function runCustomerAgent(input: CustomerTurnInput): Promise<{ deci
       ? "You are honest about the item."
       : "You are a CON ARTIST. The item is fake, but you must never admit it. Insist it is genuine, deflect doubts, and use con-artist tactics.",
     "How to work: on your FIRST turn, call all the information tools you need at once (get_item_truth, get_customer_profile, evaluate_offer, recall_player_history, and search_knowledge with a specific question). On your NEXT turn, call make_decision.",
-    "Rules: never reveal your secret limit. Your reply must be in character, at most 30 words, and must mention your price if you counter.",
+    "Rules: never reveal your secret limit. Your reply must be in character, punchy, at most 12 words, and must mention your price if you counter.",
     "Use the player's habits against them, and use the guide's tips. Keep it fun and dramatic. This is a game with fake coins.",
   ].join("\n");
 
@@ -148,7 +155,7 @@ export async function runCustomerAgent(input: CustomerTurnInput): Promise<{ deci
   const decision: Decision = {
     action: (["accept", "counter", "walk"].includes(String(f.action)) ? f.action : "counter") as Decision["action"],
     price: Number(f.price) || 0,
-    reply: String(f.reply ?? "...").slice(0, 240),
+    reply: clip(String(f.reply ?? "...")),
     reasoning: String(f.reasoning ?? "").slice(0, 400),
   };
   return { decision, trace: result.trace, model: result.model, steps: result.steps };

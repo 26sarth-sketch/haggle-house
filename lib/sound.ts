@@ -80,6 +80,9 @@ export const sfx = {
     notes.forEach((f, i) => tone(f, 0.22, "triangle", 0.14, i * 0.08));
   },
   rub: () => { noise(0.09, 0.12, 0, 2600); tone(1500 + Math.random() * 500, 0.06, "sine", 0.03); },
+  knock: () => { noise(0.05, 0.35, 0, 420); tone(120, 0.09, "triangle", 0.35, 0, 80); noise(0.05, 0.25, 0.1, 420); },
+  slide: () => noise(0.22, 0.12, 0, 3200),
+  shutter: () => { for (let i = 0; i < 7; i++) noise(0.05, 0.13, i * 0.055, 1500 + i * 180); },
   pop: () => tone(880, 0.12, "sine", 0.15, 0, 1400),
 };
 

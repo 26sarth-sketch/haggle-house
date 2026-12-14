@@ -6,4 +6,3 @@ export const GRADES: Record<Grade, { label: string; min: number; mult: number }>
   fair: { label: "Fair condition", min: 0, mult: 1.08 },
 };
 export const gradeFor = (clean: number): Grade => (clean >= GRADES.mint.min ? "mint" : clean >= GRADES.fine.min ? "fine" : "fair");
-export const pctUp = (g: Grade) => Math.round((GRADES[g].mult - 1) * 100);

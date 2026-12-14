@@ -1,9 +1,7 @@
 "use client";
-// Opening a container: a glow behind each item in its rarity colour, a number that counts up,
-// and the "you missed out" screen when a rival takes it.
+// A glow behind each item in its rarity colour, and a number that counts up.
 import { useEffect, useRef, useState } from "react";
-import { ItemArt } from "../Art";
-import { RARITY_LABEL, rarityFor, type Rarity } from "@/lib/rarity";
+import type { Rarity } from "@/lib/rarity";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-IN");
 export const GLOW: Record<Rarity, string> = { common: "#d6c3a5", rare: "#7fb3c8", epic: "#b48ad0", legendary: "#f0b94a" };
@@ -39,35 +37,4 @@ export function CountUp({ value, sign, ms = 600 }: { value: number; sign?: boole
   }, [value, ms]);
   const r = Math.round(n);
   return <>{sign ? (r >= 0 ? "+" : "−") : ""}{fmt(sign ? Math.abs(r) : r)}</>;
-}
-
-// A rival won it: show exactly what got away (or the bullet you dodged).
-export function MissedOut({ winner, price, total, items }: {
-  winner: string; price: number; total: number; items: { name: string; emoji: string; trueValue: number; junk: boolean }[];
-}) {
-  const profit = total - price;
-  const missed = profit > 0;
-  const sorted = [...items].sort((a, b) => b.trueValue - a.trueValue);
-  const best = sorted[0];
-  const r = rarityFor(best.trueValue);
-  return (
-    <div className="text-center">
-      <div className="relative isolate mx-auto w-28 h-28 my-3 flex items-center justify-center">
-        <RarityGlow rarity={r} />
-        <ItemArt emoji={best.emoji} className="w-24 h-24 text-7xl animate-pop" />
-      </div>
-      <span className={`relative font-display text-xs px-2 py-0.5 rounded border border-stone-950/80 ${RARITY_LABEL[r].color}`}>{RARITY_LABEL[r].text}</span>
-      <p className="font-display text-xl text-white mt-1">{best.name} · 💰{fmt(best.trueValue)}</p>
-      <div className="flex flex-wrap justify-center gap-1.5 mt-2">
-        {sorted.slice(1).map((it, i) => (
-          <div key={i} className={`w-14 rounded-xl border-2 p-1 ${it.junk ? "opacity-60" : ""}`} style={{ borderColor: it.junk ? "#57534e" : GLOW[rarityFor(it.trueValue)], background: "#1a100a" }}>
-            <ItemArt emoji={it.emoji} className="w-8 h-8 mx-auto text-2xl" />
-            <span className="block text-[11px] font-black text-white">{it.junk ? "junk" : fmt(it.trueValue)}</span>
-          </div>
-        ))}
-      </div>
-      <p className="mt-3 text-sm font-bold text-sky-100">{winner} paid 💰{fmt(price)} · it was worth 💰{fmt(total)}</p>
-      <p className={`font-display text-2xl ${missed ? "text-rose-300" : "text-lime-300"}`}>{winner} {missed ? "made" : profit === 0 ? "broke even" : "lost"} {profit !== 0 && <>💰{fmt(Math.abs(profit))}</>}</p>
-    </div>
-  );
 }

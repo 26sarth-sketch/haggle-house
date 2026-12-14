@@ -12,7 +12,7 @@ export const SPEEDS: Record<Speed, { label: string; icon: string; mult: number }
   fast: { label: "Fast", icon: "⚡", mult: 0.7 },
 };
 export const SPEED_ORDER: Speed[] = ["chill", "normal", "fast"];
-export const DEFAULT_SPEED: Speed = "chill"; // new players start relaxed
+export const DEFAULT_SPEED: Speed = "normal";
 
 export function loadSpeed(): Speed {
   if (typeof window === "undefined") return DEFAULT_SPEED;
@@ -26,33 +26,33 @@ export function saveSpeed(s: Speed) {
 // All timings at Normal speed, in milliseconds. The speed setting scales them.
 export const TIMING = {
   inspect: 5000, // look around the container before bidding
-  round: 6000, // the bidding clock, reset on every bid
-  goingOnce: 4000, // "Going once…" when this much time is left (at Normal)
-  goingTwice: 2000,
-  redZone: 3000, // the timer ring turns red below this (always real seconds)
-  readMin: 1500, // a speech bubble stays up at least this long…
-  readPerChar: 40, // …plus this much per letter
-  playerBubble: 900, // your own "Me!" bubble
-  beforeWar: 700, // pause after "Bidding starts!"
-  revealItem: 450, // a rival's container empties itself one item at a time
+  round: 5600, // the bidding clock, reset on every bid
+  goingOnce: 3700, // "Going once…" when this much time is left (at Normal)
+  goingTwice: 1900,
+  readMin: 750, // a speech bubble stays up at least this long…
+  readPerChar: 22, // …plus this much per letter (the lines are short)
+  playerBubble: 420, // your paddle flying to the sign
+  rivalPaddle: 620, // a rival's paddle going up with the price on it
+  beforeWar: 350, // pause after "Bidding starts!"
+  revealItem: 300, // a rival's container empties itself one item at a time
 };
 
 // How long each rival "thinks" before acting (ms at Normal speed). It shows their personality:
 // Rose snaps, Hank agonises.
 const THINK: Record<string, [number, number]> = {
-  rose: [1200, 1600],
-  vinnie: [1500, 2200],
-  hank: [1900, 2500],
-  tiffany: [1300, 1900],
-  cordelia: [1500, 2300],
+  rose: [350, 600],
+  vinnie: [500, 900],
+  hank: [800, 1250],
+  tiffany: [400, 750],
+  cordelia: [550, 950],
 };
 
 export const scale = (ms: number, speed: Speed) => Math.round(ms * SPEEDS[speed].mult);
 export function thinkMs(who: string, speed: Speed) {
-  const [a, b] = THINK[who] ?? [1200, 2500];
-  return Math.max(800, scale(a + Math.random() * (b - a), speed));
+  const [a, b] = THINK[who] ?? [500, 900];
+  return Math.max(300, scale(a + Math.random() * (b - a), speed));
 }
-// Long enough to read comfortably; never under 1.5 seconds, whatever the speed.
+// Long enough to read a few words.
 export function readMs(text: string, speed: Speed) {
   return Math.max(TIMING.readMin, scale(TIMING.readMin + TIMING.readPerChar * text.length, speed));
 }

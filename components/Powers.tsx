@@ -1,7 +1,9 @@
 "use client";
 // POWER-UPS, the DAILY LUCKY WHEEL and their little UI pieces.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Hand } from "./ui/Fx";
 import { sfx } from "@/lib/sound";
+import { buzz } from "@/lib/haptics";
 
 export type PowerKey = "xray" | "charm" | "flash" | "freeze" | "read";
 export type Powers = Record<PowerKey, number>;
@@ -21,52 +23,6 @@ export function randomPower(): PowerKey {
   return keys[Math.floor(Math.random() * keys.length)];
 }
 
-// A row of power-up buttons. Only the ones that work on this screen are active.
-export function PowerBar({ powers, where, onUse, disabled, used, compact }: {
-  powers: Powers; where: "shop" | "auction"; onUse: (k: PowerKey) => void; disabled?: boolean; used?: Partial<Record<PowerKey, boolean>>; compact?: boolean;
-}) {
-  const keys = (Object.keys(POWER_INFO) as PowerKey[]).filter((k) => POWER_INFO[k].where === where);
-  if (compact) {
-    // Icon-only tool buttons, for between the big LEAVE and BID buttons.
-    return (
-      <div className="flex gap-1.5">
-        {keys.map((k) => {
-          const n = powers[k];
-          const off = disabled || n <= 0 || used?.[k];
-          return (
-            <button key={k} onClick={() => !off && onUse(k)} disabled={off} title={`${POWER_INFO[k].name}: ${POWER_INFO[k].what}`} aria-label={POWER_INFO[k].name}
-              className={`relative w-12 h-12 rounded-xl border border-stone-950/80 text-2xl flex items-center justify-center transition active:scale-90 ${off ? "bg-stone-700 grayscale brightness-75" : "bg-gradient-to-b from-violet-400 to-violet-700 shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)]"}`}>
-              {POWER_INFO[k].icon}
-              <span className={`absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full border border-stone-950/80 text-[11px] font-black flex items-center justify-center ${n > 0 ? "bg-yellow-300 text-stone-900" : "bg-stone-500 text-stone-300"}`}>{n}</span>
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
-  return (
-    <div className="flex gap-2 justify-center">
-      {keys.map((k) => {
-        const n = powers[k];
-        const off = disabled || n <= 0 || used?.[k];
-        return (
-          <button
-            key={k}
-            onClick={() => !off && onUse(k)}
-            disabled={off}
-            title={POWER_INFO[k].what}
-            className={`relative flex items-center gap-1.5 rounded-2xl border border-stone-950/80 px-3 py-1.5 text-xs font-black transition active:scale-90 ${off ? "bg-stone-700 text-stone-400" : "bg-gradient-to-b from-violet-400 to-violet-600 text-white shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] hover:scale-105"}`}
-          >
-            <span className="text-lg leading-none">{POWER_INFO[k].icon}</span>
-            {POWER_INFO[k].name}
-            <span className={`absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full border border-stone-950/80 text-[11px] flex items-center justify-center ${n > 0 ? "bg-yellow-300 text-stone-900" : "bg-stone-500 text-stone-300"}`}>{n}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 // The daily lucky wheel: one free spin each morning.
 export type Prize = { kind: "power"; power: PowerKey } | { kind: "cash"; amount: number } | { kind: "bonus"; amount: number };
 const SEGMENTS: { label: string; icon: string; color: string; prize: Prize }[] = [
@@ -80,59 +36,47 @@ const SEGMENTS: { label: string; icon: string; color: string; prize: Prize }[] =
   { label: "+100", icon: "🪙", color: "#2f6f42", prize: { kind: "cash", amount: 100 } },
 ];
 
-export function LuckyWheel({ onPrize }: { onPrize: (p: Prize, label: string) => void }) {
+// Grab the wheel and flick it. However you flick, the prize is picked fairly at random.
+export function LuckyWheel({ size, onPrize }: { size: number; onPrize: (p: Prize, icon: string, label: string) => void }) {
   const [angle, setAngle] = useState(0);
-  const [state, setState] = useState<"ready" | "spinning" | "done">("ready");
-  const [won, setWon] = useState<string>("");
-  const n = SEGMENTS.length;
-  const seg = 360 / n;
+  const [state, setState] = useState<"ready" | "held" | "spinning" | "done">("ready");
+  const box = useRef<HTMLButtonElement>(null);
+  const grab = useRef({ last: 0, at: 0, turned: 0 });
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => { const t = timers.current; return () => t.forEach(clearTimeout); }, []);
+  const seg = 360 / SEGMENTS.length;
 
-  function spin() {
-    if (state !== "ready") return;
-    const pick = Math.floor(Math.random() * n);
-    // Land the chosen segment under the pointer at the top.
-    const target = 360 * 6 + (360 - (pick * seg + seg / 2));
+  const pointer = (e: React.PointerEvent) => { const r = box.current!.getBoundingClientRect(); return (Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180) / Math.PI; };
+  function spin(way: 1 | -1) {
+    if (state === "spinning" || state === "done") return;
+    const pick = Math.floor(Math.random() * SEGMENTS.length);
+    // Stop with the chosen slice under the pointer at the top, after at least five turns.
+    const rest = 360 - (pick * seg + seg / 2), turns = ((rest - angle) % 360 + 360) % 360;
     setState("spinning");
-    setAngle(target);
-    sfx.whoosh();
-    const ticks = setInterval(() => sfx.tick(), 180);
-    setTimeout(() => {
-      clearInterval(ticks);
-      setState("done");
-      const s = SEGMENTS[pick];
-      setWon(`${s.icon} ${s.label}`);
-      sfx.win();
-      onPrize(s.prize, `${s.icon} ${s.label}`);
-    }, 3600);
+    setAngle(way > 0 ? angle + 1800 + turns : angle - 2160 + turns);
+    sfx.whoosh(); buzz("bid");
+    for (let i = 1; i <= 24; i++) timers.current.push(setTimeout(() => { sfx.tick(); if (i > 16) buzz("charge"); }, 2500 * Math.pow(i / 24, 2.3)));
+    timers.current.push(setTimeout(() => { setState("done"); sfx.win(); buzz("sold"); const s = SEGMENTS[pick]; onPrize(s.prize, s.icon, s.label.replace(/ ⭐$/, "")); }, 2650));
   }
 
   const gradient = `conic-gradient(${SEGMENTS.map((s, i) => `${s.color} ${i * seg}deg ${(i + 1) * seg}deg`).join(",")})`;
   return (
-    <div className="panel bg-gradient-to-b from-stone-800 to-stone-900 p-3 flex flex-col items-center gap-2">
-      <p className="font-display text-amber-200 text-lg">Spin for a free gift</p>
-      <div className="relative w-56 h-56">
-        <div className="absolute left-1/2 -top-1 -translate-x-1/2 z-10 text-3xl drop-shadow">🔻</div>
-        <div
-          className="w-full h-full rounded-full border border-stone-950/80 shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)]"
-          style={{ background: gradient, transform: `rotate(${angle}deg)`, transition: state === "spinning" ? "transform 3.5s cubic-bezier(0.15, 0.85, 0.25, 1)" : "none" }}
-        >
+    <div className="relative" style={{ width: size, height: size }}>
+      <button ref={box} type="button" disabled={state === "spinning" || state === "done"} aria-label="Spin the lucky wheel" className="absolute inset-0 rounded-full touch-none cursor-grab"
+        onPointerDown={(e) => { if (state !== "ready") return; e.currentTarget.setPointerCapture?.(e.pointerId); grab.current = { last: pointer(e), at: angle, turned: 0 }; setState("held"); }}
+        onPointerMove={(e) => { if (state !== "held") return; const g = grab.current, a = pointer(e); let d = a - g.last; if (d > 180) d -= 360; if (d < -180) d += 360; g.last = a; if (Math.floor(g.turned / seg) !== Math.floor((g.turned + d) / seg)) sfx.tick(); g.turned += d; setAngle(g.at + g.turned); }}
+        onPointerUp={() => { if (state === "held") spin(grab.current.turned < -3 ? -1 : 1); }} onPointerCancel={() => setState("ready")} onClick={(e) => { if (e.detail === 0) spin(1); }}>
+        <span className="wheel" style={{ background: gradient, transform: `rotate(${angle}deg)`, transition: state === "spinning" ? "transform 2.6s cubic-bezier(0.12, 0.75, 0.2, 1)" : "none" }}>
           {SEGMENTS.map((s, i) => (
-            <div key={i} className="absolute inset-0 flex justify-center" style={{ transform: `rotate(${i * seg + seg / 2}deg)` }}>
-              <div className="mt-3 flex flex-col items-center text-white font-black text-[11px] drop-shadow">
-                <span className="text-xl leading-none">{s.icon}</span>{s.label}
-              </div>
-            </div>
+            <span key={i} className="absolute inset-0 flex justify-center" style={{ transform: `rotate(${i * seg + seg / 2}deg)` }}>
+              <span className="flex flex-col items-center text-white font-display" style={{ marginTop: size * 0.06, fontSize: size * 0.055 }}><span className="leading-none" style={{ fontSize: size * 0.14 }}>{s.icon}</span>{s.prize.kind !== "power" && s.label.replace(/ ⭐$/, "")}</span>
+            </span>
           ))}
-        </div>
-        <button
-          onClick={spin}
-          disabled={state !== "ready"}
-          className="absolute inset-0 m-auto w-16 h-16 rounded-full bg-yellow-300 border border-stone-950/80 font-display text-stone-900 text-sm shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] active:scale-90 disabled:opacity-90"
-        >
-          {state === "ready" ? "SPIN!" : state === "spinning" ? "…" : "🎉"}
-        </button>
-      </div>
-      <p className="text-sm font-bold text-amber-100 h-5">{state === "done" ? `You won ${won}!` : state === "ready" ? "One free spin every morning" : "Round and round…"}</p>
+        </span>
+        <span aria-hidden className="wheel-hub">🎁</span>
+      </button>
+      <span aria-hidden className={`absolute left-1/2 -top-5 -translate-x-1/2 text-[46px] leading-none drop-shadow-[0_4px_5px_rgba(0,0,0,0.6)] pointer-events-none ${state === "spinning" ? "animate-shake-loop" : ""}`}>🔻</span>
+      {state === "ready" && <Hand move="side" className="!text-[64px]" style={{ left: "44%", top: "66%" }} />}
     </div>
   );
 }

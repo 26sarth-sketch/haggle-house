@@ -69,7 +69,7 @@ export async function POST(req: Request) {
   if (mode === "charm") {
     if (state.done || state.charmed) return Response.json({ error: "Can't charm this customer now" }, { status: 400 });
     state.charmed = true;
-    return Response.json({ stateToken: seal(state), reply: `${customer.persona.name} smiles. "Oh, you're nice. Fine, I'll be a bit more flexible."` });
+    return Response.json({ stateToken: seal(state), reply: isSeller ? "Oh, you charmer! A bit less, then." : "Oh, you charmer! A bit more, then." });
   }
 
   // A buyer walks in and makes an opening bid.

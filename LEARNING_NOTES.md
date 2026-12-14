@@ -337,7 +337,7 @@ Note: the layout was inspired by the auction-game genre, but every character, na
 - **No hints for cheaters:** the kind of sealed box (chest, cardboard, covered painting) is only for looks. The real contents stay on the server.
 - **In the viva:** "We didn't copy their pictures. We asked why their room is tempting: it's full, and you can only see part of it. Then we built that with our own art."
 
-## Fitting every screen (14 Dec 2026)
+## Fitting every screen (14 Dec 2026, replaced later the same day by "Touch first" below)
 - **Three layouts, one game** (the end of `app/globals.css`):
   1. *Upright phones* (also a closed Samsung Fold): one column.
   2. *Opened Fold and upright tablets*: the auction room goes full width with the controls under it; the shop shows the customer on the left and the prices on the right.
@@ -349,3 +349,36 @@ Note: the layout was inspired by the auction-game genre, but every character, na
 - **How we tested:** a script played a whole game and photographed every screen at 15 sizes, from 320 x 568 to 1440 x 820. It also flagged any button outside the screen.
 - **A bug we caused and caught:** the new auction price tags reused the style name `price-tag` from the shop, which bent the shop's price cards out of shape. They are now called `loot-tag`. Lesson: one name, one job.
 - **In the viva:** "We design for the space the player actually has, not the size printed on the box. The art is allowed to shrink; the buttons aren't."
+
+## Touch first (14 Dec 2026)
+- **What was wrong:** next to Bid Wars our game was panels, boxes and sentences with small pictures in them. You read it and pressed buttons, like a form. A phone game is one big picture that you put your fingers on.
+- **The new rule:** each screen is one full-screen scene. Every action is a movement, not a button with a sentence on it.
+
+| What you do | How you do it now |
+|---|---|
+| Open a container | Pull the door up with your finger |
+| Bid | Push your paddle up. The further you push, the higher you bid |
+| Open your crate | Cut the lock, then swipe across the boxes to smash them |
+| Choose what to keep | Drop three finds into the van |
+| Set a price | Drag YOU along a rope; their face sits at their price |
+| Make the offer | Push the coins across the counter |
+| Say no | Swipe the customer off the screen |
+| Spin the wheel | Flick it |
+
+- **Words became pictures:** a hand shows each gesture once instead of a sentence explaining it. Hearts show your chances left, and a face on the rope shows how close you are. The AI characters now answer in 12 words or fewer instead of 30 (`lib/ai/customerAgent.ts`), so the AI is also part of the faster pace.
+- **Faster:** pauses were cut and most screens move on by themselves (`lib/pacing.ts`). Each player can still choose Chill, Normal or Fast.
+- **How one layout fits every phone** (`components/ui/Screen.tsx`): each scene is drawn on a pretend canvas of at least 393 x 660 (upright) or 760 x 470 (sideways). The code then enlarges or shrinks the whole canvas to fit the real screen, like resizing a photo. This replaced the three separate layouts above.
+- **Your wallet** (`Purse` in `components/ui/Fx.tsx`): when you earn, coins fly from the middle of the screen into it and then the number counts up. Players notice a gain they can see moving.
+- **What did not change:** the prices, the odds, the hidden limits and the AI agents. The phone still only sends "I offer 570"; the server and the AI decide what happens.
+- **Still works without touch:** every gesture also works with a tap, a mouse or the keyboard, and the "reduce motion" setting still switches the movement off.
+- **How we tested:** a script played whole three-day games using only touches and photographed each screen. It played on ten screen sizes, from a small old phone (320 x 568) through a Fold, both ways up, and a tablet (1024 x 1292) to a laptop (1440 x 820). No game had an error.
+- **Three more tests, and what each one is for:**
+  - *Random tapping:* about 1,400 random taps, double taps and swipes, like a toddler with the phone. Nothing crashed and no screen went blank.
+  - *Slow phone:* the processor was slowed to a quarter of its speed. Every screen still drew 60 pictures a second, which is what "smooth" means on a phone.
+  - *Reduce motion:* one whole game with the phone's "reduce motion" setting on, to check that nothing waits for an animation that never plays.
+- **Bugs the tests found (good viva examples):**
+  - A running total covered a box so you couldn't tap it.
+  - A careful player could not earn "Mint" on a long thin necklace, because the cloth wore out too soon. Now the amount of cloth depends on the shape of the item (`components/Workbench.tsx`).
+  - A long AI answer grew upwards and covered your hearts and wallet. Now a long answer is written in smaller letters, and the server cuts anything over 160 letters at the end of a word (`components/Counter.tsx`, `lib/ai/customerAgent.ts`).
+- **A limit of our testing:** the real Gemini only answers on the live site, because the key lives only on Vercel and never on a laptop. So all the tests on the laptop used the backup rules. On the live site Gemini takes about 3 to 4 seconds to answer.
+- **In the viva:** "We asked what the player's finger is doing on each screen. If the answer was 'pressing a button', we looked for a movement that means the same thing."

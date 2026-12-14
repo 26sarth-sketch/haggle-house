@@ -1,9 +1,8 @@
 "use client";
-// STYLES you unlock with XP and wear: your bidder card, a badge on it, and the awning on your shop.
+// STYLES you unlock with XP and wear: the colour of your YOU marker, a badge on it, and the awning on your shop.
 // They only change looks, never prices or odds.
 import { createContext, useContext } from "react";
 import { sfx } from "@/lib/sound";
-import PortraitCard from "./ui/PortraitCard";
 import { ShopFront } from "./Scenes";
 
 export interface Style { id: string; name: string; xp: number; value: string }
@@ -32,7 +31,7 @@ export const STYLES: Record<Slot, Style[]> = {
     { id: "gold", name: "Gold", xp: 2700, value: "#c9962a" },
   ],
 };
-const SLOT_NAME: Record<Slot, string> = { card: "Your bidder card", badge: "Your badge", awning: "Shop awning" };
+const SLOT_NAME: Record<Slot, string> = { card: "Your colour", badge: "Your badge", awning: "Shop awning" };
 export const DEFAULT_LOOK: Look = { card: "lime", badge: "none", awning: "red" };
 export const styleOf = (look: Look, slot: Slot) => STYLES[slot].find((s) => s.id === look[slot]) ?? STYLES[slot][0];
 export const unlockedBetween = (before: number, after: number) => Object.values(STYLES).flat().filter((s) => s.xp > before && s.xp <= after);
@@ -43,14 +42,23 @@ export function loadLook(): Look {
 export function saveLook(l: Look) { try { localStorage.setItem("hh_look", JSON.stringify(l)); } catch { /* not saved */ } }
 
 export const LookContext = createContext<Look>(DEFAULT_LOOK);
-export const useLook = () => useContext(LookContext);
+// YOU, wherever you appear: on the price rope, on the podium and at the end of the game.
+export function You({ size, look, className = "", style }: { size: number; look?: Look; className?: string; style?: React.CSSProperties }) {
+  const worn = useContext(LookContext), l = look ?? worn, badge = styleOf(l, "badge").value;
+  return (
+    <span className={`you-disc ${className}`} style={{ width: size, height: size, fontSize: size * 0.32, ...(l.card === DEFAULT_LOOK.card ? {} : { background: styleOf(l, "card").value }), ...style }}>
+      YOU
+      {badge && <span aria-hidden className="absolute -right-1 -top-2 leading-none" style={{ fontSize: size * 0.42, textShadow: "none" }}>{badge}</span>}
+    </span>
+  );
+}
 
 export function StylePicker({ xp, look, onPick }: { xp: number; look: Look; onPick: (slot: Slot, id: string) => void }) {
-  const card = styleOf(look, "card"), badge = styleOf(look, "badge"), awning = styleOf(look, "awning");
+  const awning = styleOf(look, "awning");
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
-        <div className="w-[84px] shrink-0"><PortraitCard who="player" name="You" mood="neutral" act="idle" leading={false} folded={false} back={card.value} badge={badge.value} /></div>
+        <div className="w-[96px] shrink-0 flex justify-center"><You size={84} look={look} /></div>
         <div className="flex-1 rounded-2xl border border-stone-950/80 overflow-hidden"><ShopFront awning={awning.value} /></div>
       </div>
       {(Object.keys(STYLES) as Slot[]).map((slot) => (

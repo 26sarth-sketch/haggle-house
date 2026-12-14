@@ -2,6 +2,10 @@
 // How today's daily crate went: your profit, the story of your bids as coloured squares, and your streak.
 import { useEffect, useState } from "react";
 import { MARKS, dailyText, untilNextDaily, type DailySave } from "@/lib/progress";
+import { motion, MotionConfig } from "motion/react";
+import Screen from "./ui/Screen";
+import { Burst, Round } from "./ui/Fx";
+import { CountUp } from "./ui/CrateReveal";
 import type { ShareData } from "./ui/ShareCard";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-IN");
@@ -16,39 +20,47 @@ export function dailyShare(s: DailySave, player: string): ShareData {
 }
 
 export default function DailyResult({ save, xp, onShare, onHome }: { save: DailySave; xp: number; onShare: () => void; onHome: () => void }) {
-  const o = save.last!;
+  const o = save.last!, up = o.score >= 0;
   const [left, setLeft] = useState(untilNextDaily);
   useEffect(() => { const t = setInterval(() => setLeft(untilNextDaily()), 20_000); return () => clearInterval(t); }, []);
   return (
-    <div className="flex flex-col gap-3 py-4 wide:py-1 animate-pop">
-      <div className="text-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/scenes/chest.png" alt="" className="w-36 h-28 wide:w-20 wide:h-16 object-contain mx-auto" />
-        <p className="on-scene text-lg mt-1">Daily crate #{o.num}</p>
-        <h2 className="game-title text-4xl">{o.won ? (o.score >= 0 ? "Crate won!" : "You overpaid!") : o.dodged ? "Smart to walk!" : "You let it go!"}</h2>
-      </div>
-      <div className="panel bg-gradient-to-b from-amber-300 to-amber-500 text-stone-900 py-2 text-center">
-        <p className="text-base font-bold">Profit</p>
-        <p className="text-5xl game-num">{o.score < 0 ? "−" : o.score > 0 ? "+" : ""}{fmt(Math.abs(o.score))}</p>
-      </div>
-      <div className="panel bg-gradient-to-b from-amber-800 to-amber-900 p-3">
-        <p className="font-display text-lg text-center">Your bids</p>
-        <div className="flex flex-wrap justify-center gap-1.5 my-2" aria-label={o.marks.map((m) => MARKS[m].label).join(", ") || "No bids"}>
-          {o.marks.length === 0 && <span className="font-bold">You didn&apos;t bid</span>}
-          {o.marks.map((m, i) => <span key={i} className="w-9 h-9 rounded-lg border border-stone-950/80 animate-pop" style={{ background: MARKS[m].color, animationDelay: `${i * 0.12}s` }} />)}
-        </div>
-        <div className="flex flex-wrap justify-center gap-x-3 gap-y-0.5 text-[12px] font-bold">
-          {Object.values(MARKS).map((m) => <span key={m.label} className="flex items-center gap-1"><i className="w-3 h-3 rounded border border-stone-950/80 inline-block" style={{ background: m.color }} />{m.label}</span>)}
-        </div>
-      </div>
-      <div className="grid grid-cols-3 gap-2 text-center">
-        {[["🔥", "Day streak", String(save.streak)], ["🥇", "Best daily", fmt(save.best)], ["⭐", xp ? "XP earned" : "Next crate", xp ? `+${xp}` : left]].map(([i, l, v]) => (
-          <div key={l} className="panel bg-gradient-to-b from-amber-800 to-amber-900 py-1.5"><div className="text-2xl leading-tight">{i}</div><div className="game-num text-lg leading-tight">{v}</div><div className="text-[12px] font-bold text-amber-100">{l}</div></div>
-        ))}
-      </div>
-      <button className="btn-primary" onClick={onShare}>Share my result</button>
-      <button className="btn-go" onClick={onHome}>Home</button>
-      <p className="on-scene text-center text-sm">Next crate in {left}. Everyone gets the same one.</p>
-    </div>
+    <MotionConfig reducedMotion="user">
+      <Screen label={`Daily crate ${o.num}`} className="!bg-transparent">
+        {(c) => {
+          const main = (
+            <>
+              <motion.div className="relative" initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 170, damping: 12 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/scenes/chest.png" alt="" className="w-[210px] h-[164px] object-contain" />
+                {(o.won ? up : o.dodged) && <Burst icon={o.won ? "💵" : "✨"} n={22} spread={220} drop={400} size={34} />}
+              </motion.div>
+              <h2 className="game-title text-[46px] text-center">{o.won ? (up ? "Crate won!" : "You overpaid!") : o.dodged ? "Smart to walk!" : "You let it go!"}</h2>
+              <p className={`big-num !text-[84px] ${o.score > 0 ? "text-lime-300" : o.score < 0 ? "text-rose-300" : "text-amber-100"}`}><CountUp value={o.score} sign={o.score !== 0} ms={1100} /></p>
+            </>
+          );
+          const rest = (
+            <>
+              <div className="flex flex-wrap justify-center gap-2" role="img" aria-label={`Your bids: ${o.marks.map((m) => MARKS[m].label).join(", ") || "none"}`}>
+                {o.marks.map((m, i) => <span key={i} title={MARKS[m].label} className="w-11 h-11 rounded-xl border-[3px] border-stone-950 animate-pop shadow-lg" style={{ background: MARKS[m].color, animationDelay: `${0.5 + i * 0.12}s`, animationFillMode: "backwards" }} />)}
+              </div>
+              <div className="flex gap-8">
+                {[["🔥", String(save.streak), "day streak"], ["🥇", fmt(save.best), "best"], xp ? ["⭐", `+${xp}`, "XP"] : ["⏰", left, "next crate"]].map(([i, v, l]) => <span key={l} className="flex flex-col items-center"><span className="text-[44px] leading-none">{i}</span><span className="big-num !text-[30px] mt-1">{v}</span><span className="badge-word !text-[15px]">{l}</span></span>)}
+              </div>
+              <div className="flex items-center gap-6">
+                <Round icon="🏠" label="Home" tone="cream" size={78} onClick={onHome} />
+                <Round icon="📸" label="Share my result" tone="gold" size={108} className="animate-bob" onClick={onShare} />
+              </div>
+            </>
+          );
+          return (
+            <>
+              <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(15,9,6,0.5), rgba(15,9,6,0.35) 40%, rgba(15,9,6,0.85))" }} />
+              {c.tall ? <div className="absolute inset-0 flex flex-col items-center justify-evenly" style={{ paddingTop: 20 + c.top, paddingBottom: 16 + c.bottom }}><div className="flex flex-col items-center">{main}</div>{rest}</div>
+                : <div className="absolute inset-0 grid grid-cols-2 items-center"><div className="flex flex-col items-center">{main}</div><div className="flex flex-col items-center gap-8">{rest}</div></div>}
+            </>
+          );
+        }}
+      </Screen>
+    </MotionConfig>
   );
 }
