@@ -16,8 +16,8 @@ import { TIMING, scale, useBeats, type Beat, type Speed } from "@/lib/pacing";
 import { buzz } from "@/lib/haptics";
 import type { ShareData } from "./ui/ShareCard";
 import type { DailyMark, DailyOutcome } from "@/lib/progress";
-import ContainerDoor from "./ui/ContainerDoor";
-import StorageRoom, { Heap, MysteryBox } from "./ui/StorageRoom";
+import { MovingDoor, doorKind } from "./ui/ContainerDoor";
+import StorageRoom, { Heap, MysteryBox, RoomLight } from "./ui/StorageRoom";
 import { CountUp, RarityGlow } from "./ui/CrateReveal";
 import { HypeEdges } from "./ui/HypeMeter";
 import Screen, { useFinger, type Canvas } from "./ui/Screen";
@@ -119,6 +119,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   const [reads, setReads] = useState<Record<string, ReadKey> | null>(null);
   const [readUsed, setReadUsed] = useState(false);
   const [missed, setMissed] = useState(false); // a rival's container has been emptied: show how they did
+  const [chant, setChant] = useState<{ id: number; n: 1 | 2 } | null>(null); // "Going once…" across the room
   const heat = (n: number) => setHype((h) => Math.min(100, h + n));
   const tokenRef = useRef("");
   const deadline = useRef<number | null>(null);
@@ -149,7 +150,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   async function startLot(n: number) {
     timers.current.forEach(clearTimeout); timers.current = [];
     deadline.current = null; callStage.current = 0; lastTick.current = 99;
-    beats.clear(); setHype(0); setReads(null); setReadUsed(false); setMissed(false);
+    beats.clear(); setHype(0); setReads(null); setReadUsed(false); setMissed(false); setChant(null);
     setLotNo(n); setPhase("loading"); setData(null); setResult(null); setGot({}); setFolded({}); setTaunt(null);
     setInspected({}); setFlashMode(false); setFlashes({}); setLockCut(false); setJackpot(null); setKeep({});
     setDoor(100); setHigh(0); setHighBy(""); setBusy(false);
@@ -161,7 +162,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       setStep(r.step);
       setAi({ reasoning: "", trace: r.ai.trace, source: r.ai.source, model: r.ai.model, ms: r.ai.ms, error: r.ai.error, hidden: !demo });
       setPhase("door"); // pull it up! (it opens by itself if you wait)
-      setCall("Pull it up!");
+      setCall({ roll: "Pull it up!", swing: "Swing it!", wheel: "Spin it!" }[doorKind(r.container)]);
       later(() => actions.current.pull(), scale(3600, speed));
     } catch {
       setPhase("error");
@@ -173,7 +174,9 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     if (phase !== "door" || !data) return;
     timers.current.forEach(clearTimeout); timers.current = [];
     setPhase("inspect");
-    setDoor(0); sfx.whoosh(); buzz("tap");
+    setDoor(0); buzz("tap");
+    const kind = doorKind(data.container);
+    if (kind === "roll") sfx.shutter(); else { sfx.stamp(); later(sfx.whoosh, kind === "wheel" ? 400 : 60); }
     const secs = scale(TIMING.inspect, speed) / 1000;
     setCall("Tap things!");
     say(`Lot ${lotNo}! Look around!`);
@@ -186,7 +189,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   // Start (or restart) the bidding clock. Only ever called once nobody is talking.
   function armClock() {
     const secs = scale(TIMING.round, speed) / 1000;
-    callStage.current = 0; lastTick.current = 99;
+    callStage.current = 0; lastTick.current = 99; setChant(null);
     setClockTotal(secs); setTimeLeft(secs);
     deadline.current = Date.now() + secs * 1000;
   }
@@ -305,8 +308,8 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         if (stage !== callStage.current && stage < 3) {
           callStage.current = stage;
           const h = fmt(highRef.current);
-          if (stage === 1) { setCall(`${h} once…`); say("Going once!"); }
-          if (stage === 2) { setCall(`${h} twice…`); say("Going twice!"); }
+          if (stage === 1) { setCall(`${h} once…`); say("Going once!"); setChant({ id: Date.now(), n: 1 }); }
+          if (stage === 2) { setCall(`${h} twice…`); say("Going twice!"); setChant({ id: Date.now(), n: 2 }); }
         }
       }
       if (left <= 0) {
@@ -375,7 +378,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     if (busy || beats.busy || phase !== "bidding" || highBy === "player" || amount > cash) return;
     deadline.current = null; // pause the clock while rivals think
     setBusy(true);
-    sfx.bid(); buzz("bid"); setBidOnce(true);
+    sfx.bid(); buzz("bid"); setBidOnce(true); setChant(null);
     setHigh(amount); setHighBy("player"); setBump((b) => b + 1);
     setCall(amount - high >= step * 4 ? "WOW!" : `${fmt(amount)}!`);
     heat(10 + Math.min(20, ((amount - high) / step) * 2)); setReads(null);
@@ -526,6 +529,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     flash: !(phase === "inspect" || phase === "bidding") || flashMode || Object.keys(flashes).length >= 2 || slots.every((s, i) => s.visible || flashes[i]),
     freeze: phase !== "bidding", read: phase !== "bidding" || readUsed,
   };
+  const seen = Math.round(slots.reduce((t, x, i) => t + (x.visible && inspected[i] ? (x.low! + x.high!) / 2 : 0), 0) / 10) * 10, sealed = slots.filter((x) => !x.visible).length;
   const worth = result ? result.items.reduce((t, it, i) => t + (got[i] !== undefined ? it.trueValue : 0), 0) : 0;
 
   return (
@@ -535,11 +539,11 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
           <>
             <Scene c={c} box={box} slots={slots} phase={phase} door={door} onPull={() => actions.current.pull()} inspected={inspected} knock={knock} onTouch={touch}
               flashes={flashes} flashMode={flashMode} items={phase === "open" || phase === "reel" ? result?.items ?? null : null} got={got} onTake={takeOut} mine={!!result?.won}
-              canCut={phase === "sold" && !!result?.won && !lockCut} cut={lockCut} onCut={openDoor} />
+              canCut={phase === "sold" && !!result?.won && !lockCut} cut={lockCut} onCut={openDoor} kick={bidding ? bump : 0} plate={daily ? box.plate : `${box.plate} ${lotNo}`} heat={bidding ? hype : 0} />
 
             {/* Who's here */}
             {phase !== "open" && phase !== "reel" && rivals.length > 0 && (
-              <Crowd x={c.tall ? [0.15, 0.42, 0.69].map((k) => k * c.W) : [0, 1, 2].map((k) => c.W / 2 - 66 + k * 108)} bottom={c.tall ? 124 + c.bottom : c.bottom} size={c.tall ? 108 : 104}
+              <Crowd x={railX(c)} bottom={railBottom(c)} size={railSize(c)}
                 people={rivals.map((r) => {
                   const st = beats.stage?.who === r.key ? beats.stage : null;
                   const leads = phase === "sold" ? result?.winner === r.key : highBy === r.key;
@@ -552,6 +556,12 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
                     read: bidding && reads?.[r.key] && !st ? READS[reads[r.key]] : undefined,
                   };
                 })} />
+            )}
+
+            {/* The crown shows who is winning. "Going once…" slams across the room. */}
+            {(phase === "war" || phase === "bidding") && high > 0 && <LeaderCrown c={c} at={highBy === "player" ? "player" : rivals.findIndex((r) => r.key === highBy)} />}
+            {phase === "bidding" && chant && (
+              <p key={chant.id} aria-hidden className={`chant ${chant.n === 2 ? "chant-2" : ""}`} style={{ top: c.tall ? Math.max(150 + c.top, c.H * 0.25) : c.H * 0.3 }}><span>🔨</span>{chant.n === 1 ? "Going once…" : "Going twice…"}</p>
             )}
 
             {/* Top: which container, the auctioneer, the price */}
@@ -575,6 +585,11 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
                 <b key={phase === "inspect" ? "look" : high} className="animate-price" style={{ fontSize: high >= 10000 ? 36 : 44 }}>{phase === "inspect" ? Math.ceil(timeLeft) : high ? fmt(high) : "–"}</b>
                 <i><i style={{ transform: `scaleX(${(phase === "inspect" || phase === "bidding") && clockTotal ? Math.max(0, Math.min(1, timeLeft / clockTotal)) : 0})`, background: busy || talking ? "#8f745a" : timeLeft < 2.2 ? "#ff5a45" : "#b6f08a" }} /></i>
               </div>
+            )}
+
+            {/* What you've seen so far, next to what it costs. Red means you're gambling on the sealed boxes. */}
+            {bidding && seen > 0 && (
+              <p key={seen} className={`seen-tag animate-pop ${high > seen ? "seen-over" : ""}`} style={c.tall ? { right: 14 + c.right, top: 136 + c.top } : { right: c.W / 2 + 80, top: 20 + c.top }} aria-label={`Things you can see are worth about ${fmt(seen)}, plus ${sealed} sealed boxes`}>🏷️ {fmt(seen)}{sealed > 0 && <b>+{sealed}?</b>}</p>
             )}
 
             {/* Your hands: leave, tools, paddle */}
@@ -652,23 +667,40 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   );
 }
 
+// Where the rival bidders stand.
+const railX = (c: Canvas) => (c.tall ? [0.15, 0.42, 0.69].map((k) => k * c.W) : [0, 1, 2].map((k) => c.W / 2 - 66 + k * 108));
+const railBottom = (c: Canvas) => (c.tall ? 124 + c.bottom : c.bottom);
+const railSize = (c: Canvas) => (c.tall ? 108 : 104);
+
+// THE CROWN sits on whoever is winning. When the lead changes it flies across the room,
+// and when you take the lead it lands in your paddle.
+function LeaderCrown({ c, at }: { c: Canvas; at: number | "player" }) {
+  if (at === -1) return null;
+  const mine = at === "player";
+  const x = mine ? c.W - c.right - 84 : railX(c)[at] - 14, y = mine ? c.H - c.bottom - 104 : c.H - railBottom(c) - railSize(c) + 4;
+  return (
+    <motion.span aria-hidden className="absolute left-0 top-0 z-[86] text-[44px] leading-none pointer-events-none" style={{ filter: "drop-shadow(0 4px 5px rgba(0,0,0,0.65))" }} initial={{ x: x - 22, y: y - 150, scale: 0.4, opacity: 0, rotate: -60 }}
+      animate={{ x: x - 22, y: y - 22, scale: mine ? 0.5 : 1, opacity: mine ? 0 : 1, rotate: mine ? 40 : -8 }} transition={{ type: "spring", stiffness: 210, damping: 17 }}>👑</motion.span>
+  );
+}
+
 // Where things sit in the pile: across (% of the room), how far down (px) and how big (px).
 // Sealed boxes go further back, things in the open go at the front.
 const BACK_SPOTS = [[17, 224, 92], [83, 216, 98], [50, 220, 92], [34, 168, 78], [68, 170, 74], [10, 166, 78]];
 const FRONT_SPOTS: Record<number, number[][]> = {
-  1: [[50, 278, 116]],
-  2: [[28, 280, 108], [72, 280, 108]],
-  3: [[18, 281, 100], [50, 285, 100], [82, 281, 100]],
-  4: [[14, 285, 94], [38, 262, 88], [63, 285, 94], [87, 262, 88]],
-  5: [[13, 286, 96], [31, 246, 88], [50, 287, 98], [69, 246, 88], [87, 286, 96]],
-  6: [[12, 287, 90], [37, 287, 90], [63, 287, 90], [88, 287, 90], [24, 240, 82], [76, 240, 82]],
+  1: [[50, 280, 136]],
+  2: [[28, 282, 124], [72, 282, 124]],
+  3: [[18, 283, 114], [50, 287, 118], [82, 283, 114]],
+  4: [[14, 287, 106], [39, 258, 98], [63, 287, 106], [87, 258, 98]],
+  5: [[15, 288, 104], [32, 240, 94], [50, 289, 108], [68, 240, 94], [85, 288, 104]],
+  6: [[14, 289, 98], [38, 289, 98], [62, 289, 98], [86, 289, 98], [26, 232, 88], [74, 232, 88]],
 };
 
 // THE ROOM: you stand in the doorway of a packed container and everything in it can be touched.
-function Scene({ c, box, slots, phase, door, onPull, inspected, knock, onTouch, flashes, flashMode, items, got, onTake, mine, canCut, cut, onCut }: {
+function Scene({ c, box, slots, phase, door, onPull, inspected, knock, onTouch, flashes, flashMode, items, got, onTake, mine, canCut, cut, onCut, kick, plate, heat }: {
   c: Canvas; box: ContainerType; slots: Slot[]; phase: string; door: number; onPull: () => void; inspected: Record<number, boolean>; knock: { i: number; id: number } | null; onTouch: (i: number) => void;
   flashes: Record<number, { glimpse: string; clue: string }>; flashMode: boolean; items: CrateItem[] | null; got: Record<number, number>; onTake: (i: number) => void; mine: boolean;
-  canCut: boolean; cut: boolean; onCut: () => void;
+  canCut: boolean; cut: boolean; onCut: () => void; kick: number; plate: string; heat: number;
 }) {
   const [lift, setLift] = useState(0); // how far your finger has pulled the door, in %
   const [shake, setShake] = useState(0);
@@ -676,7 +708,12 @@ function Scene({ c, box, slots, phase, door, onPull, inspected, knock, onTouch, 
   const back = slots.map((_, i) => i).filter((i) => !slots[i].visible);
   const front = slots.map((_, i) => i).filter((i) => slots[i].visible);
   const spots = FRONT_SPOTS[Math.min(6, Math.max(1, front.length))];
-  const spotOf = (i: number) => (slots[i].visible ? spots[front.indexOf(i) % spots.length] : BACK_SPOTS[back.indexOf(i) % BACK_SPOTS.length]);
+  // In a wide room the sealed boxes peek out of the gaps between the goods, so you can always see the "?"
+  const xs = spots.map((q) => q[0]).sort((a, b) => a - b);
+  const gaps = [...xs.slice(1).map((x, k) => [(x + xs[k]) / 2, 180 - (k % 2) * 8, 94]), [5, 196, 88], [95, 196, 88], ...xs.map((x) => [x, 130, 80])];
+  const backSpots = c.tall ? BACK_SPOTS : gaps;
+  const spotOf = (i: number) => (slots[i].visible ? spots[front.indexOf(i) % spots.length] : backSpots[back.indexOf(i) % backSpots.length]);
+  const roomy = (i: number) => (c.tall ? 1 : slots[i].visible ? Math.min(1.25, Math.max(1, c.W / p / 560)) : Math.min(1.2, Math.max(1, c.W / p / 700))); // a wide room has space for bigger goods
 
   // The floor line everything stands on, and how big the pile is
   const floor = c.tall ? c.H - 226 - c.bottom : c.H - 106 - c.bottom;
@@ -690,29 +727,47 @@ function Scene({ c, box, slots, phase, door, onPull, inspected, knock, onTouch, 
     if (el) onTake(Number(el.getAttribute("data-take")));
   }, [open, mine, onTake]);
 
+  // Roll it up, swing it open, or spin the vault wheel: it follows your finger.
+  const kind = doorKind(box.key), notch = useRef(0);
+  const far = (dx: number, dy: number) => (kind === "roll" ? -dy : Math.hypot(dx, dy));
   const doorFinger = useFinger(c.s, {
-    move: (_, dy) => { if (phase === "door") setLift(Math.max(0, Math.min(90, (-dy / c.H) * 150))); },
-    end: (_, dy, quick) => {
+    move: (dx, dy) => {
+      if (phase !== "door") return;
+      const n = Math.max(0, Math.min(90, kind === "roll" ? (far(dx, dy) / c.H) * 150 : far(dx, dy) / 2));
+      setLift(n);
+      if (kind !== "roll" && Math.floor(n / 9) !== notch.current) { notch.current = Math.floor(n / 9); sfx.tick(); }
+    },
+    end: (dx, dy, quick) => {
       if (canCut) { onCut(); return; }
-      if (phase === "door" && (quick || dy < -40)) onPull(); else if (phase === "door") { setShake((n) => n + 1); sfx.knock(); }
+      if (phase === "door" && (quick || far(dx, dy) > 40)) onPull(); else if (phase === "door") { setShake((n) => n + 1); sfx.knock(); }
       setLift(0);
     },
     cancel: () => setLift(0),
   });
-  const covered = door - (phase === "door" ? lift : 0);
+  const wide = phase === "door" ? (kind === "wheel" ? 0 : (lift / 100) * (kind === "swing" ? 0.5 : 1)) : 1 - door / 100;
   const firstLook = front.find((i) => !inspected[i]);
   const firstTake = items ? slots.findIndex((_, i) => got[i] === undefined) : -1;
   const handAt = phase === "inspect" && !Object.keys(inspected).length ? firstLook : open && mine && !Object.keys(got).length ? firstTake : undefined;
 
   return (
     <div className="absolute inset-0 overflow-hidden" onPointerMove={sweep}>
-      <StorageRoom type={box.key} />
-      <Heap type={box.key} width={c.W} height={290 * p * v} bottom={c.H - floor - 6} faded={open && Object.keys(got).length >= slots.length} />
+      {/* The camera creeps in as the bidding heats up */}
+      <div className="absolute inset-0 transition-transform duration-1000 ease-out" style={{ transform: `scale(${1 + heat * 0.0009})`, transformOrigin: `50% ${(floor / c.H) * 100}%` }}>
+        <StorageRoom type={box.key} />
+        <Heap type={box.key} width={c.W} height={290 * p * v} bottom={c.H - floor - 6} faded={open && Object.keys(got).length >= slots.length} />
+      </div>
       <div className="absolute inset-x-0 bottom-0" style={{ height: c.H - floor + 90, background: "linear-gradient(0deg, rgba(10,5,2,0.9) 20%, transparent)" }} />
+      <RoomLight width={c.W} floor={floor} />
+      {kick > 0 && !open && <i key={kick} aria-hidden className="bid-flash" />}
 
       <div className="absolute left-0 origin-bottom-left" style={{ bottom: c.H - floor, width: c.W / p, height: 290 * v, transform: `scale(${p})` }} aria-hidden={door >= 100}>
+        {/* In a wide room the sealed boxes stand on stacks of old cartons */}
+        {!c.tall && back.map((i) => {
+          const [x, y, small] = spotOf(i), w = small * roomy(i) * 1.06;
+          return <i key={`stack${i}`} aria-hidden className="carton-stack" style={{ left: `${x}%`, bottom: 0, width: w, marginLeft: -w / 2, height: (290 - y) * v + 8, backgroundSize: `100% ${w * 0.54}px` }} />;
+        })}
         {[...back, ...front].map((i) => {
-          const s = slots[i], [x, y, size] = spotOf(i), item = items?.[i];
+          const s = slots[i], [x, y, small] = spotOf(i), size = small * roomy(i), item = items?.[i];
           const bottom = (290 - y) * v, at: CSSProperties = { left: `${x}%`, bottom, width: size, marginLeft: -size / 2, zIndex: y };
           if (item && got[i] !== undefined) {
             const r = rarityFor(item.trueValue);
@@ -729,30 +784,34 @@ function Scene({ c, box, slots, phase, door, onPull, inspected, knock, onTouch, 
             );
           }
           const lit = !!flashes[i], seen = !!inspected[i];
-          const tag = !open && s.visible && seen ? (s.high! <= 50 ? `~${fmt(s.low!)}` : `${fmt(s.low!)}–${fmt(s.high!)}`) : null;
+          const tag = !open && s.visible && seen;
           return (
             <button key={i} type="button" data-take={open && mine ? i : undefined} onClick={() => (open ? mine && onTake(i) : onTouch(i))}
               aria-label={open ? `Open ${s.visible ? s.name : `box ${i + 1}`}` : s.visible ? `Check the ${s.name}` : `Sealed box ${i + 1}`}
               className={`thing absolute flex items-end justify-center ${flashMode && !s.visible && !lit ? "thing-lit" : ""} ${open && mine ? "thing-ready" : ""}`} style={{ ...at, animationDelay: `${(i % 5) * 0.17}s` }}>
               <span aria-hidden className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-[92%] h-3 rounded-[50%] bg-black/55 blur-[3px] -z-10" />
-              <span key={knock?.i === i ? knock.id : "still"} className={`block ${knock?.i === i ? "animate-knock" : ""} ${tag ? "animate-boing" : ""}`}>
+              <span key={knock?.i === i ? knock.id : "still"} className={`goods block ${knock?.i === i ? "animate-knock" : !s.visible && !open && !lit ? "animate-rattle" : ""} ${tag ? "animate-boing" : ""}`} style={{ animationDelay: knock?.i === i || tag ? undefined : `${(i % 6) * 0.8}s` }}>
                 {s.visible ? <ItemArt emoji={s.emoji!} style={{ width: size, height: size * 0.95, fontSize: size * 0.6 }} /> : <MysteryBox kind={i} lit={lit} size={size} />}
               </span>
               {!open && s.visible && !seen && phase === "inspect" && <i aria-hidden className="glint" style={{ animationDelay: `${(i % 5) * 0.35}s` }} />}
-              {tag && <span className="loot-tag loot-tag-on !top-auto !bottom-0 !text-[15px] !leading-[21px]">{tag}</span>}
               {!open && !s.visible && <span aria-hidden className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 font-display text-[30px] drop-shadow-[0_2px_3px_#000] ${lit ? "text-white" : "text-amber-200"}`}>{lit ? "💡" : "?"}</span>}
               {handAt === i && <Hand style={{ left: "50%", top: "45%" }} />}
             </button>
           );
         })}
+        {/* Price tags hang in front of everything, so none is ever hidden */}
+        {!open && front.filter((i) => inspected[i]).map((i) => {
+          const s = slots[i], [x, y, small] = spotOf(i), size = small * roomy(i);
+          return <span key={`tag${i}`} className="absolute pointer-events-none" style={{ left: `${x}%`, bottom: (290 - y) * v, width: size, marginLeft: -size / 2, height: 24, zIndex: 350 }}><span className="loot-tag loot-tag-on !top-auto !bottom-0 !text-[15px] !leading-[21px]">{s.high! <= 50 ? `~${fmt(s.low!)}` : `${fmt(s.low!)}–${fmt(s.high!)}`}</span></span>;
+        })}
       </div>
 
-      {/* The door: pull it up with your finger. After you win, cut the lock. */}
-      <div {...doorFinger} className={`absolute inset-x-0 top-0 z-[75] touch-none ${covered >= 100 || phase === "door" ? "" : "pointer-events-none"}`} style={{ height: c.H, transform: `translateY(${-(100 - covered) * 1.02}%)`, transition: lift ? "none" : door >= 100 ? "transform 0.22s cubic-bezier(0.6,0,1,0.6)" : "transform 0.6s cubic-bezier(0.5,0,0.4,1)" }}>
-        <div key={shake} className={`absolute inset-0 ${shake ? "animate-shake" : ""}`}><ContainerDoor type={box.key} /></div>
-        <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(10,5,2,0.6))" }} />
-        <div className="absolute inset-x-0 bottom-0 h-3 bg-gradient-to-b from-stone-600 to-stone-950" />
-        {phase === "door" && <Hand move="up" style={{ left: "50%", top: "62%" }} className="!text-[76px]" />}
+      {/* The door. After you win, cut the lock. */}
+      <div {...doorFinger} className={`absolute inset-x-0 top-0 z-[75] touch-none ${door >= 100 || phase === "door" ? "" : "pointer-events-none"}`} style={{ height: c.H }}>
+       <div key={shake} className={`absolute inset-0 ${shake ? "animate-shake" : ""}`}>
+       <MovingDoor type={box.key} w={c.W} h={c.H} open={wide} turn={lift / 90} live={lift > 0} shut={door >= 100 && phase !== "door"}>
+        <span aria-hidden className="unit-plate" style={c.tall ? { left: "50%", top: "21%", transform: "translateX(-50%)" } : { right: 18 + c.right, top: 60 + c.top }}>{plate}</span>
+        {phase === "door" && !lift && <Hand move={kind === "roll" ? "up" : "side"} style={{ left: "50%", top: kind === "wheel" ? "52%" : "62%" }} className="!text-[76px]" />}
         {phase === "loading" && <span className="dots dots-big absolute left-1/2 top-[60%] -translate-x-1/2"><i /><i /><i /></span>}
         {phase === "sold" && (
           <button type="button" onClick={(e) => { if (e.detail === 0 && canCut) onCut(); }} aria-label={canCut ? "Cut the lock" : "Locked"} className="absolute left-1/2 top-[60%] -translate-x-1/2 w-[190px] h-[150px]">
@@ -761,6 +820,8 @@ function Scene({ c, box, slots, phase, door, onPull, inspected, knock, onTouch, 
             {canCut && <Hand style={{ left: "52%", top: "66%" }} className="!text-[60px]" />}
           </button>
         )}
+       </MovingDoor>
+       </div>
       </div>
       {/* The doorway you're standing in */}
       <div aria-hidden className="absolute inset-y-0 left-0 w-2 z-[76]" style={{ background: `linear-gradient(90deg,${box.frame[0]},${box.frame[1]})` }} />

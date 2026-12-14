@@ -235,6 +235,28 @@ p.bubble { font-family: "HH Icons", var(--font-sign); font-weight: 400; }
 
 /* Things you can touch */
 .thing { transition: transform 0.14s cubic-bezier(0.3,1.6,0.5,1); cursor: pointer; } .thing:active { transform: scale(1.14); }
+/* The lamp-lit room: clutter in shadow, goods glowing, dust in the beam */
+.heap-shade { filter: brightness(0.86); }
+.room-shade { position: absolute; inset: 0; background: radial-gradient(ellipse 78% 80% at 50% 56%, transparent 45%, rgba(10,5,2,0.5) 100%); }
+.goods { filter: drop-shadow(0 0 1.5px rgba(255,241,207,0.95)) drop-shadow(0 5px 6px rgba(0,0,0,0.55)); }
+.room-cone { position: absolute; top: 0; mix-blend-mode: overlay; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); background: radial-gradient(circle at 50% 4%, rgba(255,236,190,0.9), transparent 34%), conic-gradient(from 140deg at 50% 2%, transparent, rgba(255,222,150,0.62) 26deg 54deg, transparent 80deg); }
+.carton-stack { position: absolute; z-index: 60; pointer-events: none; background: url(/scenes/sealed-cardbox.webp) bottom / 100% auto repeat-y; filter: brightness(0.6) drop-shadow(0 4px 5px rgba(0,0,0,0.6)); }
+.room-pool { position: absolute; border-radius: 50%; mix-blend-mode: overlay; background: radial-gradient(ellipse at center, rgba(255,226,160,0.75), rgba(255,214,140,0.25) 46%, transparent 70%); }
+.mote { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: rgba(255,238,196,0.9); box-shadow: 0 0 6px rgba(255,226,160,0.9); opacity: 0; animation: mote 9s ease-in-out infinite; }
+@keyframes mote { 0% { translate: 0 0; opacity: 0; } 15% { opacity: 0.9; } 50% { translate: 14px -34px; opacity: 0.45; } 85% { opacity: 0.8; } 100% { translate: -8px -70px; opacity: 0; } }
+.animate-rattle { animation: rattle 5.4s ease-in-out infinite; }
+@keyframes rattle { 0%, 88%, 100% { rotate: 0deg; translate: 0 0; } 90% { rotate: -5deg; translate: -2px -3px; } 93% { rotate: 5deg; translate: 2px 0; } 96% { rotate: -3deg; translate: -1px -2px; } }
+.bid-flash { position: absolute; inset: 0; z-index: 58; pointer-events: none; background: radial-gradient(ellipse at 50% 52%, rgba(255,238,180,0.6), transparent 64%); animation: bid-flash 0.45s ease-out forwards; }
+@keyframes bid-flash { from { opacity: 1; } to { opacity: 0; } }
+.chant { position: absolute; left: 0; right: 0; z-index: 84; margin: 0; text-align: center; pointer-events: none; white-space: nowrap; font-family: "HH Icons", var(--font-display); font-size: 46px; line-height: 1; color: #ffe9a8; -webkit-text-stroke: 2px #1a0f08; paint-order: stroke fill; text-shadow: 0 5px 0 #1a0f08, 0 10px 18px rgba(0,0,0,0.7); animation: chant 1.25s cubic-bezier(0.2,1.4,0.4,1) forwards; }
+.chant > span { display: inline-block; margin-right: 8px; -webkit-text-stroke: 0; transform-origin: 80% 90%; animation: gavel 0.45s ease-in 2; }
+.chant-2 { color: #ffb27a; font-size: 49px; }
+.seen-tag { position: absolute; z-index: 88; margin: 0; padding: 3px 10px; border-radius: 999px; white-space: nowrap; font-family: "HH Icons", var(--font-sign); font-size: 19px; line-height: 24px; color: #d6f7a8; background: rgba(15,9,6,0.78); } .seen-tag b { margin-left: 5px; font-weight: 400; color: #fbe3a4; } .seen-over { color: #ff9d84; }
+@keyframes chant { 0% { scale: 2.4; opacity: 0; } 18% { scale: 1; opacity: 1; } 78% { scale: 1; opacity: 1; } 100% { scale: 1.08; opacity: 0; } }
+@keyframes gavel { 0%, 100% { rotate: -38deg; } 55% { rotate: 18deg; } }
+.unit-plate { position: absolute; padding: 5px 20px 4px; border-radius: 8px; white-space: nowrap; font-family: var(--font-sign); font-size: 25px; letter-spacing: 0.08em; color: #2a1a0c; background: linear-gradient(180deg, #f6dfa0, #c9993c); border: 3px solid #1a0f08; box-shadow: inset 0 0 0 2px rgba(255,246,210,0.6), 0 7px 14px rgba(0,0,0,0.6); }
+.unit-plate::before, .unit-plate::after { content: ""; position: absolute; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #5e3d12; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5); } .unit-plate::before { left: 6px; } .unit-plate::after { right: 6px; }
+@media (prefers-reduced-motion: reduce) { .mote { display: none; } .chant, .chant > span, .animate-rattle { animation: none; } .bid-flash { display: none; } }
 .thing-ready { animation: wiggle 1.5s ease-in-out infinite; }
 @keyframes wiggle { 0%, 60%, 100% { rotate: 0deg; } 68% { rotate: -5deg; } 76% { rotate: 5deg; } 84% { rotate: -3deg; } 92% { rotate: 2deg; } }
 .thing-lit { filter: drop-shadow(0 0 12px #ffe48a) brightness(1.25); animation: ready 0.8s ease-in-out infinite; }

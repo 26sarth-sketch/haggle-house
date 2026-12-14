@@ -20,8 +20,23 @@ export function Heap({ type, width, height, bottom, faded }: { type: ContainerKe
     <div aria-hidden className="absolute left-1/2 -translate-x-1/2 flex transition-opacity duration-700" style={{ bottom, height, opacity: faded ? 0.25 : 1 }}>
       {sides.map((n) => (
         // eslint-disable-next-line @next/next/no-img-element
-        <img key={n} src={`/scenes/heap-${type}.webp`} alt="" draggable={false} className="max-w-none object-fill select-none -mx-px" style={{ width: height * HEAP, height, transform: n ? "scaleX(-1)" : undefined }} />
+        <img key={n} src={`/scenes/heap-${type}.webp`} alt="" draggable={false} className="heap-shade max-w-none object-fill select-none -mx-px" style={{ width: height * HEAP, height, transform: n ? "scaleX(-1)" : undefined }} />
       ))}
+    </div>
+  );
+}
+
+// THE LAMP: a cone of warm light falls on the goods, and dust drifts through it. The clutter
+// behind sits in shadow, so the things you can actually win are the brightest things in the room.
+const MOTES = [[38, 30, 7], [52, 46, 9], [61, 22, 8], [45, 62, 11], [56, 70, 7.5], [33, 54, 10], [66, 50, 8.5], [49, 14, 12]];
+export function RoomLight({ width, floor }: { width: number; floor: number }) {
+  const cone = Math.min(width * 0.98, floor * 1.55);
+  return (
+    <div aria-hidden className="absolute inset-0 pointer-events-none overflow-hidden">
+      <i className="room-shade" />
+      <i className="room-cone animate-flicker" style={{ left: width / 2 - cone / 2, width: cone, height: floor + 90 }} />
+      <i className="room-pool" style={{ left: width / 2 - cone * 0.56, width: cone * 1.12, top: floor - 70, height: 150 }} />
+      {MOTES.map(([x, y, secs], i) => <i key={i} className="mote" style={{ left: width / 2 + ((x - 50) / 100) * cone * 0.8, top: (y / 100) * floor, animationDuration: `${secs}s`, animationDelay: `${-i * 1.3}s` }} />)}
     </div>
   );
 }

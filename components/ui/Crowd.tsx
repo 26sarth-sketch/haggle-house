@@ -24,7 +24,7 @@ export default function Crowd({ people, x, bottom, size }: {
         <motion.div key={p.key} className="absolute" style={{ left: x[i] - size / 2, bottom, width: size, zIndex: 60 + (p.say ? 9 : p.leading ? 5 : i) }}
           initial={{ x: i < 2 ? -260 : 260, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 170, damping: 19, delay: i * 0.09 }}>
           {/* Their paddle, up in the air with the price on it while they lead */}
-          <motion.div className="absolute z-0" style={{ right: -6, bottom: size * 0.5, transformOrigin: "50% 100%" }}
+          <motion.div className="absolute z-0" style={{ right: -30, bottom: size * 0.5, transformOrigin: "50% 100%" }}
             animate={p.leading && !p.out ? { y: -size * 0.42, rotate: 10, scale: 1, opacity: 1 } : { y: 34, rotate: -24, scale: 0.5, opacity: 0 }} transition={{ type: "spring", stiffness: 480, damping: 17 }}>
             <span className="rival-paddle">{p.price ? fmt(p.price) : ""}</span>
           </motion.div>

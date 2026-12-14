@@ -383,3 +383,19 @@ Note: the layout was inspired by the auction-game genre, but every character, na
 - **A limit of our testing:** the real Gemini only answers on the live site, because the key lives only on Vercel and never on a laptop. So all the tests on the laptop used the backup rules. On the live site Gemini takes about 3 to 4 seconds to answer.
 - **Checked on the live site after publishing (14 Dec 2026, about 4 PM):** the test robot played a real morning and shop on haggle-house.vercel.app with no errors. Gemini gave nine answers of 8 to 11 words each, for example "Even stitching means pure quality! How about 800 coins instead?". Each answer took between 2.6 and 4.7 seconds. The AI brain panel showed "Gemini" and its five steps (item, profile, offer, your habits, guide).
 - **In the viva:** "We asked what the player's finger is doing on each screen. If the answer was 'pressing a button', we looked for a movement that means the same thing."
+
+## The vault and bidding upgrade (14 Dec 2026, evening)
+We put our auction next to the Bid Wars screenshots again and asked what makes theirs more exciting.
+
+| What Bid Wars does well | What was weak in ours | What we built |
+|---|---|---|
+| The goods stand out from the room | Our goods and the clutter were the same brown | A lamp lights the goods, the room behind sits in shadow, and dust drifts in the light (`RoomLight` in `components/ui/StorageRoom.tsx`) |
+| Opening the door is a moment | All four doors just slid up | Each container opens its own way: garage and storage roll up, the shipping container swings open in two halves, and you spin the vault's wheel (`MovingDoor` in `components/ui/ContainerDoor.tsx`) |
+| You always know who is winning | Only a small paddle showed it | A crown flies to whoever is leading, and into your paddle when it's you |
+| The countdown feels tense | "Once… twice…" was in a small speech bubble | "Going once…" slams across the room with a swinging gavel, and the room creeps closer as bidding heats up |
+
+- **Reading the risk at a glance:** the small tag next to the price, for example "870 +4?", means the things you tapped are worth about 870 and 4 boxes are still sealed. It turns red when the price goes past it, so you know you are gambling.
+- **How the vault wheel works:** it is the same door painting cut into a circle and laid exactly on top of itself. Only the circle turns, so it looks like a real wheel without any new art.
+- **What did not change:** prices, odds and the AI rivals. This was only about what you see and touch.
+- **No Bid Wars art is used.** We took the idea (light, doors, tension), not their pictures.
+- **In the viva:** "We compared four moments: the first look, the door, who is leading, and the last seconds. For each one we asked why theirs felt better, then built our own answer."
