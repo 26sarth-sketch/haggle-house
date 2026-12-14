@@ -66,7 +66,7 @@ export default function Tutorial({ onDone, doneLabel }: { onDone: () => void; do
           <div className="relative h-[300px] wide:h-[230px] tutorial-fit [container-type:inline-size] rounded-3xl border border-stone-950/80 overflow-hidden shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)]">
             {!shop ? (
               <>
-                <div className="absolute inset-0"><StorageRoom type="garage" /></div>
+                <div className="absolute inset-0"><StorageRoom type="garage" packed /></div>
                 <div className="absolute left-3 top-3 w-[84px] flex flex-col gap-3">
                   <div className="relative">
                     <PortraitCard who="rose" name="Rose" mood={n === 2 ? "smug" : "neutral"} act={n === 1 ? "idle" : "bid"} leading folded={false} caption={n === 2 ? "💰900" : "💰200"} />
@@ -79,7 +79,7 @@ export default function Tutorial({ onDone, doneLabel }: { onDone: () => void; do
                     <ItemArt emoji="⌚" className={`w-32 h-32 wide:w-24 wide:h-24 ${n === 0 ? "animate-bob" : ""}`} />
                     {n === 0 && <Finger />}
                   </button>
-                  {n > 0 && <span className="absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-stone-950/80 bg-emerald-300 text-stone-900 font-black text-[15px] px-2 animate-pop">💰400–600</span>}
+                  {n > 0 && <span className="price-tag price-tag-on !-top-4">400–600</span>}
                 </div>
               </>
             ) : (

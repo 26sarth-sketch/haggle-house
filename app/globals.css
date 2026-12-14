@@ -236,3 +236,17 @@ h1, h2, .font-display { font-family: "HH Icons", var(--font-sign); }
 /* Last 3 seconds: the clock beats bigger and smaller, so the price never fades out */
 @keyframes throb { 50% { transform: scale(1.09); } }
 .animate-throb { animation: throb 0.5s ease-in-out infinite; }
+
+/* Paper price tags tied to things in the auction room */
+.price-tag { position: absolute; top: -4px; left: 62%; z-index: 5; white-space: nowrap; transform: rotate(7deg); transform-origin: left center;
+  padding: 1px 7px 1px 13px; font-size: 13px; line-height: 18px; font-weight: 800; color: #2a1a0e; background: #efdcb2;
+  clip-path: polygon(8px 0, 100% 0, 100% 100%, 8px 100%, 0 50%); }
+.price-tag::before { content: ""; position: absolute; left: 6px; top: 7px; width: 4px; height: 4px; border-radius: 50%; background: #5b3f2a; }
+.price-tag-on { left: 50%; transform: translateX(-50%) rotate(-3deg); transform-origin: center; background: #ffe9b0; animation: tag-in 0.25s ease-out; }
+@keyframes tag-in { from { scale: 0.4; } 70% { scale: 1.15; } }
+/* A twinkle on things you haven't checked yet */
+.glint { position: absolute; left: 22%; top: 18%; width: 22px; height: 22px; pointer-events: none; opacity: 0; animation: glint 1.8s ease-in-out infinite;
+  background: radial-gradient(circle, #fff 0 12%, transparent 45%), conic-gradient(from 0deg, #fff 0 4deg, transparent 4deg 86deg, #fff 86deg 94deg, transparent 94deg 176deg, #fff 176deg 184deg, transparent 184deg 266deg, #fff 266deg 274deg, transparent 274deg 356deg, #fff 356deg);
+  mask-image: radial-gradient(circle, #000 20%, transparent 70%); }
+@keyframes glint { 0%, 55%, 100% { opacity: 0; transform: scale(0.3) rotate(0); } 25% { opacity: 1; transform: scale(1.15) rotate(35deg); } }
+@media (prefers-reduced-motion: reduce) { .glint { animation: none; opacity: 0.8; } .price-tag-on { animation: none; } }

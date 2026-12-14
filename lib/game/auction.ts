@@ -60,18 +60,21 @@ export interface LotTruth {
   estimates: Record<number, [number, number]>; // rough value range for each visible item
 }
 
+// Every container hides one star item worth chasing; the rest are smaller finds.
+const STAR_MULT = 2, REST_MULT = 0.75;
+
 const round10 = (n: number) => Math.max(10, Math.round(n / 10) * 10);
 
 export function generateLot(seed: string, day: number, containerKey: ContainerKey = "storage"): LotTruth {
   const box = CONTAINERS[containerKey] ?? CONTAINERS.storage;
   const rng = makeRng(`${seed}:lot${day}:${box.key}`);
   const baseJunk = day === 1 ? (rng() < 0.4 ? 1 : 0) : day === 2 ? 1 : rng() < 0.5 ? 1 : 2;
-  const junkCount = box.key === "vault" ? 0 : Math.min(box.items - 2, baseJunk + box.extraJunk);
+  const junkCount = box.key === "vault" ? 0 : Math.min(box.items - 2, JUNK.length, baseJunk + box.extraJunk);
   const items: ItemTruth[] = [];
   const pool = [...CATALOG];
   for (let i = 0; i < box.items - junkCount; i++) {
     const cat = pool.splice(Math.floor(rng() * pool.length), 1)[0];
-    const value = round10((round10(cat.minValue + rng() * (cat.maxValue - cat.minValue))) * box.valueMult);
+    const value = round10((round10(cat.minValue + rng() * (cat.maxValue - cat.minValue))) * box.valueMult * (i === 0 ? STAR_MULT : REST_MULT));
     items.push({
       key: cat.key, name: cat.name, emoji: cat.emoji, category: cat.category,
       claimedValue: value, isFake: false, trueValue: value,

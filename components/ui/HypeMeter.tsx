@@ -16,12 +16,11 @@ export default function HypeMeter({ level, beating }: { level: number; beating: 
   const color = level >= 75 ? "#d9483a" : level >= 45 ? "#d9772e" : "#e0a43c";
   return (
     <>
-      <div role="meter" aria-label="Hype" aria-valuenow={Math.round(level)} aria-valuemin={0} aria-valuemax={100} className="flex flex-col items-center gap-0.5">
-        <span className={`text-xl leading-none ${hot ? "animate-heart" : "grayscale opacity-70"}`} style={{ animationDuration: `${gap}ms` }}>🔥</span>
-        <div className="relative w-4 h-[72px] rounded-full border border-stone-950/80 bg-stone-800 overflow-hidden">
-          <div className="absolute inset-0 origin-bottom transition-transform duration-500" style={{ background: `linear-gradient(0deg, #e0a43c, ${color})`, transform: `scaleY(${level / 100})` }} />
+      <div role="meter" aria-label="Hype" aria-valuenow={Math.round(level)} aria-valuemin={0} aria-valuemax={100} className="flex items-center gap-1 rounded-full bg-stone-950/80 pl-1.5 pr-2.5 py-1">
+        <span className={`text-lg leading-none ${hot ? "animate-heart" : "grayscale opacity-70"}`} style={{ animationDuration: `${gap}ms` }}>🔥</span>
+        <div className="relative w-12 h-2.5 rounded-full bg-stone-700 overflow-hidden">
+          <div className="absolute inset-0 origin-left transition-transform duration-500" style={{ background: `linear-gradient(90deg, #e0a43c, ${color})`, transform: `scaleX(${level / 100})` }} />
         </div>
-        <span className="rounded bg-stone-900 px-1 text-[11px] font-black text-amber-200">Hype</span>
       </div>
       {/* Only opacity changes, so this stays cheap on phones */}
       <div aria-hidden className="fixed inset-0 z-[60] pointer-events-none transition-opacity duration-500" style={{ opacity: hot ? Math.min(1, (level - 35) / 65) : 0 }}>

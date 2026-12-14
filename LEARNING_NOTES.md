@@ -325,3 +325,14 @@ Note: the layout was inspired by the auction-game genre, but every character, na
 - **Missions** (`lib/missions.ts`): three a day, one for the auction, one for the shop and one for skill. Each pays 150 stars; all three give a free power-up.
 - **The collection** (`lib/album.ts`): 22 things in 6 sets, saved on the phone. Only items you take to your shop count, so you must choose between the new item and the most valuable one. A finished set gives a perk in every run.
 - **In the viva:** "We looked at what Bid Wars players love and hate. We made our own version of the good parts, left out the waiting and the adverts, and kept what they don't have: customers who are real AI characters you haggle with."
+
+## The packed auction room (14 Dec 2026)
+- **What was wrong:** our room showed about three things on an empty floor, with the bidders and a big clock covering part of it. In Bid Wars' store pictures the unit is packed to the walls, so you keep wondering what's buried.
+- **The art** (`scripts/build-heaps.py`): a small script cuts boxes, a bicycle, lamps, covered furniture and shelves out of our own paintings, then stacks them into four different rooms. No Bid Wars art is used.
+- **More to find** (`lib/game/containers.ts`): 7 to 11 things in each container instead of 4 to 7, with 3 to 6 out in the open. Each container has one "star item" worth far more than the rest (`STAR_MULT` in `lib/game/auction.ts`).
+- **Keeping it fair:** more things would mean more money, so each item is worth a bit less. We simulated 4,000 containers of each type before and after: the average total changed by less than about 25%, and by under 10% on day 1.
+- **What's scenery and what's real:** anything with a price tag or a "?" is in the container. The furniture behind is only scenery.
+- **Clean screen** (`Stage` in `components/Auction.tsx`): bidders stand on a rail under the room, and the price hangs on a sign with the clock along its bottom edge.
+- **The tempting part:** tap a find and it gets a price tag. The line "You've seen 810 to 1,220, plus 4 sealed" adds the tags up, and turns red when the price goes past it. Then you are gambling on the sealed boxes.
+- **No hints for cheaters:** the kind of sealed box (chest, cardboard, covered painting) is only for looks. The real contents stay on the server.
+- **In the viva:** "We didn't copy their pictures. We asked why their room is tempting: it's full, and you can only see part of it. Then we built that with our own art."
