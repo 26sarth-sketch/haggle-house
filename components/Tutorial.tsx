@@ -63,7 +63,7 @@ export default function Tutorial({ onDone, doneLabel }: { onDone: () => void; do
         </div>
 
         <div className="side-by-side flex flex-col gap-3">
-          <div className="relative h-[300px] wide:h-[230px] tutorial-fit [container-type:inline-size] rounded-3xl border border-stone-950/80 overflow-hidden shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)]">
+          <div className="relative h-[300px] wide:h-[230px] tutorial-fit [container-type:inline-size] rounded-3xl border border-stone-950/80 tut-scene overflow-hidden shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)]">
             {!shop ? (
               <>
                 <div className="absolute inset-0"><StorageRoom type="garage" packed /></div>
@@ -79,14 +79,14 @@ export default function Tutorial({ onDone, doneLabel }: { onDone: () => void; do
                     <ItemArt emoji="⌚" className={`w-32 h-32 wide:w-24 wide:h-24 ${n === 0 ? "animate-bob" : ""}`} />
                     {n === 0 && <Finger />}
                   </button>
-                  {n > 0 && <span className="price-tag price-tag-on !-top-4">400–600</span>}
+                  {n > 0 && <span className="loot-tag loot-tag-on !-top-4">400–600</span>}
                 </div>
               </>
             ) : (
               <>
                 <ShopInterior time={1} />
-                <div className="absolute left-4" style={{ bottom: "21.6cqw" }}><Face k="hank" mood={n >= 5 ? "annoyed" : "happy"} size={150} /></div>
-                {n < 5 && <div className="absolute left-[150px] top-8"><SpeechBubble amount={900} text="Real gold ring, I promise!" /></div>}
+                <div className="absolute left-4" style={{ bottom: "calc(21.6cqw - var(--drop, 0px))" }}><Face k="hank" mood={n >= 5 ? "annoyed" : "happy"} size={150} /></div>
+                {n < 5 && <div className="absolute left-[41cqw] top-8"><SpeechBubble amount={900} text="Real gold ring, I promise!" /></div>}
                 {n < 5 ? <ItemArt emoji="💍" className="absolute right-8 bottom-[5cqw] w-28 h-28" /> : <span className="absolute right-6 bottom-10 stamp text-rose-600 border-rose-600 bg-[#f6ecd9] text-3xl">FAKE</span>}
                 {n === 4 && <span className="absolute right-3 bottom-[124px] rounded-lg border border-stone-950/80 bg-amber-300 text-stone-900 font-black text-[15px] px-2 animate-pop">🔍 Stamp says “G0LD”</span>}
               </>

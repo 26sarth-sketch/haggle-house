@@ -5,7 +5,7 @@ export function Overlay({ children }: { children: ReactNode }) {
   return (
     <div className="fixed inset-0 z-[80] bg-stone-950/80 backdrop-blur-sm overflow-y-auto animate-pop">
       <div className="min-h-full flex flex-col items-center justify-center p-4">
-        <div className="w-full max-w-md flex flex-col">{children}</div>
+        <div className="overlay-body w-full max-w-md flex flex-col">{children}</div>
       </div>
     </div>
   );

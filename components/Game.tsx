@@ -605,7 +605,7 @@ export default function Game() {
     <LookContext.Provider value={look}>
     <main className="relative min-h-dvh text-amber-50 flex justify-center overflow-x-clip">
       <div className="fixed inset-0 -z-0 pointer-events-none"><Backdrop place={place} time={time} sharp={["welcome", "loading", "dayEnd"].includes(screen)} awning={styleOf(look, "awning").value} /></div>
-      <div className={`relative w-full max-w-md ${["auction", "shop", "daily", "tutorial", "dayIntro", "bench", "dayEnd", "gameOver"].includes(screen) ? "wide:max-w-4xl min-[1100px]:!max-w-[1240px]" : screen === "welcome" ? "wide:max-w-[1240px]" : ""} px-3 py-4 wide:py-2 flex flex-col gap-3 wide:gap-2 ${shake ? "animate-shake" : ""}`}>
+      <div className={`app-fit relative w-full max-w-md ${["auction", "shop", "daily", "tutorial", "dayIntro", "bench", "dayEnd", "gameOver"].includes(screen) ? "wide:max-w-4xl min-[1100px]:!max-w-[1240px]" : screen === "welcome" ? "wide:max-w-[1240px]" : ""} flex flex-col gap-3 wide:gap-2 ${shake ? "animate-shake" : ""}`}>
         {screen === "welcome" && <Welcome xp={xp} player={player} setPlayer={setPlayer} best={best} daily={daily} found={album.length} onStart={pressStart} onDaily={openDaily} onTutorial={() => { sfx.tap(); openTutorial("home"); }} onMenu={(m) => { sfx.tap(); setMenu(m); }} error={errorMsg} muted={muted} onMute={toggleMute} music={music} onMusic={toggleMusic} speed={speed} onSpeed={setSpeed} />}
 
         {screen === "tutorial" && <Tutorial onDone={tutorialDone} doneLabel="Got it!" />}
@@ -640,10 +640,10 @@ export default function Game() {
             </div>
             <div className="panel bg-gradient-to-b from-amber-800 to-amber-900 p-3">
               <p className="font-display text-lg text-white mb-1 text-center">Today&apos;s customers</p>
-              <div className="flex justify-center gap-2">
+              <div className="flex justify-center gap-1.5">
                 {customers.map((c) => (
-                  <div key={c.id} className="flex flex-col items-center">
-                    <div className="w-12 h-12 rounded-full bg-sky-300 border border-stone-950/80 flex items-end justify-center overflow-hidden"><Face k={c.key} mood="neutral" size={44} /></div>
+                  <div key={c.id} className="flex-1 min-w-0 max-w-12 flex flex-col items-center">
+                    <div className="w-full aspect-square [&>span]:shrink-0 rounded-full bg-sky-300 border border-stone-950/80 flex items-end justify-center overflow-hidden"><Face k={c.key} mood="neutral" size={44} /></div>
                     <span className="text-sm mt-0.5">{c.role === "seller" ? "📦" : "💰"}</span>
                   </div>
                 ))}
@@ -655,7 +655,7 @@ export default function Game() {
             <Missions missions={missions} />
             {!spun && <LuckyWheel onPrize={onPrize} />}
             <ThinkingPanel title="Market Master set today's difficulty" info={{ reasoning: plan.reasoning, trace: plan.trace, source: plan.source, error: plan.error }} open={showThinking} setOpen={setShowThinking} />
-            <button className="btn-primary" onClick={() => { sfx.gavel(); setScreen("auction"); }}>Go to the morning auction</button>
+            <button className={`${spun ? "stick" : ""} btn-primary`} onClick={() => { sfx.gavel(); setScreen("auction"); }}>Go to the morning auction</button>
             </div>
           </div>
         )}
@@ -718,7 +718,7 @@ export default function Game() {
             </div>
             <Missions missions={missions} title={`Missions done: ${missions.filter(isDone).length} of 3`} />
             <p className="on-scene text-base">Tomorrow gets harder</p>
-            <button className="btn-primary" onClick={() => loadDay(day + 1)}>Start Day {day + 1}</button>
+            <button className="stick btn-primary" onClick={() => loadDay(day + 1)}>Start Day {day + 1}</button>
           </div>
         )}
 
@@ -830,7 +830,7 @@ function Hud({ day, cash, profit, score, strikes, muted, onMute, level }: { day:
     }
   }, [cash]);
   return (
-    <header className="relative z-20 panel bg-gradient-to-b from-amber-800 to-amber-900 px-2 py-1.5 wide:py-1 w-full wide:max-w-2xl wide:mx-auto flex items-center justify-between gap-1 whitespace-nowrap">
+    <header className="hud relative z-20 panel bg-gradient-to-b from-amber-800 to-amber-900 px-2 py-1.5 wide:py-1 w-full wide:max-w-2xl wide:mx-auto flex items-center justify-between gap-1 whitespace-nowrap">
       <span className="flex items-center gap-0.5">
         <span className="rounded-lg bg-amber-400 text-stone-900 text-[12px] font-black px-1.5 py-0.5" title={level.title}>{level.emoji}{level.level}</span>
         <span className="text-lg whitespace-nowrap" title={`Day ${day}`}>{DAY_ICON[day]}<span className="text-[13px] font-black align-middle" aria-label={`Day ${day} of 3`}>{day}</span></span>
@@ -858,7 +858,7 @@ function Hud({ day, cash, profit, score, strikes, muted, onMute, level }: { day:
 
 function CustomerQueue({ customers, idx }: { customers: PublicCustomer[]; idx: number }) {
   return (
-    <div className="flex items-center justify-center gap-1.5">
+    <div className="queue flex items-center justify-center gap-1.5">
       {customers.map((c, i) => (
         <div key={c.id} className={`rounded-full flex items-end justify-center overflow-hidden transition-all ${i === idx ? "w-11 h-11 bg-amber-400 border border-stone-950/80" : i < idx ? "w-8 h-8 bg-emerald-400 border border-stone-950/80 text-stone-900" : "w-8 h-8 bg-sky-300 border border-stone-950/80"}`}>
           {i < idx ? <span className="self-center text-sm">✓</span> : <Face k={c.key} mood="neutral" size={i === idx ? 40 : 30} />}
@@ -955,7 +955,12 @@ function HaggleView({ level, time, haggle, offer, setOffer, cash, busy, onInspec
   const [showChat, setShowChat] = useState(false);
 
   const [min, max] = useMemo(() => {
-    if (isSeller) return [round10(haggle.firstStanding * 0.1), Math.max(round10(haggle.firstStanding * 0.1) + 10, Math.min(cash, haggle.standing))];
+    if (isSeller) {
+      // Never start the slider above what's in the till, or a nearly broke player gets an Offer button that can't work.
+      const till = Math.max(10, Math.floor(cash / 10) * 10);
+      const low = Math.min(round10(haggle.firstStanding * 0.1), till);
+      return [low, Math.max(low, Math.min(till, haggle.standing))];
+    }
     const base = Math.max(haggle.standing, haggle.shelfItem?.paid ?? haggle.standing);
     return [haggle.standing, round10(base * 3)];
   }, [isSeller, haggle.firstStanding, haggle.standing, haggle.shelfItem?.paid, cash]);
@@ -969,11 +974,11 @@ function HaggleView({ level, time, haggle, offer, setOffer, cash, busy, onInspec
     : busy ? "thinking" : ratio > 0.6 ? "happy" : ratio > 0.3 ? "neutral" : ratio > 0 ? "annoyed" : "angry";
 
   return (
-    <section className="haggle-fit side-fit rounded-3xl overflow-hidden shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] animate-pop border border-stone-950/80 wide:grid wide:grid-cols-2">
+    <section className="haggle-fit side-fit rounded-3xl overflow-clip shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] animate-pop border border-stone-950/80 wide:grid wide:grid-cols-2">
       {/* The scene: shop wall with the customer */}
-      <div className="px-3 pt-3 relative overflow-hidden flex flex-col min-h-[378px] wide:min-h-[340px] min-[1100px]:!min-h-[484px] [container-type:inline-size]">
+      <div className="shop-scene px-3 pt-3 relative overflow-hidden flex flex-col min-h-[378px] wide:min-h-[340px] min-[1100px]:!min-h-[484px] [container-type:inline-size]">
         <ShopInterior wall={level.wall} time={time}>
-          <div className="absolute left-[56%] flex items-end" style={{ bottom: "51.5cqw" }}>
+          <div className="absolute left-[56%] flex items-end" style={{ bottom: "calc(51.5cqw - var(--drop, 0px))" }}>
             {level.decor.filter(itemFile).map((d, i) => <ItemArt key={i} emoji={d} className="w-8 h-8" />)}
           </div>
         </ShopInterior>
@@ -983,7 +988,7 @@ function HaggleView({ level, time, haggle, offer, setOffer, cash, busy, onInspec
         </div>
 
         {/* The duel: the last few lines slide in, theirs from the left, yours from the right */}
-        <div className="relative z-20 mt-2 flex flex-col gap-1.5 min-h-[84px]" aria-live="polite">
+        <div className="shop-lines relative z-20 mt-2 flex flex-col gap-1.5 min-h-[84px]" aria-live="polite">
           {haggle.transcript.map((l, i) => ({ l, i })).slice(busy && !haggle.done ? -1 : -2).map(({ l, i }) => (
             <div key={i} className={`rounded-2xl border border-stone-950/80 px-3 py-1.5 text-[15px] font-bold leading-snug text-stone-900 max-w-[86%] ${l.who === "customer" ? "self-start bg-[#fbf3e2] rounded-bl-sm animate-slide-l" : "self-end bg-lime-200 rounded-br-sm animate-slide-r"}`}>{l.text}</div>
           ))}
@@ -1001,9 +1006,9 @@ function HaggleView({ level, time, haggle, offer, setOffer, cash, busy, onInspec
         )}
 
         {/* The customer stands behind the counter, the item lies on it */}
-        <div className={`absolute z-10 left-[4%] w-[49cqw] wide:w-[35cqw] min-[1100px]:!w-[51cqw] aspect-square [&>span]:!w-full [&>span]:!h-full ${busy ? "animate-bob" : ""}`} style={{ bottom: "21.6cqw" }}><Face k={haggle.customer.key} mood={haggleMood} size={178} badged={false} /></div>
-        <p className="absolute z-10 left-[9%] font-display text-lg text-stone-900 bg-gradient-to-b from-amber-200 to-amber-400 rounded-md px-3 leading-snug shadow-[0_3px_8px_rgba(0,0,0,0.6)]" style={{ bottom: "15.5cqw" }}>{haggle.customer.name}</p>
-        <div className="absolute z-10 right-[5%] flex flex-col items-center" style={{ bottom: "6cqw" }}>
+        <div className={`shop-customer absolute z-10 left-[4%] w-[49cqw] wide:w-[35cqw] min-[1100px]:!w-[51cqw] aspect-square [&>span]:!w-full [&>span]:!h-full ${busy ? "animate-bob" : ""}`} style={{ bottom: "calc(21.6cqw - var(--drop, 0px))" }}><Face k={haggle.customer.key} mood={haggleMood} size={178} badged={false} /></div>
+        <p className="absolute z-10 left-[9%] font-display text-lg text-stone-900 bg-gradient-to-b from-amber-200 to-amber-400 rounded-md px-3 leading-snug shadow-[0_3px_8px_rgba(0,0,0,0.6)]" style={{ bottom: "calc(15.5cqw - var(--drop, 0px))" }}>{haggle.customer.name}</p>
+        <div className="absolute z-10 right-[5%] flex flex-col items-center" style={{ bottom: "calc(6cqw - var(--drop, 0px))" }}>
           <div className="relative isolate">
             <RarityGlow rarity={rarity} />
             <ItemArt emoji={haggle.item.emoji} className="w-[33cqw] h-[33cqw]" />
@@ -1025,6 +1030,7 @@ function HaggleView({ level, time, haggle, offer, setOffer, cash, busy, onInspec
             : <p className="text-[14px] font-semibold rounded-lg border border-dashed border-amber-300/50 text-amber-200 px-2.5 py-1 mt-1.5">There&apos;s a hidden clue. Tap Inspect.</p>)}
         </div>
 
+        <div className="deal-bar flex flex-col gap-2">
         {/* Price tags: theirs vs yours */}
         <div className="grid grid-cols-2 gap-2">
           <div className="price-tag bg-gradient-to-b from-[#f8eed9] to-[#e2cfab] text-rose-600">
@@ -1058,6 +1064,7 @@ function HaggleView({ level, time, haggle, offer, setOffer, cash, busy, onInspec
             <button className="btn-primary" onClick={onPass}>Next customer</button>
           </div>
         )}
+        </div>
 
         <button className="text-[13px] text-stone-300 underline mx-auto" onClick={() => setShowChat(!showChat)}>{showChat ? "Hide" : "Show"} full chat ({haggle.transcript.length})</button>
         {showChat && (

@@ -447,7 +447,8 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     if (it.junk || !it.itemToken) return;
     if (!keep[i] && keptIdx.length >= vanLeft) { sfx.buzzer(); return; }
     sfx.tap();
-    setKeep((k) => ({ ...k, [i]: !k[i] }));
+    // Counted again here, so two very quick taps can't overfill the van.
+    setKeep((k) => (!k[i] && Object.values(k).filter(Boolean).length >= vanLeft ? k : { ...k, [i]: !k[i] }));
   }
   function next() {
     if (daily) { onDone(); return; }
@@ -545,14 +546,14 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
           </div>
           <p className="text-[11px] text-sky-100/80 text-center mt-3">Profit = what the containers were worth − what was paid. Your van items still need selling in the shop!</p>
         </Panel>
-        <button className="btn-go mx-auto" onClick={onDone}>Open the shop</button>
+        <button className="stick btn-go mx-auto" onClick={onDone}>Open the shop</button>
       </div>
     );
   }
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className={`flex flex-col gap-2.5 animate-pop ${phase !== "van" ? "side-by-side" : ""}`}>
+    <div className={`flex flex-col gap-2.5 animate-pop ${phase !== "van" ? "side-by-side auction-fit" : ""}`}>
       {phase !== "van" && (
         <Stage
           box={box} slots={data.slots} door={door} phase={phase} plate={daily ? "DAILY" : `${lotNo}/${LOTS}`}
@@ -566,8 +567,8 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         />
       )}
 
-      <div className="side-fit contents wide:flex flex-col gap-2.5">
-      <div className="order-first flex items-center justify-between gap-2">
+      <div className="side-fit auction-side contents wide:flex flex-col gap-2.5">
+      <div className="lot-bar order-first flex items-center justify-between gap-2">
         {daily ? <span className="shrink-0 rounded-full border border-stone-950/80 bg-rose-500 text-white font-display text-base px-3 py-0.5">📅 #{data.daily}</span> : <LotDots order={order} lotNo={lotNo} />}
         <span className="on-scene font-display !font-normal text-[17px] leading-tight text-center">{box.name}</span>
         <SpeedChip speed={speed} onSpeed={onSpeed} />
@@ -604,7 +605,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
               used={{ flash: flashMode || Object.keys(flashes).length >= 2 || data.slots.every((s, i) => s.visible || flashes[i]), freeze: phase !== "bidding", read: phase !== "bidding" || readUsed }} />
             <QuickBids high={high} cash={cash} disabled={!canBid} onBid={bid} />
           </div>
-          <div className="grid grid-cols-[2fr_3fr] gap-2 items-center">
+          <div className="action-bar grid grid-cols-[2fr_3fr] gap-2 items-center">
             <button className="game-btn h-[68px] rounded-xl border border-stone-950/80 bg-gradient-to-b from-rose-400 via-rose-500 to-rose-700 text-white shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] active:translate-y-1 active:shadow-none transition disabled:saturate-[0.5] disabled:brightness-[0.55] "
               disabled={phase === "inspect" ? false : phase !== "bidding" || busy || talking || highBy === "player"} onClick={() => { sfx.tap(); if (phase === "inspect") skip(); else settle(); }}>
               <span className="font-display text-2xl leading-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.65)]">{phase === "inspect" ? "SKIP" : "LEAVE"}</span>
@@ -778,7 +779,7 @@ function VanPicker({ items, keep, keptIdx, vanLeft, yardCash, onToggle, onDone, 
         </div>
         <p className="text-[13px] text-stone-200 text-center mt-1 leading-snug">The yard pays {Math.round(YARD_RATE * 100)}% of value for anything you leave behind. New items you take join your collection.</p>
       </Panel>
-      <button className="btn-go mx-auto" onClick={onDone}>{doneLabel}</button>
+      <button className="stick btn-go mx-auto" onClick={onDone}>{doneLabel}</button>
     </div>
   );
 }
@@ -855,7 +856,7 @@ function Stage({ box, slots, door, phase, plate, inspected, inspecting, onInspec
             ? <ItemArt emoji={s.emoji!} className={inspecting === i ? "animate-bob" : ""} style={{ width: size, height: size * 0.95, fontSize: size * 0.6 }} />
             : <MysteryBox kind={i} lit={lit} size={size} />}
         {tappable && inspecting !== i && <i aria-hidden className="glint" style={{ animationDelay: `${(i % 5) * 0.35}s` }} />}
-        {tag && <span className={`price-tag ${revealed || inspected[i] ? "price-tag-on" : ""} ${revealed && item!.junk ? "opacity-70" : ""}`}>{tag}</span>}
+        {tag && <span className={`loot-tag ${revealed || inspected[i] ? "loot-tag-on" : ""} ${revealed && item!.junk ? "opacity-70" : ""}`}>{tag}</span>}
         {!open && !s.visible && <span aria-hidden className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 font-display text-2xl drop-shadow-[0_2px_3px_#000] ${lit ? "text-white" : "text-amber-200"}`}>{lit ? i + 1 : "?"}</span>}
       </button>
     );

@@ -27,6 +27,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover", // draw behind the notch; .app-fit keeps the game clear of it
   themeColor: "#0f0906",
 };
 

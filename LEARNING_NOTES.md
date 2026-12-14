@@ -336,3 +336,16 @@ Note: the layout was inspired by the auction-game genre, but every character, na
 - **The tempting part:** tap a find and it gets a price tag. The line "You've seen 810 to 1,220, plus 4 sealed" adds the tags up, and turns red when the price goes past it. Then you are gambling on the sealed boxes.
 - **No hints for cheaters:** the kind of sealed box (chest, cardboard, covered painting) is only for looks. The real contents stay on the server.
 - **In the viva:** "We didn't copy their pictures. We asked why their room is tempting: it's full, and you can only see part of it. Then we built that with our own art."
+
+## Fitting every screen (14 Dec 2026)
+- **Three layouts, one game** (the end of `app/globals.css`):
+  1. *Upright phones* (also a closed Samsung Fold): one column.
+  2. *Opened Fold and upright tablets*: the auction room goes full width with the controls under it; the shop shows the customer on the left and the prices on the right.
+  3. *Sideways phones, tablets and laptops*: the scene on the left, the controls on the right.
+- **Height matters as much as width.** A phone browser's own bars steal about 100 to 150 pixels, so the BID and Offer buttons used to fall off the bottom. Now the painting shrinks in steps and the buttons never do.
+- **Buttons that stay put** (`.stick`, `.deal-bar`): the next step rides along the bottom edge, so you never scroll to find it.
+- **Tablets aren't just big phones:** `--z` enlarges the whole game 1.15 to 1.5 times so it fills the screen. The workbench is never enlarged, because rubbing needs the finger and the picture measured the same way.
+- **Notches:** `viewportFit: "cover"` draws the painting behind the notch, and `env(safe-area-inset-…)` keeps the buttons clear of it.
+- **How we tested:** a script played a whole game and photographed every screen at 15 sizes, from 320 x 568 to 1440 x 820. It also flagged any button outside the screen.
+- **A bug we caused and caught:** the new auction price tags reused the style name `price-tag` from the shop, which bent the shop's price cards out of shape. They are now called `loot-tag`. Lesson: one name, one job.
+- **In the viva:** "We design for the space the player actually has, not the size printed on the box. The art is allowed to shrink; the buttons aren't."
