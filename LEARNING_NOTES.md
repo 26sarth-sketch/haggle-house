@@ -399,3 +399,16 @@ We put our auction next to the Bid Wars screenshots again and asked what makes t
 - **What did not change:** prices, odds and the AI rivals. This was only about what you see and touch.
 - **No Bid Wars art is used.** We took the idea (light, doors, tension), not their pictures.
 - **In the viva:** "We compared four moments: the first look, the door, who is leading, and the last seconds. For each one we asked why theirs felt better, then built our own answer."
+
+## The containers rebuilt in 3D (14 Dec 2026, night)
+**What was wrong:** the rooms were flat paintings with cut-out things stuck on top. Sizes didn't match, nothing really stood on the floor, and the same cardboard stack repeated. In Bid Wars you see a plain, bright room and things standing in it.
+
+**What we did:** we modelled all four containers in real 3D (walls, shelves, workbench, old sideboard, ladder, crates, trunk, suitcase) with a free tool called three.js. Then we lit them, saved them as pictures, and the game uses those pictures.
+
+- **Soft, natural light:** each picture is really about 200 drawings averaged together. The sun, the lamp and the glow from the walls move a tiny bit each time, so shadows come out soft like in real life. (We first tried a movie-style method called path tracing. It took 4 minutes a picture and mixed up our materials, so we changed to this one: about 2 seconds a picture.)
+- **Real shadows for the boxes:** we drew every room twice, once empty and once with the sealed boxes. The difference between the two pictures is the shadow. So when a box is taken away, its shadow goes too.
+- **Right place, right size:** the 3D model tells the game the exact spot and distance of every place something can stand (`lib/rooms.json`). A thing on the back shelf is drawn smaller than the same thing near you. Small things go on the table and shelf, and big things stand on the floor.
+- **Still fast on phones:** the 3D work happened once, on our laptop. Players only download finished pictures, about 100 to 190 KB for each container. It still ran at 60 frames a second in our simulated phone test.
+- **Where it is:** `scripts/rooms3d/` makes the pictures, `components/ui/StorageRoom.tsx` shows them, `lib/goods.ts` says how big each thing is.
+- **What did not change:** prices, odds, rivals and the AI.
+- **In the viva:** "We didn't copy their art. We worked out why their room felt real (light, shadow, size and things touching the floor) and built our own rooms in 3D with the same rules."

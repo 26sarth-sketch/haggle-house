@@ -17,7 +17,7 @@ import { buzz } from "@/lib/haptics";
 import type { ShareData } from "./ui/ShareCard";
 import type { DailyMark, DailyOutcome } from "@/lib/progress";
 import { MovingDoor, doorKind } from "./ui/ContainerDoor";
-import StorageRoom, { Heap, MysteryBox, RoomLight } from "./ui/StorageRoom";
+import StorageRoom, { goodsSize, RoomLight, SealedBox, spotsFor, stageFor, Thing } from "./ui/StorageRoom";
 import { CountUp, RarityGlow } from "./ui/CrateReveal";
 import { HypeEdges } from "./ui/HypeMeter";
 import Screen, { useFinger, type Canvas } from "./ui/Screen";
@@ -684,18 +684,6 @@ function LeaderCrown({ c, at }: { c: Canvas; at: number | "player" }) {
   );
 }
 
-// Where things sit in the pile: across (% of the room), how far down (px) and how big (px).
-// Sealed boxes go further back, things in the open go at the front.
-const BACK_SPOTS = [[17, 224, 92], [83, 216, 98], [50, 220, 92], [34, 168, 78], [68, 170, 74], [10, 166, 78]];
-const FRONT_SPOTS: Record<number, number[][]> = {
-  1: [[50, 280, 136]],
-  2: [[28, 282, 124], [72, 282, 124]],
-  3: [[18, 283, 114], [50, 287, 118], [82, 283, 114]],
-  4: [[14, 287, 106], [39, 258, 98], [63, 287, 106], [87, 258, 98]],
-  5: [[15, 288, 104], [32, 240, 94], [50, 289, 108], [68, 240, 94], [85, 288, 104]],
-  6: [[14, 289, 98], [38, 289, 98], [62, 289, 98], [86, 289, 98], [26, 232, 88], [74, 232, 88]],
-};
-
 // THE ROOM: you stand in the doorway of a packed container and everything in it can be touched.
 function Scene({ c, box, slots, phase, door, onPull, inspected, knock, onTouch, flashes, flashMode, items, got, onTake, mine, canCut, cut, onCut, kick, plate, heat }: {
   c: Canvas; box: ContainerType; slots: Slot[]; phase: string; door: number; onPull: () => void; inspected: Record<number, boolean>; knock: { i: number; id: number } | null; onTouch: (i: number) => void;
@@ -707,18 +695,10 @@ function Scene({ c, box, slots, phase, door, onPull, inspected, knock, onTouch, 
   const open = !!items;
   const back = slots.map((_, i) => i).filter((i) => !slots[i].visible);
   const front = slots.map((_, i) => i).filter((i) => slots[i].visible);
-  const spots = FRONT_SPOTS[Math.min(6, Math.max(1, front.length))];
-  // In a wide room the sealed boxes peek out of the gaps between the goods, so you can always see the "?"
-  const xs = spots.map((q) => q[0]).sort((a, b) => a - b);
-  const gaps = [...xs.slice(1).map((x, k) => [(x + xs[k]) / 2, 180 - (k % 2) * 8, 94]), [5, 196, 88], [95, 196, 88], ...xs.map((x) => [x, 130, 80])];
-  const backSpots = c.tall ? BACK_SPOTS : gaps;
-  const spotOf = (i: number) => (slots[i].visible ? spots[front.indexOf(i) % spots.length] : backSpots[back.indexOf(i) % backSpots.length]);
-  const roomy = (i: number) => (c.tall ? 1 : slots[i].visible ? Math.min(1.25, Math.max(1, c.W / p / 560)) : Math.min(1.2, Math.max(1, c.W / p / 700))); // a wide room has space for bigger goods
-
-  // The floor line everything stands on, and how big the pile is
-  const floor = c.tall ? c.H - 226 - c.bottom : c.H - 106 - c.bottom;
-  const p = Math.min((floor - (c.tall ? 118 : 66)) / 290, c.W / (c.tall ? 362 : 600), 1.5);
-  const v = Math.max(1, Math.min(1.6, (floor - 150) / (232 * p))); // tall phones: spread the pile upwards too
+  // The front edge of the container's floor, and the exact spot of everything that stands in it
+  const floor = c.H - c.bottom - (c.tall ? 234 : 116), stage = stageFor(c, box.key, floor);
+  const spots = spotsFor(stage, front.map((i) => ({ i, emoji: slots[i].emoji! })), back);
+  const spotOf = (i: number) => { const q = spots[i]; return { x: stage.x + q.x * stage.z, y: stage.y + q.y * stage.z, k: q.k * stage.z, n: q.n }; };
 
   // Sweep: drag a finger across the pile and everything it passes comes out
   const sweep = useCallback((e: React.PointerEvent) => {
@@ -752,58 +732,52 @@ function Scene({ c, box, slots, phase, door, onPull, inspected, knock, onTouch, 
   return (
     <div className="absolute inset-0 overflow-hidden" onPointerMove={sweep}>
       {/* The camera creeps in as the bidding heats up */}
-      <div className="absolute inset-0 transition-transform duration-1000 ease-out" style={{ transform: `scale(${1 + heat * 0.0009})`, transformOrigin: `50% ${(floor / c.H) * 100}%` }}>
-        <StorageRoom type={box.key} />
-        <Heap type={box.key} width={c.W} height={290 * p * v} bottom={c.H - floor - 6} faded={open && Object.keys(got).length >= slots.length} />
-      </div>
-      <div className="absolute inset-x-0 bottom-0" style={{ height: c.H - floor + 90, background: "linear-gradient(0deg, rgba(10,5,2,0.9) 20%, transparent)" }} />
-      <RoomLight width={c.W} floor={floor} />
-      {kick > 0 && !open && <i key={kick} aria-hidden className="bid-flash" />}
+      <div className="absolute inset-0 transition-transform duration-1000 ease-out" style={{ transform: `scale(${1 + heat * 0.0006})`, transformOrigin: `50% ${(floor / c.H) * 100}%` }}>
+        <StorageRoom stage={stage} />
+        <RoomLight stage={stage} />
+        <div className="absolute inset-x-0 bottom-0" style={{ height: c.H - floor + 6, background: "linear-gradient(0deg, rgba(10,5,2,0.92) 30%, transparent)" }} />
+        {kick > 0 && !open && <i key={kick} aria-hidden className="bid-flash" />}
 
-      <div className="absolute left-0 origin-bottom-left" style={{ bottom: c.H - floor, width: c.W / p, height: 290 * v, transform: `scale(${p})` }} aria-hidden={door >= 100}>
-        {/* In a wide room the sealed boxes stand on stacks of old cartons */}
-        {!c.tall && back.map((i) => {
-          const [x, y, small] = spotOf(i), w = small * roomy(i) * 1.06;
-          return <i key={`stack${i}`} aria-hidden className="carton-stack" style={{ left: `${x}%`, bottom: 0, width: w, marginLeft: -w / 2, height: (290 - y) * v + 8, backgroundSize: `100% ${w * 0.54}px` }} />;
-        })}
-        {[...back, ...front].map((i) => {
-          const s = slots[i], [x, y, small] = spotOf(i), size = small * roomy(i), item = items?.[i];
-          const bottom = (290 - y) * v, at: CSSProperties = { left: `${x}%`, bottom, width: size, marginLeft: -size / 2, zIndex: y };
-          if (item && got[i] !== undefined) {
-            const r = rarityFor(item.trueValue);
+        <div className="absolute inset-0" aria-hidden={door >= 100}>
+          {[...back, ...front].map((i) => {
+            const s = slots[i], spot = spotOf(i), item = items?.[i], hit = s.visible ? null : stage.room.shut[spot.n].hit.map((q) => q * stage.z);
+            const g = s.visible ? goodsSize(s.emoji!, spot.k) : { w: hit![2], h: hit![3] };
+            if (item && got[i] !== undefined) {
+              const r = rarityFor(item.trueValue), x = (spot.x / c.W) * 100, size = Math.max(84, g.w);
+              return (
+                <div key={i} className="absolute pointer-events-none flex items-end justify-center" style={{ left: spot.x - size / 2, top: spot.y - size, width: size, height: size, zIndex: 900 + got[i] }}>
+                  {!s.visible && <Splinters />}
+                  {item.junk ? <Burst icon="dust" n={6} spread={66} drop={-30} size={40} /> : <Burst n={r === "common" ? 7 : r === "rare" ? 12 : 18} spread={r === "common" ? 90 : 130} drop={200} size={r === "common" ? 20 : 26} />}
+                  <motion.div className="relative isolate" initial={{ scale: 0.5, y: 0 }} animate={item.junk ? { scale: [0.5, 1.1, 1, 0.7], y: [0, -26, -10, 60], rotate: [0, -8, 8, 60], opacity: [1, 1, 1, 0] } : { scale: [0.5, 1.5, 1.4, 0.3], y: [0, -54, -50, 190], opacity: [1, 1, 1, 0] }} transition={{ duration: item.junk ? 1 : 1.35, times: [0, 0.16, 0.72, 1] }}>
+                    {!item.junk && <RarityGlow rarity={r} />}
+                    <Thing emoji={item.emoji} perMetre={Math.max(spot.k, 130)} shadow={false} className="goods" />
+                  </motion.div>
+                  <span className={`loot-pop ${item.junk ? "loot-junk" : ""} ${x < 32 ? "loot-l" : x > 68 ? "loot-r" : ""}`} style={x < 32 ? { left: Math.max(0, 18 - spot.x + size / 2) } : x > 68 ? { right: Math.max(0, 18 - (c.W - spot.x) + size / 2) } : undefined}>{item.junk ? "junk" : <><small>{item.name}</small>{fmt(item.trueValue)}</>}</span>
+                </div>
+              );
+            }
+            const lit = !!flashes[i], seen = !!inspected[i], tag = !open && s.visible && seen;
+            const at: CSSProperties = hit ? { left: stage.x + hit[0], top: stage.y + hit[1], width: hit[2], height: hit[3] } : { left: spot.x - g.w / 2, top: spot.y - g.h, width: g.w, height: g.h };
             return (
-              <div key={i} className="absolute pointer-events-none flex items-end justify-center" style={{ ...at, zIndex: 400 + got[i], height: size }}>
-                {!s.visible && <Splinters />}
-                {item.junk ? <Burst icon="dust" n={6} spread={66} drop={-30} size={40} /> : <Burst n={r === "common" ? 7 : r === "rare" ? 12 : 18} spread={r === "common" ? 90 : 130} drop={200} size={r === "common" ? 20 : 26} />}
-                <motion.div className="relative isolate" initial={{ scale: 0.5, y: 0 }} animate={item.junk ? { scale: [0.5, 1.1, 1, 0.7], y: [0, -26, -10, 60], rotate: [0, -8, 8, 60], opacity: [1, 1, 1, 0] } : { scale: [0.5, 1.55, 1.4, 0.3], y: [0, -54, -50, 190], opacity: [1, 1, 1, 0] }} transition={{ duration: item.junk ? 1 : 1.35, times: [0, 0.16, 0.72, 1] }}>
-                  {!item.junk && <RarityGlow rarity={r} />}
-                  <ItemArt emoji={item.emoji} style={{ width: size, height: size * 0.95, fontSize: size * 0.6 }} />
-                </motion.div>
-                <span className={`loot-pop ${item.junk ? "loot-junk" : ""} ${x < 32 ? "loot-l" : x > 68 ? "loot-r" : ""}`} style={x < 32 ? { left: Math.max(0, 18 - ((x / 100) * c.W) / p + size / 2) } : x > 68 ? { right: Math.max(0, 18 - ((1 - x / 100) * c.W) / p + size / 2) } : undefined}>{item.junk ? "junk" : <><small>{item.name}</small>{fmt(item.trueValue)}</>}</span>
-              </div>
+              <button key={i} type="button" data-take={open && mine ? i : undefined} onClick={() => (open ? mine && onTake(i) : onTouch(i))}
+                aria-label={open ? `Open ${s.visible ? s.name : `box ${i + 1}`}` : s.visible ? `Check the ${s.name}` : `Sealed box ${i + 1}`}
+                className={`thing absolute ${flashMode && !s.visible && !lit ? "thing-lit" : ""} ${open && mine ? "thing-ready" : ""}`} style={{ ...at, zIndex: Math.round(spot.y), animationDelay: `${(i % 5) * 0.17}s` }}>
+                <i aria-hidden className="absolute -inset-2" />
+                {s.visible
+                  ? <Thing key={knock?.i === i ? knock.id : "still"} emoji={s.emoji!} perMetre={spot.k} className={`goods ${knock?.i === i ? "animate-knock" : tag ? "animate-boing" : ""}`} />
+                  : <span key={knock?.i === i ? knock.id : "still"} className={`absolute inset-0 origin-bottom ${knock?.i === i ? "animate-knock" : !open && !lit ? "animate-rattle" : ""}`} style={{ animationDelay: knock?.i === i ? undefined : `${(i % 6) * 0.8}s` }}><SealedBox stage={stage} n={spot.n} lit={lit} /></span>}
+                {!open && s.visible && !seen && phase === "inspect" && <i aria-hidden className="glint" style={{ animationDelay: `${(i % 5) * 0.35}s` }} />}
+                {!open && lit && <span aria-hidden className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 font-display text-[30px] drop-shadow-[0_2px_3px_#000] text-white">💡</span>}
+                {handAt === i && <Hand style={{ left: "50%", top: "45%" }} />}
+              </button>
             );
-          }
-          const lit = !!flashes[i], seen = !!inspected[i];
-          const tag = !open && s.visible && seen;
-          return (
-            <button key={i} type="button" data-take={open && mine ? i : undefined} onClick={() => (open ? mine && onTake(i) : onTouch(i))}
-              aria-label={open ? `Open ${s.visible ? s.name : `box ${i + 1}`}` : s.visible ? `Check the ${s.name}` : `Sealed box ${i + 1}`}
-              className={`thing absolute flex items-end justify-center ${flashMode && !s.visible && !lit ? "thing-lit" : ""} ${open && mine ? "thing-ready" : ""}`} style={{ ...at, animationDelay: `${(i % 5) * 0.17}s` }}>
-              <span aria-hidden className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-[92%] h-3 rounded-[50%] bg-black/55 blur-[3px] -z-10" />
-              <span key={knock?.i === i ? knock.id : "still"} className={`goods block ${knock?.i === i ? "animate-knock" : !s.visible && !open && !lit ? "animate-rattle" : ""} ${tag ? "animate-boing" : ""}`} style={{ animationDelay: knock?.i === i || tag ? undefined : `${(i % 6) * 0.8}s` }}>
-                {s.visible ? <ItemArt emoji={s.emoji!} style={{ width: size, height: size * 0.95, fontSize: size * 0.6 }} /> : <MysteryBox kind={i} lit={lit} size={size} />}
-              </span>
-              {!open && s.visible && !seen && phase === "inspect" && <i aria-hidden className="glint" style={{ animationDelay: `${(i % 5) * 0.35}s` }} />}
-              {!open && !s.visible && <span aria-hidden className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 font-display text-[30px] drop-shadow-[0_2px_3px_#000] ${lit ? "text-white" : "text-amber-200"}`}>{lit ? "💡" : "?"}</span>}
-              {handAt === i && <Hand style={{ left: "50%", top: "45%" }} />}
-            </button>
-          );
-        })}
-        {/* Price tags hang in front of everything, so none is ever hidden */}
-        {!open && front.filter((i) => inspected[i]).map((i) => {
-          const s = slots[i], [x, y, small] = spotOf(i), size = small * roomy(i);
-          return <span key={`tag${i}`} className="absolute pointer-events-none" style={{ left: `${x}%`, bottom: (290 - y) * v, width: size, marginLeft: -size / 2, height: 24, zIndex: 350 }}><span className="loot-tag loot-tag-on !top-auto !bottom-0 !text-[15px] !leading-[21px]">{s.high! <= 50 ? `~${fmt(s.low!)}` : `${fmt(s.low!)}–${fmt(s.high!)}`}</span></span>;
-        })}
+          })}
+          {/* Price tags hang in front of everything, so none is ever hidden */}
+          {!open && front.filter((i) => inspected[i]).map((i) => {
+            const s = slots[i], spot = spotOf(i);
+            return <span key={`tag${i}`} className="absolute pointer-events-none" style={{ left: Math.min(c.W - 46, Math.max(46, spot.x)) - 40, width: 80, top: spot.y - (spot.n > 3 ? 36 : 16), height: 24, zIndex: 880 }}><span className="loot-tag loot-tag-on !top-auto !bottom-0 !text-[15px] !leading-[21px]">{s.high! <= 50 ? `~${fmt(s.low!)}` : `${fmt(s.low!)}–${fmt(s.high!)}`}</span></span>;
+          })}
+        </div>
       </div>
 
       {/* The door. After you win, cut the lock. */}
@@ -823,9 +797,6 @@ function Scene({ c, box, slots, phase, door, onPull, inspected, knock, onTouch, 
        </MovingDoor>
        </div>
       </div>
-      {/* The doorway you're standing in */}
-      <div aria-hidden className="absolute inset-y-0 left-0 w-2 z-[76]" style={{ background: `linear-gradient(90deg,${box.frame[0]},${box.frame[1]})` }} />
-      <div aria-hidden className="absolute inset-y-0 right-0 w-2 z-[76]" style={{ background: `linear-gradient(270deg,${box.frame[0]},${box.frame[1]})` }} />
     </div>
   );
 }

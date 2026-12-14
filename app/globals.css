@@ -236,12 +236,10 @@ p.bubble { font-family: "HH Icons", var(--font-sign); font-weight: 400; }
 /* Things you can touch */
 .thing { transition: transform 0.14s cubic-bezier(0.3,1.6,0.5,1); cursor: pointer; } .thing:active { transform: scale(1.14); }
 /* The lamp-lit room: clutter in shadow, goods glowing, dust in the beam */
-.heap-shade { filter: brightness(0.86); }
-.room-shade { position: absolute; inset: 0; background: radial-gradient(ellipse 78% 80% at 50% 56%, transparent 45%, rgba(10,5,2,0.5) 100%); }
-.goods { filter: drop-shadow(0 0 1.5px rgba(255,241,207,0.95)) drop-shadow(0 5px 6px rgba(0,0,0,0.55)); }
-.room-cone { position: absolute; top: 0; mix-blend-mode: overlay; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); background: radial-gradient(circle at 50% 4%, rgba(255,236,190,0.9), transparent 34%), conic-gradient(from 140deg at 50% 2%, transparent, rgba(255,222,150,0.62) 26deg 54deg, transparent 80deg); }
-.carton-stack { position: absolute; z-index: 60; pointer-events: none; background: url(/scenes/sealed-cardbox.webp) bottom / 100% auto repeat-y; filter: brightness(0.6) drop-shadow(0 4px 5px rgba(0,0,0,0.6)); }
-.room-pool { position: absolute; border-radius: 50%; mix-blend-mode: overlay; background: radial-gradient(ellipse at center, rgba(255,226,160,0.75), rgba(255,214,140,0.25) 46%, transparent 70%); }
+.goods { filter: drop-shadow(0 1px 1px rgba(40,20,5,0.35)); }
+.floor-shadow, .touch-shadow { position: absolute; border-radius: 50%; pointer-events: none; background: radial-gradient(ellipse at 42% 50%, rgba(28,14,4,0.62), rgba(28,14,4,0.28) 46%, transparent 72%); }
+.touch-shadow { background: radial-gradient(ellipse at center, rgba(16,8,2,0.85), rgba(16,8,2,0.4) 50%, transparent 72%); }
+.room-glow { position: absolute; border-radius: 50%; mix-blend-mode: soft-light; background: radial-gradient(circle, rgba(255,232,180,0.75), transparent 66%); }
 .mote { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: rgba(255,238,196,0.9); box-shadow: 0 0 6px rgba(255,226,160,0.9); opacity: 0; animation: mote 9s ease-in-out infinite; }
 @keyframes mote { 0% { translate: 0 0; opacity: 0; } 15% { opacity: 0.9; } 50% { translate: 14px -34px; opacity: 0.45; } 85% { opacity: 0.8; } 100% { translate: -8px -70px; opacity: 0; } }
 .animate-rattle { animation: rattle 5.4s ease-in-out infinite; }

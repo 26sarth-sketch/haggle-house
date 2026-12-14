@@ -14,7 +14,7 @@ import ContainerDoor from "./ui/ContainerDoor";
 import Crowd, { type Act } from "./ui/Crowd";
 import Screen, { useFinger, type Canvas } from "./ui/Screen";
 import { Burst, Hand, Round } from "./ui/Fx";
-import StorageRoom, { Heap, RoomLight } from "./ui/StorageRoom";
+import StorageRoom, { goodsSize, RoomLight, stageFor, Thing } from "./ui/StorageRoom";
 import { sfx } from "@/lib/sound";
 import { buzz } from "@/lib/haptics";
 
@@ -88,17 +88,14 @@ function YardPicture({ c, step, open, price, act, mine, say, pull, bid, skip, n,
   const [lift, setLift] = useState(0);
   const [seen, setSeen] = useState(false);
   const finger = useFinger(c.s, { move: (_, dy) => { if (!open) setLift(Math.max(0, Math.min(80, (-dy / c.H) * 150))); }, end: (_, dy, quick) => { setLift(0); if (quick || dy < -40) pull(); }, cancel: () => setLift(0) });
-  const floor = c.tall ? c.H - 240 - c.bottom : c.H - 110 - c.bottom, size = c.tall ? 190 : 170, bidding = step === "bid" || step === "leave";
+  const floor = c.tall ? c.H - 240 - c.bottom : c.H - 116 - c.bottom, stage = stageFor(c, "garage", floor), watch = goodsSize("⌚", 260), bidding = step === "bid" || step === "leave";
   return (
     <>
-      <div className="absolute inset-0 overflow-hidden"><StorageRoom type="garage" />
-        <Heap type="garage" width={c.W} height={Math.min(430, floor - (c.tall ? 110 : 60))} bottom={c.H - floor - 6} />
-        <div className="absolute inset-x-0 bottom-0" style={{ height: c.H - floor + 90, background: "linear-gradient(0deg, rgba(10,5,2,0.92) 20%, transparent)" }} />
-        <RoomLight width={c.W} floor={floor} />
+      <div className="absolute inset-0 overflow-hidden"><StorageRoom stage={stage} /><RoomLight stage={stage} />
+        <div className="absolute inset-x-0 bottom-0" style={{ height: c.H - floor + 6, background: "linear-gradient(0deg, rgba(10,5,2,0.92) 30%, transparent)" }} />
       </div>
-      <button type="button" aria-label="Check the watch" onClick={() => { setSeen(true); onLook(); }} className="thing absolute z-10" style={{ left: c.W / 2 - size / 2, top: floor - size, width: size, height: size }}>
-        <span aria-hidden className="absolute -bottom-1 left-[10%] right-[10%] h-5 rounded-[50%] bg-black/60 blur-[5px]" />
-        <span className={`goods relative block ${seen ? "animate-boing" : ""}`}><ItemArt emoji="⌚" style={{ width: size, height: size, fontSize: 120 }} /></span>
+      <button type="button" aria-label="Check the watch" onClick={() => { setSeen(true); onLook(); }} className="thing absolute z-10" style={{ left: c.W / 2 - watch.w / 2, top: floor - 14 - watch.h, width: watch.w, height: watch.h }}>
+        <Thing emoji="⌚" perMetre={260} className={`goods ${seen ? "animate-boing" : ""}`} />
         {seen && <span className="loot-tag loot-tag-on !top-auto !-bottom-2 !text-[22px] !leading-[30px]">400–600</span>}
         {step === "look" && !seen && <Hand style={{ left: "55%", top: "50%" }} className="!text-[70px]" />}
       </button>
