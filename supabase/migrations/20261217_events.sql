@@ -36,3 +36,7 @@ select to_char(created_at at time zone 'Asia/Kolkata', 'DD Mon YYYY, HH24:MI') a
 from public.events where kind in ('day_end', 'session_end') order by created_at desc;
 
 revoke all on public.m3_players, public.m3_feedback, public.m3_progress from anon, authenticated;
+
+grant usage on schema public to service_role;
+grant insert, select on public.events to service_role;
+grant select on public.m3_players, public.m3_feedback, public.m3_progress to service_role;
