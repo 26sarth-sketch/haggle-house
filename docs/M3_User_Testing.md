@@ -20,6 +20,13 @@ Each record below has no email, phone number or location. The only personal deta
 | Someone finishes a game | Win or lose, score, all the stats above | Shows who reached the end |
 | Someone sends feedback | Stars (1 to 5), "Most fun part?", "Anything confusing or broken?", where they were in the game | The feedback itself |
 
+The records are kept in the **haggle-house** Supabase database. To see them, open supabase.com → **haggle-house** → **Table Editor** and pick one of these ready-made tables:
+- **m3_players**: who started playing, when (India time), on which device
+- **m3_progress**: how far each person got, and who won
+- **m3_feedback**: stars and answers
+
+Screenshot these for your submission. (The **events** table underneath holds everything, including each AI decision.)
+
 Players can give feedback in three places:
 - the **💬 Rate us** button on the home screen, at any time
 - a short pop-up on the evening screen after **day 1**, shown once
