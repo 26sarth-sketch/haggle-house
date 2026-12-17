@@ -13,7 +13,7 @@ import Counter from "./Counter";
 import { Shutter, Taps } from "./ui/Fx";
 import Home from "./Home";
 import Morning, { Evening } from "./Morning";
-import GameOver, { Board, type XpGain } from "./GameOver";
+import GameOver, { Board, Rate, type XpGain } from "./GameOver";
 import Verdict, { type Reveal } from "./Verdict";
 import { DEFAULT_LOOK, LookContext, StylePicker, loadLook, saveLook, styleOf, type Look } from "./Cosmetics";
 import { addRun, dailyNumber, loadBoard, loadDaily, saveDaily, type DailyOutcome, type DailySave, type Run } from "@/lib/progress";
@@ -134,7 +134,23 @@ export default function Game() {
   const [dailyXp, setDailyXp] = useState(0);
   const [share, setShare] = useState<ShareData | null>(null);
   const [peek, setPeek] = useState<"bag" | "brain" | "plan" | null>(null); // a quick look at your shelf or at what the AI did
-  const [menu, setMenu] = useState<"board" | "styles" | "album" | null>(null);
+  const [menu, setMenu] = useState<"board" | "styles" | "album" | "rate" | null>(null);
+  // Feedback from players (Milestone 3): what they said, shown back to them as a thank-you card
+  const [stars, setStars] = useState(0);
+  const [thanks, setThanks] = useState<{ rating: number; fun: string; issue: string; at: Date } | null>(null);
+  const askedAfterDay1 = useRef(false);
+  const screenNow = useRef<Screen>("welcome");
+  useEffect(() => { screenNow.current = screen; }, [screen]);
+  const where = () => (screen === "welcome" ? "home" : screen === "dayEnd" ? `after day ${day}` : screen);
+  async function sendFeedback(f: { rating: number; fun: string; issue: string }, extra: Record<string, unknown> = {}) {
+    await post("/api/log", { kind: "feedback", player: player || "Guest", sessionId: sessionId || "none", data: { ...f, where: where(), day, ...extra } });
+    setThanks({ ...f, at: new Date() });
+  }
+  // Who started playing, on what kind of screen. No personal details: just the name they typed.
+  function logStart(mode: "game" | "daily", name: string, sid: string) {
+    const w = window.innerWidth, h = window.innerHeight, device = Math.min(w, h) < 600 ? "phone" : Math.min(w, h) < 900 ? "tablet" : "computer";
+    post("/api/log", { kind: "session_start", player: name, sessionId: sid, data: { mode, device, screen: `${w}x${h}`, returning: xp > 0, level: levelFor(xp).level } }).catch(() => {});
+  }
   const [album, setAlbum] = useState<string[]>([]);
   const [missions, setMissionsState] = useState<Mission[]>([]);
   const missionsNow = useRef<Mission[]>([]); // always the newest, even inside delayed calls
@@ -258,6 +274,7 @@ export default function Game() {
     if (daily.last?.num === dailyNumber()) { setDailyXp(0); setScreen("dailyResult"); return; }
     setSessionId(crypto.randomUUID());
     setPowers(DAILY_POWERS); // the same tools for everyone
+    const sid = crypto.randomUUID(); setSessionId(sid); logStart("daily", player.trim() || "Guest", sid);
     setScreen("daily");
   }
   // Saved the moment the hammer falls, so a refresh can't buy a second try.
@@ -276,6 +293,7 @@ export default function Game() {
     setPlayer(name);
     const sid = crypto.randomUUID();
     setSessionId(sid);
+    logStart("game", name, sid);
     const s = Math.random().toString(36).slice(2);
     setSeed(s);
     const perks = albumPerks(loadAlbum()); // finished sets help in every run
@@ -554,7 +572,9 @@ export default function Game() {
       finishGame(finalCash > startCash, finalCash);
       return;
     }
+    post("/api/log", { kind: "day_end", player, sessionId, data: { day, cash: cashRef(), strikes, ...stats } }).catch(() => {});
     setScreen("dayEnd");
+    if (day === 1 && !askedAfterDay1.current) { askedAfterDay1.current = true; setTimeout(() => { if (screenNow.current === "dayEnd") { setStars(0); setMenu("rate"); } }, 2600); } // a quick check-in, in case they stop early
   }
 
   function finishGame(didWin: boolean, finalCash: number) {
@@ -653,7 +673,7 @@ export default function Game() {
 
         {screen === "gameOver" && (
           <GameOver won={won} busted={strikes >= MAX_STRIKES} score={finalScore} best={best} stats={stats} xpGain={xpGain} player={player} day={day} board={board} onShare={setShare} onReplay={startGame} onHome={() => { sfx.tap(); setScreen("welcome"); }}
-            onFeedback={(f) => post("/api/log", { kind: "feedback", player, sessionId, data: { ...f, won, score: finalScore } })} />
+            onFeedback={(f) => sendFeedback(f, { won, score: finalScore })} />
         )}
 
         {reveal && <Verdict reveal={reveal} onClose={() => setReveal(null)} />}
@@ -668,6 +688,20 @@ export default function Game() {
         )}
 
         {menu === "styles" && <Overlay><Panel title="My style"><StylePicker xp={xp} look={look} onPick={(slot, id) => setLook((old) => { const l = { ...old, [slot]: id }; saveLook(l); return l; })} /></Panel><button className="btn-go mt-3" onClick={() => { sfx.tap(); setMenu(null); }}>Done</button></Overlay>}
+        {menu === "rate" && <Rate rating={stars} setRating={setStars} onClose={() => setMenu(null)} onSend={async (fun, issue) => { await sendFeedback({ rating: stars, fun, issue }); setMenu(null); }} />}
+        {thanks && (
+          <Overlay>
+            <Panel title={`Thank you, ${player || "friend"}!`}>
+              <div className="flex flex-col items-center gap-2 text-center">
+                <p className="text-[34px] leading-none" aria-label={`${thanks.rating} stars`}>{thanks.rating ? "⭐".repeat(thanks.rating) : "No stars given"}</p>
+                {thanks.fun && <p className="text-amber-50"><b className="text-amber-300">Most fun:</b> {thanks.fun}</p>}
+                {thanks.issue && <p className="text-amber-50"><b className="text-amber-300">Confusing or broken:</b> {thanks.issue}</p>}
+                <p className="text-sm text-stone-300 mt-1">{thanks.at.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })} · Haggle House tester</p>
+              </div>
+            </Panel>
+            <button className="btn-go mt-3" onClick={() => { sfx.tap(); setThanks(null); }}>Back to the game</button>
+          </Overlay>
+        )}
         {menu === "board" && <Overlay><Panel title="Top runs"><Board board={board} /></Panel><button className="btn-go mt-3" onClick={() => { sfx.tap(); setMenu(null); }}>Close</button></Overlay>}
         {menu === "album" && <Overlay><Panel title="My collection"><Album album={album} /></Panel><button className="btn-go mt-3" onClick={() => { sfx.tap(); setMenu(null); }}>Done</button></Overlay>}
         {notice && (

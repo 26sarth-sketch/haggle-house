@@ -25,14 +25,14 @@ const useBrowser = () => useSyncExternalStore(() => () => {}, () => true, () => 
 
 export default function Home({ xp, player, setPlayer, best, daily, found, error, muted, onMute, music, onMusic, speed, onSpeed, onStart, onDaily, onTutorial, onMenu }: {
   xp: number; player: string; setPlayer: (s: string) => void; best: number; daily: DailySave; found: number; error: string; muted: boolean; onMute: () => void; music: boolean; onMusic: () => void; speed: Speed; onSpeed: (s: Speed) => void;
-  onStart: () => void; onDaily: () => void; onTutorial: () => void; onMenu: (m: "board" | "styles" | "album") => void;
+  onStart: () => void; onDaily: () => void; onTutorial: () => void; onMenu: (m: "board" | "styles" | "album" | "rate") => void;
 }) {
   const ready = useBrowser();
   const [open, setOpen] = useState<"level" | "settings" | null>(null);
   const [poke, setPoke] = useState<{ i: number; n: number } | null>(null);
   if (!ready) return <h1 className="logo text-center mt-14 !text-[82px]">Haggle<br />House</h1>;
   const level = levelFor(xp);
-  const tiles = [["💎", `${found}/${ALBUM_SIZE}`, "My collection", () => onMenu("album")], ["🎓", "Learn", "How to play", onTutorial], ["🏆", best > 0 ? fmt(best) : "Top runs", "Top runs", () => onMenu("board")], ["🎨", "Style", "My style", () => onMenu("styles")]] as const;
+  const tiles = [["💎", `${found}/${ALBUM_SIZE}`, "My collection", () => onMenu("album")], ["🎓", "Learn", "How to play", onTutorial], ["🏆", best > 0 ? fmt(best) : "Top runs", "Top runs", () => onMenu("board")], ["🎨", "Style", "My style", () => onMenu("styles")], ["💬", "Rate us", "Give feedback", () => onMenu("rate")]] as const;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -78,7 +78,7 @@ export default function Home({ xp, player, setPlayer, best, daily, found, error,
                   <Chest daily={daily} onOpen={onDaily} />
                 </div>
                 <div className="flex justify-around" style={{ padding: c.tall ? "12px 12px 0" : "24px 0 0" }}>
-                  {tiles.map(([icon, word, label, go]) => <span key={label} className="relative flex flex-col items-center w-[84px]"><Round icon={icon} label={label} tone="cream" size={56} onClick={() => { sfx.tap(); go(); }} /><span aria-hidden className="badge-word !text-[16px] mt-2">{word}</span></span>)}
+                  {tiles.map(([icon, word, label, go]) => <span key={label} className="relative flex flex-col items-center w-[74px]"><Round icon={icon} label={label} tone="cream" size={56} onClick={() => { sfx.tap(); go(); }} /><span aria-hidden className="badge-word !text-[16px] mt-2">{word}</span></span>)}
                 </div>
               </div>
               <Small c={c} />

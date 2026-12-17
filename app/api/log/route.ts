@@ -1,9 +1,9 @@
-// POST /api/log: the phone reports end-of-game results and feedback-form answers.
+// POST /api/log: the phone reports who started playing, how far they got, results and feedback answers.
 import { logEvent } from "@/lib/server/log";
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
-  const kind = body.kind === "feedback" ? "feedback" : body.kind === "session_end" ? "session_end" : null;
+  const kind = (["feedback", "session_start", "day_end", "session_end"] as const).find((k) => k === body.kind) ?? null;
   if (!kind) return Response.json({ error: "Unknown log kind" }, { status: 400 });
   // Keep only small, simple fields.
   const data = JSON.parse(JSON.stringify(body.data ?? {}).slice(0, 4000) || "{}");

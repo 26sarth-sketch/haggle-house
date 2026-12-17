@@ -412,3 +412,21 @@ We put our auction next to the Bid Wars screenshots again and asked what makes t
 - **Where it is:** `scripts/rooms3d/` makes the pictures, `components/ui/StorageRoom.tsx` shows them, `lib/goods.ts` says how big each thing is.
 - **What did not change:** prices, odds, rivals and the AI.
 - **In the viva:** "We didn't copy their art. We worked out why their room felt real (light, shadow, size and things touching the floor) and built our own rooms in 3D with the same rules."
+
+---
+
+## Milestone 3: collecting proof from real players (17 Dec 2026)
+
+**What we added.** The game now reports four moments to our server: someone **starts playing**, someone **finishes a day**, someone **finishes the game**, and someone **sends feedback**. Feedback can be given at any time from the **💬 Rate us** button on the home screen, from a short pop-up after day 1 (shown once), or from the game over screen. After sending, a **thank-you card** shows the player's own answers, which they can screenshot as proof.
+
+**Where it goes.** The phone sends a small message to our route `/api/log`. That route only accepts these four kinds of message and cuts every message to a small size, so nobody can fill our logs with junk. `lib/server/log.ts` prints each record to the Vercel logs and, if a database is connected (Supabase), also saves it as a row in an `events` table.
+
+**Why a database matters.** Vercel's free plan keeps logs for only **1 hour**. A database keeps them for good, so we can count our players and show their feedback in the viva.
+
+**Privacy.** We collect no email, phone number or location: just the name the player types (a nickname is fine), the kind of device and screen size, and game stats. This is the idea of **data minimisation**: collect only what you need to answer your question.
+
+**Explain it to me.** It's like a shop's footfall counter plus a comment box. The counter tells you how many people came in and how far into the shop they walked. The comment box tells you why they left.
+
+**Viva line:** "To test with real players we log four events (start, day end, game end and feedback) through one small server route that accepts only those four types. We store no personal data beyond a nickname. Testers screenshot the thank-you card as proof, and the rows are kept in a database because Vercel's free plan deletes logs after an hour."
+
+The full testing kit (message to send, screen-recording steps, results table) is in `docs/M3_User_Testing.md`.

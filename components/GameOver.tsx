@@ -77,7 +77,7 @@ export default function GameOver({ won, busted, score, best, stats, xpGain, play
 }
 
 // Your stars, plus two optional questions. This is the feedback we read to improve the game.
-function Rate({ rating, setRating, onSend, onClose }: { rating: number; setRating: (n: number) => void; onSend: (fun: string, issue: string) => Promise<void>; onClose: () => void }) {
+export function Rate({ rating, setRating, onSend, onClose }: { rating: number; setRating: (n: number) => void; onSend: (fun: string, issue: string) => Promise<void>; onClose: () => void }) {
   const [fun, setFun] = useState("");
   const [issue, setIssue] = useState("");
   const [err, setErr] = useState("");
@@ -85,6 +85,7 @@ function Rate({ rating, setRating, onSend, onClose }: { rating: number; setRatin
   return (
     <Overlay>
       <div className="ticket p-4 flex flex-col gap-2.5">
+        <p className="font-display text-[22px] text-stone-900 text-center leading-tight">How&apos;s Haggle House so far?</p>
         <div className="flex justify-center gap-1">{[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-label={`${n} stars`} onClick={() => { sfx.pop(); setRating(n); }} className={`text-[40px] leading-none ${n <= rating ? "" : "opacity-30 grayscale"}`}>⭐</button>)}</div>
         <textarea className={box} rows={2} maxLength={500} placeholder="Most fun part?" aria-label="Most fun part?" value={fun} onChange={(e) => setFun(e.target.value)} />
         <textarea className={box} rows={2} maxLength={500} placeholder="Anything confusing or broken?" aria-label="Anything confusing or broken?" value={issue} onChange={(e) => setIssue(e.target.value)} />
