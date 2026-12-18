@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ItemArt, itemFile } from "./Art";
 import { POWER_INFO, START_POWERS, randomPower, type PowerKey, type Powers, type Prize } from "./Powers";
-import Auction, { type LotResult } from "./Auction";
+import Auction, { preloadFirstLot, type LotResult } from "./Auction";
 import Tutorial from "./Tutorial";
 import DailyResult, { dailyShare } from "./DailyResult";
 import ShareCard, { type ShareData } from "./ui/ShareCard";
@@ -44,6 +44,7 @@ interface PublicCustomer {
 }
 interface TraceStep { tool: string; note: string }
 interface PlanInfo { day: number; news: string; reasoning: string; source: "gemini" | "fallback"; patience: number; trace: TraceStep[]; error: string | null }
+type DayResp = { plan: PlanInfo; customers: PublicCustomer[] };
 interface ShelfItem { token: string; name: string; emoji: string; category: string; paid: number; isFake: boolean; trueValue: number; restored?: boolean }
 interface ChatLine { who: "player" | "customer"; text: string }
 interface AIInfo { reasoning: string; trace: TraceStep[]; source: "gemini" | "fallback"; model?: string; ms?: number; corrected?: string | null; error?: string | null; hidden?: boolean }
@@ -159,6 +160,7 @@ export default function Game() {
   const notices = useRef<{ title: string; text: string; art?: string }[]>([]);
   const noticeOn = useRef(false);
   const afterTutorial = useRef<"play" | "home">("home");
+  const nextPlan = useRef<{ key: string; p: Promise<DayResp> } | null>(null); // tomorrow, planned early
   const afterName = useRef<"play" | "daily" | "rate">("play"); // where to go once a name has been typed
   function setSpeed(s: Speed) { saveSpeed(s); setSpeedState(s); }
 
@@ -328,15 +330,20 @@ export default function Game() {
     await loadDay(1, s, sid, name, { cash: begin, profit: 0, strikes: 0, fakesBought: 0, fakesSpotted: 0, deals: 0 });
   }
 
+  // The AI planner takes 3-4 seconds, so tomorrow is planned while the player looks at tonight's results.
+  function fetchDay(d: number, s: string, sid: string, name: string, perf: Record<string, number>) {
+    const p = post<DayResp>("/api/day", { day: d, seed: s, sessionId: sid, player: name, perf, history: historyRef.current });
+    p.catch(() => {});
+    return p;
+  }
+
   async function loadDay(d: number, s = seed, sid = sessionId, name = player, perf?: Record<string, number>) {
     setScreen("loading");
     setErrorMsg("");
     try {
-      const res = await post<{ plan: PlanInfo; customers: PublicCustomer[] }>("/api/day", {
-        day: d, seed: s, sessionId: sid, player: name,
-        perf: perf ?? { cash, profit, strikes, ...stats },
-        history: historyRef.current,
-      });
+      const early = nextPlan.current?.key === `${sid}|${s}|${d}` ? nextPlan.current.p : null;
+      nextPlan.current = null;
+      const res = await (early ?? fetchDay(d, s, sid, name, perf ?? { cash, profit, strikes, ...stats }));
       setPlan(res.plan);
       setCustomers(res.customers);
       setIdx(-1);
@@ -344,6 +351,7 @@ export default function Game() {
       setSpun(false);
       setMissions(missionsFor(s, d));
       setScreen("dayIntro");
+      preloadFirstLot({ day: d, seed: s, history: historyRef.current, player: name, sessionId: sid }); // ready by the time they press Go
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : "Could not load the day");
       setScreen("welcome");
@@ -593,6 +601,7 @@ export default function Game() {
       return;
     }
     post("/api/log", { kind: "day_end", player, sessionId, data: { day, cash: cashRef(), strikes, ...stats } }).catch(() => {});
+    nextPlan.current = { key: `${sessionId}|${seed}|${day + 1}`, p: fetchDay(day + 1, seed, sessionId, player, { cash: cashRef(), profit: cashRef() - startCash, strikes, ...stats }) };
     setScreen("dayEnd");
     if (day === 1 && !askedAfterDay1.current) { askedAfterDay1.current = true; setTimeout(() => { if (screenNow.current === "dayEnd") { setStars(0); setMenu("rate"); } }, 2600); } // a quick check-in, in case they stop early
   }

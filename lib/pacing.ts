@@ -25,32 +25,33 @@ export function saveSpeed(s: Speed) {
 
 // All timings at Normal speed, in milliseconds. The speed setting scales them.
 export const TIMING = {
-  inspect: 5000, // look around the container before bidding
-  round: 5600, // the bidding clock, reset on every bid
-  goingOnce: 3700, // "Going once…" when this much time is left (at Normal)
-  goingTwice: 1900,
-  readMin: 750, // a speech bubble stays up at least this long…
-  readPerChar: 22, // …plus this much per letter (the lines are short)
-  playerBubble: 420, // your paddle flying to the sign
-  rivalPaddle: 620, // a rival's paddle going up with the price on it
-  beforeWar: 350, // pause after "Bidding starts!"
+  inspect: 6500, // look around the container before bidding
+  round: 8000, // the bidding clock, reset on every bid: time to decide
+  goingOnce: 4500, // "Going once…" when this much time is left (at Normal)
+  goingTwice: 2300,
+  readMin: 1100, // a speech bubble stays up at least this long…
+  readPerChar: 30, // …plus this much per letter (the lines are short)
+  playerBubble: 600, // your paddle flying to the sign
+  rivalPaddle: 1200, // a rival's paddle going up with the price on it: long enough to read
+  beforeWar: 800, // pause after "Bidding starts!"
   revealItem: 300, // a rival's container empties itself one item at a time
 };
 
 // How long each rival "thinks" before acting (ms at Normal speed). It shows their personality:
 // Rose snaps, Hank agonises.
 const THINK: Record<string, [number, number]> = {
-  rose: [350, 600],
-  vinnie: [500, 900],
-  hank: [800, 1250],
-  tiffany: [400, 750],
-  cordelia: [550, 950],
+  // Testers found the rivals too fast to follow, so everyone takes about twice as long as before.
+  rose: [800, 1200],
+  vinnie: [1000, 1500],
+  hank: [1400, 2000],
+  tiffany: [900, 1300],
+  cordelia: [1100, 1600],
 };
 
 export const scale = (ms: number, speed: Speed) => Math.round(ms * SPEEDS[speed].mult);
 export function thinkMs(who: string, speed: Speed) {
-  const [a, b] = THINK[who] ?? [500, 900];
-  return Math.max(300, scale(a + Math.random() * (b - a), speed));
+  const [a, b] = THINK[who] ?? [1000, 1500];
+  return Math.max(600, scale(a + Math.random() * (b - a), speed));
 }
 // Long enough to read a few words.
 export function readMs(text: string, speed: Speed) {

@@ -8,7 +8,7 @@ import { ItemArt } from "./Art";
 import Face, { type Mood } from "./Face";
 import { You } from "./Cosmetics";
 import Screen, { useFinger, type Canvas } from "./ui/Screen";
-import { Burst, Hand, Round, Purse } from "./ui/Fx";
+import { Burst, FeedbackPill, Hand, Round, Purse } from "./ui/Fx";
 import { CountUp, RarityGlow } from "./ui/CrateReveal";
 import { POWER_INFO, type PowerKey, type Powers } from "./Powers";
 import { rarityFor } from "@/lib/rarity";
@@ -169,10 +169,10 @@ export default function Counter({ deal, waiting, day, time, wall, decor, cash, l
                 <Purse value={cash} />
                 <Round icon={muted ? "🔇" : "🔊"} label={muted ? "Sound on" : "Mute"} tone="dark" size={38} onClick={onMute} />
               </div>
-              <div className={`absolute z-40 flex gap-2.5 ${c.tall ? "flex-col" : "flex-row-reverse"}`} style={{ right: 10 + c.right, top: 56 + c.top }}>
+              <div className={`absolute z-40 flex items-end gap-2.5 ${c.tall ? "flex-col" : "flex-row-reverse"}`} style={{ right: 10 + c.right, top: 56 + c.top }}>
                 <Round icon="📦" label={`Your shelf: ${bag} things. Missions: ${goals.done} of ${goals.all} done`} tone="dark" size={46} count={bag} onClick={() => { sfx.tap(); onBag(); }} />
                 {onBrain && <Round icon="🧠" label="What the customer's AI was thinking" tone="dark" size={46} onClick={() => { sfx.tap(); onBrain(); }} />}
-                {onFeedback && <Round icon="💬" label="Give feedback" tone="dark" size={46} onClick={() => { sfx.tap(); onFeedback(); }} />}
+                {onFeedback && <FeedbackPill onClick={onFeedback} compact />}
               </div>
               </>}
 

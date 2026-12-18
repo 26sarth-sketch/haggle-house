@@ -8,7 +8,7 @@ import Face from "./Face";
 import Missions from "./Missions";
 import { LuckyWheel, type Prize } from "./Powers";
 import Screen, { useFinger, type Canvas } from "./ui/Screen";
-import { Burst, Hand, Round, Purse } from "./ui/Fx";
+import { Burst, FeedbackPill, Hand, Round, Purse } from "./ui/Fx";
 import { CountUp } from "./ui/CrateReveal";
 import type { Mission } from "@/lib/missions";
 import { sfx } from "@/lib/sound";
@@ -46,7 +46,7 @@ export default function Morning({ day, news, customers, missions, spun, cash, mu
               <div className="absolute z-40 flex items-center gap-2" style={{ right: 10 + c.right, top: 8 + c.top }}>
                 <Purse value={cash} />
                 <Round icon="🧠" label="How the AI set today's difficulty" tone="dark" size={38} onClick={() => { sfx.tap(); onBrain(); }} />
-                <Round icon="💬" label="Give feedback" tone="dark" size={38} onClick={() => { sfx.tap(); onFeedback(); }} />
+                <FeedbackPill onClick={onFeedback} />
                 <Round icon={muted ? "🔇" : "🔊"} label={muted ? "Sound on" : "Mute"} tone="dark" size={38} onClick={onMute} />
               </div>
               <div className="absolute z-30 flex flex-col items-center gap-1" style={c.tall ? { left: 0, width: c.W, top: 54 + c.top } : { left: 26 + c.left, top: 18 + c.top }}>
@@ -157,7 +157,7 @@ export function Evening({ day, cash, profit, lives, shelf, missions, onNext, onF
           <>
             <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(15,9,6,0.5), rgba(15,9,6,0.1) 30%, rgba(15,9,6,0.3) 60%, rgba(15,9,6,0.85))" }} />
             <div className="absolute z-40" style={{ left: 10 + c.left, top: 8 + c.top }}><span className="lots !gap-0.5" aria-label={`${lives} lives left`}>{"❤️".repeat(lives)}{"🖤".repeat(Math.max(0, 3 - lives))}</span></div>
-            <div className="absolute z-40 flex items-center gap-2" style={{ right: 10 + c.right, top: 8 + c.top }}><Purse value={cash} /><Round icon="💬" label="Give feedback" tone="dark" size={38} onClick={() => { sfx.tap(); onFeedback(); }} /></div>
+            <div className="absolute z-40 flex items-center gap-2" style={{ right: 10 + c.right, top: 8 + c.top }}><Purse value={cash} /><FeedbackPill onClick={onFeedback} /></div>
             <div className="absolute flex flex-col items-center" style={c.tall ? { left: 0, width: c.W, top: 62 + c.top } : { left: 30 + c.left, width: c.W * 0.4, top: 70 + c.top }}>
               <Days day={day + 1} done={day} />
               {profit > 0 && <span className="relative"><Burst n={26} spread={230} drop={460} size={36} /></span>}

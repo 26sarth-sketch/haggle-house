@@ -41,6 +41,18 @@ interface StartResp {
 interface SettleResp { won: boolean; winner: string; price: number; total: number; items: CrateItem[]; reasoning: string; runnerUp?: { key: string; bid: number } | null }
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-IN");
+// The AI needs 3-4 seconds to set up a container. The first one starts loading while the player
+// is still on the morning screen, so the auction opens without a wait.
+const early = new Map<string, Promise<StartResp>>();
+const earlyKey = (sessionId: string, seed: string, day: number) => `${sessionId}|${seed}|${day}`;
+export function preloadFirstLot(o: { day: number; seed: string; history: unknown[]; player: string; sessionId: string }) {
+  const k = earlyKey(o.sessionId, o.seed, o.day);
+  if (early.has(k)) return;
+  const p = post<StartResp>({ mode: "start", day: o.day, seed: o.seed, history: o.history, player: o.player, sessionId: o.sessionId, lot: 1, daily: false });
+  p.catch(() => { early.delete(k); });
+  early.set(k, p);
+}
+
 export const VAN_SPACE = 3; // items you can take to the shop each day
 export const YARD_RATE = 0.7; // what the yard pays for everything else
 const LOTS = 3;
@@ -141,7 +153,10 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   // Fetch a container (the next one loads in the background while you bid on this one).
   function fetchLot(n: number) {
     if (!lots.current[n]) {
-      lots.current[n] = post<StartResp>({ mode: "start", day, seed, history, player, sessionId, lot: n, daily });
+      const k = earlyKey(sessionId, seed, day);
+      const ready = n === 1 && !daily ? early.get(k) : undefined; // already loading since the morning?
+      early.delete(k);
+      lots.current[n] = ready ?? post<StartResp>({ mode: "start", day, seed, history, player, sessionId, lot: n, daily });
       lots.current[n].catch(() => { delete lots.current[n]; });
     }
     return lots.current[n];

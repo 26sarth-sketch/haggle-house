@@ -28,12 +28,12 @@ export default function Home({ xp, player, setPlayer, best, daily, found, error,
   onStart: () => void; onDaily: () => void; onTutorial: () => void; onMenu: (m: "board" | "styles" | "album" | "rate") => void;
 }) {
   const ready = useBrowser();
-  const [open, setOpen] = useState<"level" | "settings" | null>(null);
+  const [open, setOpen] = useState<"level" | "settings" | "rules" | null>(null);
   const [poke, setPoke] = useState<{ i: number; n: number } | null>(null);
   if (!ready) return <h1 className="logo text-center mt-14 !text-[82px]">Haggle<br />House</h1>;
   const level = levelFor(xp);
   const shownName = player === "Shop owner" ? "" : player;
-  const tiles =[["💎", `${found}/${ALBUM_SIZE}`, "My collection", () => onMenu("album")], ["🎓", "Learn", "How to play", onTutorial], ["🏆", best > 0 ? fmt(best) : "Top runs", "Top runs", () => onMenu("board")], ["🎨", "Style", "My style", () => onMenu("styles")], ["💬", "Rate us", "Give feedback", () => onMenu("rate")]] as const;
+  const tiles =[["💎", `${found}/${ALBUM_SIZE}`, "My collection", () => onMenu("album")], ["🎓", "Rules", "Rules and controls", () => { sfx.tap(); setOpen("rules"); }], ["🏆", best > 0 ? fmt(best) : "Top runs", "Top runs", () => onMenu("board")], ["🎨", "Style", "My style", () => onMenu("styles")], ["💬", "Feedback", "Give feedback", () => onMenu("rate")]] as const;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -92,6 +92,14 @@ export default function Home({ xp, player, setPlayer, best, daily, found, error,
       </Screen>
 
       {open === "level" && <Overlay><Panel title={`Your shop: ${level.title}`}><Levels xp={xp} /></Panel><button className="btn-go mt-3" onClick={() => { sfx.tap(); setOpen(null); }}>Close</button></Overlay>}
+      {/* The handbook asks for the rules and controls on the welcome screen: one tap on "Rules". */}
+      {open === "rules" && (
+        <Overlay>
+          <Panel title="How to play"><Rules /></Panel>
+          <button className="btn-secondary font-display text-lg mt-3" onClick={() => { setOpen(null); onTutorial(); }}>Try the practice round</button>
+          <button className="btn-go mt-3" onClick={() => { sfx.tap(); setOpen(null); }}>Got it</button>
+        </Overlay>
+      )}
       {open === "settings" && (
         <Overlay>
           <Panel title="Settings">

@@ -319,6 +319,12 @@ p.bubble { font-family: "HH Icons", var(--font-sign); font-weight: 400; }
 .newspaper { display: block; width: 100%; padding: 14px 20px 22px; text-align: center; color: #1a100a; cursor: grab; touch-action: none; background: linear-gradient(100deg, transparent 49.6%, rgba(80,55,25,0.16) 50%, transparent 51%), linear-gradient(180deg, #f4e9cf, #dfcba0); box-shadow: 0 18px 36px rgba(0,0,0,0.65); clip-path: polygon(0 1%, 12% 0, 38% 1.2%, 70% 0, 100% 1%, 99.2% 40%, 100% 99%, 64% 100%, 30% 98.8%, 0 100%, 0.8% 60%); }
 .newspaper-name { display: block; padding: 3px 0; margin-bottom: 12px; border-block: 3px double #3b2a1a; font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 24px; }
 .newspaper-news { display: block; font-family: Georgia, "Times New Roman", serif; font-weight: 700; line-height: 1.18; }
+/* The labelled feedback button on the morning, shop and evening screens */
+.feedback-pill { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 38px; padding: 0 14px 0 10px; border-radius: 99px; border: 2px solid #1a0f08; background: linear-gradient(180deg, #fbe3a4, #e0b04a); color: #2a1206; font-family: var(--font-sign); font-size: 17px; line-height: 1; white-space: nowrap; box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 4px 10px rgba(0,0,0,0.5); }
+.feedback-pill > span { font-size: 20px; line-height: 1; }
+.feedback-pill:active { transform: translateY(2px); }
+.feedback-pill.compact { flex-direction: column; gap: 1px; height: auto; width: 54px; padding: 5px 0 4px; border-radius: 14px; font-size: 11px; }
+.feedback-pill.compact > span { font-size: 22px; }
 /* Shop: says whether the customer is selling to you or buying from you */
 .role-tag { position: absolute; z-index: 21; transform: translateX(-50%); white-space: nowrap; padding: 3px 12px 4px; border-radius: 99px; border: 2px solid #1a0f08; font-family: var(--font-sign); font-size: 16px; line-height: 1.2; color: #fff; text-shadow: 0 1px 0 #1a0f08; box-shadow: 0 4px 10px rgba(0,0,0,0.5); pointer-events: none; }
 .role-buy { background: linear-gradient(180deg, #4b8fd6, #2a5f9e); }

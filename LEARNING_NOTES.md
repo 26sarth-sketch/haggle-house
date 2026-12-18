@@ -466,3 +466,17 @@ The full testing kit (message to send, screen-recording steps, results table) is
 **Explain it to me:** it's like a board game. You don't hand someone every card at once; you show them what one turn looks like first. The extras (the wheel, missions) come in once they know the basics.
 
 **Viva line:** "Our usage log showed exactly where new players dropped off, which was the first morning. So we cut that screen down and said the goal in plain words. That's using data from real players to fix a design."
+
+## Faster loading, calmer rivals, an easy Feedback button and a Rules button (18 Dec 2026, afternoon)
+
+**What testers said:** "the game takes long to load" and "the AI in the auction is too fast". The server log showed why the loading felt slow. Each time the game asks the AI for something, the AI takes 3 to 4 seconds, because it works in several steps (it calls tools to check prices and the player's history before it decides). It did this for the day plan before every morning, and for the first container of every auction. In the same log, one tester, riya, lost all three auctions to Cordelia.
+
+**What we changed:**
+- **Loading:** the AI now works while the player is busy with something else, instead of making them wait. Container 1 is set up while the player reads the morning screen, and tomorrow's plan is made while they look at the evening results. In testing, pressing Go showed the container in 0.05 seconds, and "Start day 2" opened the morning in 0.05 seconds. Containers 2 and 3 were already set up this way. Only Day 1's plan still has a short wait, right after pressing Play.
+- **Calmer rivals:** each rival now "thinks" for about 1 to 2 seconds before bidding, where it used to be under 1. Their bid sign stays up twice as long, and the player gets 8 seconds to answer a bid instead of 5.6. The AI still decides how high each rival will go; only the pace changed.
+- **Feedback:** the 💬 icon became a labelled **Feedback** button, because an icon on its own wasn't obvious.
+- **Rules:** the welcome screen's "Learn" tile is now **Rules**. It shows the rules and controls straight away, with a "Try the practice round" button. The handbook asks for rules and controls on the welcome screen.
+
+**Explain it to me:** it's like a restaurant that starts cooking your main course while you eat your starter. The food takes just as long to cook, but you don't sit waiting at an empty table.
+
+**Viva line:** "Our AI agent takes a few seconds because it uses tools before it decides. We didn't cut the AI; we moved its thinking to moments when the player is busy, so the wait disappears."

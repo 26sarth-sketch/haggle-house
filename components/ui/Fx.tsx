@@ -34,6 +34,12 @@ export function Hand({ move = "tap", className = "", style }: { move?: "tap" | "
 }
 
 // The only kind of button in a scene: big, round, one picture.
+// "💬 Feedback": a labelled pill, so nobody has to guess what the speech-bubble icon means.
+// `compact` stacks the word under the icon, for the shop's narrow side column.
+export function FeedbackPill({ onClick, compact = false }: { onClick: () => void; compact?: boolean }) {
+  return <button type="button" className={`feedback-pill ${compact ? "compact" : ""}`} onClick={() => { sfx.tap(); onClick(); }}><span aria-hidden>💬</span>Feedback</button>;
+}
+
 export function Round({ icon, label, onClick, disabled, tone = "cream", size = 60, count, children, className = "", style }: {
   icon?: ReactNode; label: string; onClick: () => void; disabled?: boolean; tone?: "cream" | "red" | "green" | "gold" | "dark"; size?: number; count?: number; children?: ReactNode; className?: string; style?: CSSProperties;
 }) {
