@@ -1,6 +1,6 @@
 "use client";
 // THE MORNING AUCTION: three containers go under the hammer, one after another.
-// Each one: 5 seconds to inspect what's in the open (sealed boxes stay a mystery),
+// Each one: 4 seconds to inspect what's in the open (sealed boxes stay a mystery),
 // the rivals open with a bidding war, then you Bid or Leave while the auctioneer
 // calls "Going once… going twice… SOLD!". Win it, and you choose what goes in your
 // van to the shop. Everything else is sold right there at the yard.
@@ -178,7 +178,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
       setAi({ reasoning: "", trace: r.ai.trace, source: r.ai.source, model: r.ai.model, ms: r.ai.ms, error: r.ai.error, hidden: !demo });
       setPhase("door"); // pull it up! (it opens by itself if you wait)
       setCall({ roll: "Pull it up!", swing: "Swing it!", wheel: "Spin it!" }[doorKind(r.container)]);
-      later(() => actions.current.pull(), scale(3600, speed));
+      later(() => actions.current.pull(), scale(1600, speed));
     } catch {
       setPhase("error");
     }
@@ -202,8 +202,8 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   }
 
   // Start (or restart) the bidding clock. Only ever called once nobody is talking.
-  function armClock() {
-    const secs = scale(TIMING.round, speed) / 1000;
+  function armClock(leading = false) {
+    const secs = scale(leading ? TIMING.roundLeading : TIMING.round, speed) / 1000;
     callStage.current = 0; lastTick.current = 99; setChant(null);
     setClockTotal(secs); setTimeLeft(secs);
     deadline.current = Date.now() + secs * 1000;
@@ -227,8 +227,9 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
     setCall("Go!");
     say("Bidding starts now!");
     const steps: Beat[] = [{ kind: "wait", ms: TIMING.beforeWar }];
-    data.war.forEach((w) => steps.push(
-      { kind: "think", who: w.key },
+    // The opening is a quick flurry (the last two bids), so the player gets to bid sooner.
+    data.war.slice(-2).forEach((w) => steps.push(
+      { kind: "wait", ms: 300 },
       { kind: "do", run: () => { setHigh(w.bid); setHighBy(w.key); setBump((b) => b + 1); setCall(`${fmt(w.bid)}!`); sfx.rival(); buzz("tap"); heat(8); } },
       { kind: "say", who: w.key, text: "", amount: w.bid, hold: TIMING.rivalPaddle },
     ));
@@ -281,11 +282,11 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         beats.push(
           { kind: "do", run: () => { setCall("A late bid!"); say("Wait! A late bid!"); sfx.rival(); } },
           ...(r.runnerUp ? [
-            { kind: "think", who: r.runnerUp.key },
+            { kind: "wait", ms: 250 },
             { kind: "do", run: () => { setHigh(r.runnerUp!.bid); setHighBy(r.runnerUp!.key); setBump((b) => b + 1); setCall(`${fmt(r.runnerUp!.bid)}!`); sfx.rival(); } },
             { kind: "say", who: r.runnerUp.key, text: "", amount: r.runnerUp.bid, hold: TIMING.rivalPaddle },
           ] as Beat[] : []),
-          { kind: "think", who: r.winner },
+          { kind: "wait", ms: 250 },
           { kind: "do", run: () => { setHigh(r.price); setHighBy(r.winner); setBump((b) => b + 1); setCall(`${fmt(r.price)}!`); sfx.rival(); } },
           { kind: "say", who: r.winner, text: "", amount: r.price, hold: TIMING.rivalPaddle },
           { kind: "do", run: hammer },
@@ -424,7 +425,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
         setHigh(r.high); setHighBy(r.highBy); setStep(r.step);
         setCall(r.highBy === "player" ? "Anyone else?" : ask(r.high + r.step));
         say(r.highBy === "player" ? `${r.high}! Anyone else?` : `${r.high}! Do I hear ${r.high + r.step}?`);
-        armClock(); // the clock only restarts once everyone has finished talking
+        armClock(r.highBy === "player"); // the clock only restarts once everyone has finished talking
         setBusy(false);
       } });
       beats.push(...steps);
@@ -465,7 +466,7 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
   // Their result has been seen: straight on to the next one.
   useEffect(() => {
     if (!missed || daily) return;
-    const t = setTimeout(() => actions.current.next(), scale(3200, speed));
+    const t = setTimeout(() => actions.current.next(), scale(2200, speed));
     return () => clearTimeout(t);
   }, [missed, daily, speed]);
 
@@ -855,12 +856,17 @@ function Podium({ rivals, tally, onDone }: { rivals: RivalPublic[]; tally: Recor
     <MotionConfig reducedMotion="user">
       <Screen label="Today's yard results">
         {(c) => {
-          const w = Math.min(120, (c.W - 24) / 4), base = c.tall ? 150 : 30, room = c.H - base - (c.tall ? 300 : 240);
+          const w = Math.min(120, (c.W - 24) / 4), base = c.tall ? 176 : 30, room = c.H - base - (c.tall ? 320 : 300);
           return (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/scenes/auction-yard.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
               <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(15,9,6,0.35), transparent 30%, rgba(15,9,6,0.85) 92%)" }} />
+              {/* Says what the bars mean, so a new player can read the podium. */}
+              <div className="absolute inset-x-0 flex flex-col items-center gap-1 text-center z-10" style={{ top: (c.tall ? 22 : 10) + c.top }}>
+                <h2 className="game-title text-[44px] leading-none">Auction results</h2>
+                <span className="badge-word !text-[17px]">Profit each bidder made today</span>
+              </div>
               <div className="absolute" style={{ left: (c.tall ? c.W / 2 : c.W / 2 - 70) - w * 2, bottom: base + c.bottom, width: w * 4 }}>
                 {people.map((p, i) => {
                   const h = 46 + Math.max(0, p.profit / top) * room, crown = p.profit === best && best > 0;
@@ -878,6 +884,7 @@ function Podium({ rivals, tally, onDone }: { rivals: RivalPublic[]; tally: Recor
                 })}
               </div>
               <Round icon="🏪" label="Open the shop" tone="green" size={108} className="!absolute animate-bob" style={c.tall ? { left: c.W / 2 - 54, bottom: 22 + c.bottom } : { right: 34 + c.right, bottom: 34 + c.bottom }} onClick={() => { sfx.register(); onDone(); }} />
+              <span aria-hidden className="badge-word !text-[19px] !absolute" style={c.tall ? { left: 0, width: c.W, textAlign: "center", bottom: 140 + c.bottom } : { right: 34 + c.right, width: 108, textAlign: "center", bottom: 148 + c.bottom }}>Open your shop</span>
             </>
           );
         }}

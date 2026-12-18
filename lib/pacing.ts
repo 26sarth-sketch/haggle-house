@@ -25,33 +25,35 @@ export function saveSpeed(s: Speed) {
 
 // All timings at Normal speed, in milliseconds. The speed setting scales them.
 export const TIMING = {
-  inspect: 6500, // look around the container before bidding
-  round: 8000, // the bidding clock, reset on every bid: time to decide
-  goingOnce: 4500, // "Going once…" when this much time is left (at Normal)
-  goingTwice: 2300,
-  readMin: 1100, // a speech bubble stays up at least this long…
-  readPerChar: 30, // …plus this much per letter (the lines are short)
-  playerBubble: 600, // your paddle flying to the sign
-  rivalPaddle: 1200, // a rival's paddle going up with the price on it: long enough to read
-  beforeWar: 800, // pause after "Bidding starts!"
+  inspect: 4000, // look around the container before bidding (the Go button skips it)
+  round: 6500, // the bidding clock while a rival leads: time to decide whether to bid again
+  roundLeading: 4600, // the clock while YOU lead: nobody needs time to think, so the hammer comes sooner
+  goingOnce: 3600, // "Going once…" when this much time is left (at Normal)
+  goingTwice: 1800,
+  readMin: 900, // a speech bubble stays up at least this long…
+  readPerChar: 25, // …plus this much per letter (the lines are short)
+  playerBubble: 450, // your paddle flying to the sign
+  rivalPaddle: 900, // a rival's paddle going up with the price on it: long enough to read
+  beforeWar: 400, // pause after "Bidding starts!"
   revealItem: 300, // a rival's container empties itself one item at a time
 };
 
 // How long each rival "thinks" before acting (ms at Normal speed). It shows their personality:
 // Rose snaps, Hank agonises.
 const THINK: Record<string, [number, number]> = {
-  // Testers found the rivals too fast to follow, so everyone takes about twice as long as before.
-  rose: [800, 1200],
-  vinnie: [1000, 1500],
-  hank: [1400, 2000],
-  tiffany: [900, 1300],
-  cordelia: [1100, 1600],
+  // Testers first found the rivals too fast to follow, then the whole auction too long:
+  // these sit in between (a rival answers in about 1.5 seconds, paddle included).
+  rose: [500, 800],
+  vinnie: [600, 950],
+  hank: [800, 1200],
+  tiffany: [550, 850],
+  cordelia: [650, 1000],
 };
 
 export const scale = (ms: number, speed: Speed) => Math.round(ms * SPEEDS[speed].mult);
 export function thinkMs(who: string, speed: Speed) {
-  const [a, b] = THINK[who] ?? [1000, 1500];
-  return Math.max(600, scale(a + Math.random() * (b - a), speed));
+  const [a, b] = THINK[who] ?? [600, 950];
+  return Math.max(400, scale(a + Math.random() * (b - a), speed));
 }
 // Long enough to read a few words.
 export function readMs(text: string, speed: Speed) {

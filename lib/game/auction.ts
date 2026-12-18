@@ -142,7 +142,9 @@ export function fallbackRivalMax(day: number, total: number, key: string, seed: 
 }
 
 export const openingBid = (total: number) => round10(total * 0.15);
-export const bidStep = (high: number) => (high < 500 ? 20 : high < 1500 ? 50 : 100);
+// Each bid adds a step that grows with the price (about 7-15%), so a bidding war settles in
+// roughly 8-10 bids instead of 15-20. Testers found the long, small-step wars too slow.
+export const bidStep = (high: number) => (high < 300 ? 20 : high < 700 ? 50 : high < 1500 ? 100 : high < 3000 ? 200 : 250);
 
 // What the auction yard pays for anything you don't take to your shop.
 export const YARD_RATE = 0.7;

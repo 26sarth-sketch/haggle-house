@@ -480,3 +480,23 @@ The full testing kit (message to send, screen-recording steps, results table) is
 **Explain it to me:** it's like a restaurant that starts cooking your main course while you eat your starter. The food takes just as long to cook, but you don't sit waiting at an empty table.
 
 **Viva line:** "Our AI agent takes a few seconds because it uses tools before it decides. We didn't cut the AI; we moved its thinking to moments when the player is busy, so the wait disappears."
+
+## Shorter auctions (18 Dec 2026, evening)
+
+**What the team said:** after the rivals were slowed down, the auctions felt too long. To find out where the time went, Claude played a full auction day with a timer running, then played it again after the changes.
+
+**Where the time went (one container, before):** the door opening by itself took about 3.6 seconds. Looking around took 7 seconds. In the rivals' opening round, which lasted about 5.5 seconds, the player could only watch. Each time someone bid, the clock reset to 8 seconds. When the player stopped bidding, the rivals took another 5 seconds to finish. Bid wars also went up in tiny steps (20 coins, then 50), so one fight could take 25 to 35 bids.
+
+**What we changed:**
+- **The door** opens by itself after 1.6 seconds, and the look around takes 4 seconds. The "Go" button still skips it.
+- **The opening round** is a quick flurry: only the last two rival bids are shown, so the player gets to bid after about 3 seconds instead of 5.5.
+- **The clock** gives 6.5 seconds to answer a rival. When **the player** is winning, there's nothing to decide, so "Sold" comes after about 4.6 seconds instead of 8.
+- **Rivals** answer in about 1.5 seconds, sign included. That's still slower than the very first version, so their bids can still be read.
+- **Bid steps grow with the price:** 20 coins under 300, then 50, 100, 200 and 250 above 3,000. A war from 400 to 1,700 now takes 15 bids instead of 27.
+- **The results screen** has a title ("Auction results: profit each bidder made today"), and its button is labelled "Open your shop".
+
+**What the timer showed:** in a container where the player bid three times, the whole container took about 47 seconds before the change and about 36 after. In a container where the player only watched, it took about 26 seconds. The AI still decides how high each rival will go; only the pace changed.
+
+**Explain it to me:** it's like a real auctioneer who speeds up when the price climbs fast and doesn't wait long when nobody is bidding. The suspense stays, but nobody stands around.
+
+**Viva line:** "We had two pieces of feedback that pulled against each other: the rivals were too fast, but the auction was too long. So we timed every part and cut the dead time, like the waiting, the small bid steps and the long clock when you're already winning, instead of making the rivals rush again."
