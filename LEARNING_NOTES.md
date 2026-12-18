@@ -513,3 +513,13 @@ The full testing kit (message to send, screen-recording steps, results table) is
 **How we checked:** we clicked everything with a real mouse on desktop-sized screens and timed the Level 1 bid window. The auctioneer said "going once" after 4.9 seconds and the hammer fell after 8.5. We compared the shop on a phone and on four desktop sizes.
 
 **Viva line:** "A game played on a laptop needs to work with a mouse too. We found that 'tap' secretly meant 'tap quickly', which a mouse click doesn't always do. So we made a click count however it's done, and added a backup."
+
+## The survey waits for the end, and phone buttons get breathing room (18 Dec 2026, night)
+
+**The survey used to interrupt the game.** A pop-up asked for feedback 2.6 seconds after Level 1 ended, halfway through a run. Now it only opens on the summary screen once a run is over: about 3 seconds in, after the score has counted up (6 seconds if the player just reached a new shop rank, so the two moments don't clash). It asks once per visit, never if the player already sent feedback, and its title is now "How was your run?". The 💬 Feedback button is still there on every screen for anyone who wants to say something earlier. That's their choice, not a pop-up.
+
+**The shop's bottom row on phones was packed edge to edge.** "Take their price" looked jammed against the right edge because the row had no spare space: the side buttons touched the big coin button with zero gap. The four side buttons are now a little smaller (still bigger than a fingertip), with 18 units of space from each edge and a small gap on both sides of the coins. Laptops are unchanged.
+
+**How we checked:** we played a full three-level run on a phone-sized screen. We waited on both between-level screens (no survey), and the survey opened by itself on the final summary. We also measured the button gaps on three phone widths (360, 375 and 412 px).
+
+**Viva line:** "Asking for feedback mid-run breaks the flow players are in. Asking at the end, when they've seen their score, gets better answers and doesn't annoy anyone."
