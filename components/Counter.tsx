@@ -26,10 +26,10 @@ export interface Deal {
   line: string; inspected: boolean; xray?: boolean; charmed?: boolean; done: boolean; outcome?: "deal" | "walk"; gain?: number; canShare: boolean; // gain = profit on a sale
 }
 
-export default function Counter({ deal, waiting, day, time, wall, decor, cash, lives, combo, busy, paused, powers, bag, goals, muted, onMute, onInspect, onOffer, onPass, onPower, onShare, onBag, onBrain, coach, tutorial }: {
+export default function Counter({ deal, waiting, day, time, wall, decor, cash, lives, combo, busy, paused, powers, bag, goals, muted, onMute, onInspect, onOffer, onPass, onPower, onShare, onBag, onBrain, onFeedback, coach, tutorial }: {
   deal: Deal | null; waiting: string[]; day: number; time: number; wall?: string; decor: string[]; cash: number; lives: number; combo: { n: number; mult: number; pop: { id: number; text: string } | null };
   busy: boolean; paused: boolean; powers: Powers; bag: number; goals: { done: number; all: number }; muted: boolean; onMute: () => void;
-  onInspect: () => void; onOffer: (n: number) => void; onPass: () => void; onPower: (k: PowerKey) => void; onShare: () => void; onBag: () => void; onBrain: (() => void) | null; coach?: boolean; tutorial?: boolean; // the tutorial points at the customer, and hides what you don't need yet
+  onInspect: () => void; onOffer: (n: number) => void; onPass: () => void; onPower: (k: PowerKey) => void; onShare: () => void; onBag: () => void; onBrain: (() => void) | null; onFeedback?: () => void; coach?: boolean; tutorial?: boolean; // the tutorial points at the customer, and hides what you don't need yet
 }) {
   const [price, setPrice] = useState<{ id: string; n: number } | null>(null); // where your finger left the marker, for this customer
   const [tried, setTried] = useState({ rope: false, offer: false, look: false }); // stop showing a hand once you've done it
@@ -120,6 +120,13 @@ export default function Counter({ deal, waiting, day, time, wall, decor, cash, l
                 </div>
               )}
 
+              {/* Who is who: are they selling to you or buying from you? Said in words, every time. */}
+              {deal && !deal.done && (
+                <span className={`role-tag ${deal.seller ? "role-buy" : "role-sell"}`} style={{ left: cx, top: bar - 36 }}>
+                  {deal.seller ? "🏷️ Selling to you: buy it cheap" : "💰 Buying from you: sell it high"}
+                </span>
+              )}
+
               {/* What they say */}
               {deal && (busy && !deal.done
                 ? <span className="thought !z-30 !px-5 !py-3" style={{ left: cx + body * 0.2, top: Math.max(58 + c.top, bar - body - 24) }} role="status" aria-label={`${deal.name} is thinking`}><span className="dots !h-5"><i /><i /><i /></span></span>
@@ -165,6 +172,7 @@ export default function Counter({ deal, waiting, day, time, wall, decor, cash, l
               <div className={`absolute z-40 flex gap-2.5 ${c.tall ? "flex-col" : "flex-row-reverse"}`} style={{ right: 10 + c.right, top: 56 + c.top }}>
                 <Round icon="📦" label={`Your shelf: ${bag} things. Missions: ${goals.done} of ${goals.all} done`} tone="dark" size={46} count={bag} onClick={() => { sfx.tap(); onBag(); }} />
                 {onBrain && <Round icon="🧠" label="What the customer's AI was thinking" tone="dark" size={46} onClick={() => { sfx.tap(); onBrain(); }} />}
+                {onFeedback && <Round icon="💬" label="Give feedback" tone="dark" size={46} onClick={() => { sfx.tap(); onFeedback(); }} />}
               </div>
               </>}
 

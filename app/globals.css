@@ -319,6 +319,15 @@ p.bubble { font-family: "HH Icons", var(--font-sign); font-weight: 400; }
 .newspaper { display: block; width: 100%; padding: 14px 20px 22px; text-align: center; color: #1a100a; cursor: grab; touch-action: none; background: linear-gradient(100deg, transparent 49.6%, rgba(80,55,25,0.16) 50%, transparent 51%), linear-gradient(180deg, #f4e9cf, #dfcba0); box-shadow: 0 18px 36px rgba(0,0,0,0.65); clip-path: polygon(0 1%, 12% 0, 38% 1.2%, 70% 0, 100% 1%, 99.2% 40%, 100% 99%, 64% 100%, 30% 98.8%, 0 100%, 0.8% 60%); }
 .newspaper-name { display: block; padding: 3px 0; margin-bottom: 12px; border-block: 3px double #3b2a1a; font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 24px; }
 .newspaper-news { display: block; font-family: Georgia, "Times New Roman", serif; font-weight: 700; line-height: 1.18; }
+/* Shop: says whether the customer is selling to you or buying from you */
+.role-tag { position: absolute; z-index: 21; transform: translateX(-50%); white-space: nowrap; padding: 3px 12px 4px; border-radius: 99px; border: 2px solid #1a0f08; font-family: var(--font-sign); font-size: 16px; line-height: 1.2; color: #fff; text-shadow: 0 1px 0 #1a0f08; box-shadow: 0 4px 10px rgba(0,0,0,0.5); pointer-events: none; }
+.role-buy { background: linear-gradient(180deg, #4b8fd6, #2a5f9e); }
+.role-sell { background: linear-gradient(180deg, #e0a93a, #a8701c); }
+.newspaper-tap { display: block; margin-top: 10px; font-family: var(--font-sign); font-size: 17px; color: #6b4a2a; }
+/* The first morning's "how a day works": three numbered lines on a dark card, readable over any scene */
+.how-day { width: min(340px, 92%); padding: 12px 16px 14px; border-radius: 18px; border: 3px solid #f7cf6d; background: rgba(15,9,6,0.82); box-shadow: 0 10px 24px rgba(0,0,0,0.55); color: #fdf3dc; font-family: var(--font-sign); font-size: 19px; }
+.how-day-title { margin-bottom: 8px; text-align: center; font-size: 22px; color: #f7cf6d; }
+.how-day-num { display: flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: #f7cf6d; color: #1a0f08; font-size: 17px; line-height: 1; }
 .wheel { position: absolute; inset: 0; border-radius: 50%; border: 10px solid #d0922f; box-shadow: inset 0 0 0 3px #1a0f08, inset 0 0 40px rgba(0,0,0,0.55), 0 0 0 3px #1a0f08, 0 18px 36px rgba(0,0,0,0.6); }
 .wheel-hub { position: absolute; left: 50%; top: 50%; width: 25%; height: 25%; transform: translate(-50%,-50%); display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 40px; background: radial-gradient(circle at 40% 28%, #fff0b8, #f0b94a 50%, #a8701c); border: 4px solid #1a0f08; box-shadow: 0 6px 12px rgba(0,0,0,0.5); }
 .plank { display: flex; align-items: flex-end; gap: 4px; padding: 0 16px 14px; border-bottom: 14px solid #6b4122; border-image: linear-gradient(180deg, #a06a3a, #4a2c17) 14; filter: drop-shadow(0 8px 10px rgba(0,0,0,0.6)); padding-bottom: 0; } .plank > b { align-self: center; padding-left: 8px; font-family: var(--font-sign); font-weight: 400; font-size: 24px; color: #fbe3a4; text-shadow: 0 2px 0 #1a0f08; }
@@ -331,10 +340,10 @@ p.bubble { font-family: "HH Icons", var(--font-sign); font-weight: 400; }
 .level-tag { margin-left: -14px; padding: 0 9px; border-radius: 99px; align-self: flex-end; font-family: var(--font-sign); font-size: 18px; line-height: 24px; color: #1a100a; background: #f7cf6d; border: 2px solid #1a0f08; }
 .counter-top { background: linear-gradient(180deg, #c08a4e, #8a5a2e 9px, #5a3a20 12px, rgba(40,24,12,0.96) 34px, rgba(20,12,7,0.98)); border-top: 3px solid #1a0f08; box-shadow: 0 -14px 30px rgba(0,0,0,0.45); }
 /* The name box: a white field with a pencil, so it reads as "type here" and not as a shop sign */
-.namefield { position: relative; display: block; width: 250px; }
+.namefield { position: relative; display: block; width: 272px; }
 .namefield > span { position: absolute; left: 13px; top: 50%; translate: 0 -50%; font-size: 21px; line-height: 1; pointer-events: none; }
 .nameplate { width: 100%; height: 46px; padding: 0 12px 0 44px; text-align: left; border-radius: 12px; border: 3px solid #f7cf6d; font-family: var(--font-sign); font-size: 21px; color: #2a1206; background: #fffaf0; box-shadow: inset 0 3px 6px rgba(42,18,6,0.22), 0 0 0 3px #1a0f08, 0 6px 12px rgba(0,0,0,0.55); user-select: text; -webkit-user-select: text; }
-.nameplate::placeholder { color: rgba(42,18,6,0.5); }
+.nameplate::placeholder { color: rgba(42,18,6,0.55); font-size: 19px; }
 .nameplate:focus { outline: none; border-color: #fff3cf; box-shadow: inset 0 3px 6px rgba(42,18,6,0.22), 0 0 0 3px #1a0f08, 0 0 0 7px rgba(247,207,109,0.75); }
 .nameplate.empty:not(:focus) { animation: name-call 1.6s ease-in-out infinite; }
 @keyframes name-call { 50% { box-shadow: inset 0 3px 6px rgba(42,18,6,0.22), 0 0 0 3px #1a0f08, 0 0 20px 7px rgba(247,207,109,0.9); } }

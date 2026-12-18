@@ -159,6 +159,7 @@ export default function Game() {
   const notices = useRef<{ title: string; text: string; art?: string }[]>([]);
   const noticeOn = useRef(false);
   const afterTutorial = useRef<"play" | "home">("home");
+  const afterName = useRef<"play" | "daily" | "rate">("play"); // where to go once a name has been typed
   function setSpeed(s: Speed) { saveSpeed(s); setSpeedState(s); }
 
   // Saved progress lives in localStorage, which only exists after the page loads in the browser.
@@ -264,9 +265,14 @@ export default function Game() {
     localStorage.setItem("hh_tutorial", "1");
     if (afterTutorial.current === "play") startGame(); else setScreen("welcome");
   }
+  // A name is compulsory: nothing that gets recorded (a game, the daily crate, feedback) starts without one.
+  // The old "Shop owner" stand-in doesn't count, so earlier nameless players are asked once.
+  const hasName = (n: string = player) => !!n.trim() && n.trim() !== "Shop owner";
+  // The 💬 button on the morning, shop and evening screens: feedback any time, not only after day 1.
+  function openFeedback() { setStars(0); setMenu("rate"); }
+  function askName(then: "play" | "daily" | "rate") { afterName.current = then; sfx.tap(); setMenu("name"); }
   function pressStart() {
-    // No name yet (or only the old "Shop owner" stand-in): ask for one first, so every player is told apart.
-    if (!player.trim() || player.trim() === "Shop owner") { sfx.tap(); setMenu("name"); return; }
+    if (!hasName()) { askName("play"); return; }
     sfx.register();
     if (localStorage.getItem("hh_tutorial")) startGame(); else openTutorial("play"); // first time here: learn by doing
   }
@@ -274,16 +280,20 @@ export default function Game() {
     setPlayer(name);
     localStorage.setItem("hh_name", name);
     setMenu(null);
+    if (afterName.current === "daily") { openDaily(name); return; }
+    if (afterName.current === "rate") { setStars(0); setMenu("rate"); return; }
     sfx.register();
     if (localStorage.getItem("hh_tutorial")) startGame(name); else openTutorial("play");
   }
-  function openDaily() {
+  function openDaily(typed?: unknown) {
+    // `typed` is the name just entered; the crate button itself passes nothing useful, so only a string counts.
+    const name = (typeof typed === "string" ? typed : player).trim();
+    if (daily.last?.num === dailyNumber()) { sfx.gavel(); window.scrollTo(0, 0); setDailyXp(0); setScreen("dailyResult"); return; }
+    if (!hasName(name)) { askName("daily"); return; }
     sfx.gavel();
     window.scrollTo(0, 0);
-    if (daily.last?.num === dailyNumber()) { setDailyXp(0); setScreen("dailyResult"); return; }
-    setSessionId(crypto.randomUUID());
     setPowers(DAILY_POWERS); // the same tools for everyone
-    const sid = crypto.randomUUID(); setSessionId(sid); logStart("daily", player.trim() || "Guest", sid);
+    const sid = crypto.randomUUID(); setSessionId(sid); logStart("daily", name, sid);
     setScreen("daily");
   }
   // Saved the moment the hammer falls, so a refresh can't buy a second try.
@@ -621,7 +631,7 @@ export default function Game() {
       <div className="relative">
         <Taps />
         {["dayIntro", "shop", "dailyResult"].includes(screen) && <Shutter key={`${screen}${day}`} />}
-        {screen === "welcome" && <Home xp={xp} player={player} setPlayer={setPlayer} best={best} daily={daily} found={album.length} onStart={pressStart} onDaily={openDaily} onTutorial={() => { sfx.tap(); openTutorial("home"); }} onMenu={(m) => { sfx.tap(); setMenu(m); }} error={errorMsg} muted={muted} onMute={toggleMute} music={music} onMusic={toggleMusic} speed={speed} onSpeed={setSpeed} />}
+        {screen === "welcome" && <Home xp={xp} player={player} setPlayer={setPlayer} best={best} daily={daily} found={album.length} onStart={pressStart} onDaily={openDaily} onTutorial={() => { sfx.tap(); openTutorial("home"); }} onMenu={(m) => { if (m === "rate" && !hasName()) { askName("rate"); return; } sfx.tap(); setMenu(m); }} error={errorMsg} muted={muted} onMute={toggleMute} music={music} onMusic={toggleMusic} speed={speed} onSpeed={setSpeed} />}
 
         {screen === "tutorial" && <Tutorial onDone={tutorialDone} />}
 
@@ -642,7 +652,7 @@ export default function Game() {
         )}
 
         {screen === "dayIntro" && plan && (
-          <Morning key={day} day={plan.day} news={plan.news} customers={customers} missions={missions} spun={spun} cash={cash} muted={muted} onMute={toggleMute} onPrize={onPrize} onBrain={() => setPeek("plan")} onGo={() => setScreen("auction")} />
+          <Morning key={day} day={plan.day} news={plan.news} customers={customers} missions={missions} spun={spun} cash={cash} muted={muted} onMute={toggleMute} onPrize={onPrize} onBrain={() => setPeek("plan")} onGo={() => setScreen("auction")} onFeedback={openFeedback} />
         )}
 
         {screen === "auction" && (
@@ -668,8 +678,8 @@ export default function Game() {
                 line: [...haggle.transcript].reverse().find((l) => l.who === "customer")?.text ?? "", inspected: haggle.inspected, xray: haggle.xray, charmed: haggle.charmed, done: haggle.done, outcome: haggle.outcome, gain: haggle.gain, canShare: !!haggle.brag,
               } : null}
               waiting={customers.slice(Math.max(0, idx + 1)).map((c) => c.key)} day={day} time={time} wall={shopLevel.wall} decor={shopLevel.decor.filter((d) => itemFile(d))} cash={cash} lives={MAX_STRIKES - strikes}
-              combo={{ n: streak, mult: comboMult(streak), pop: comboPop }} busy={busy} paused={!!reveal || !!share || peek !== null} powers={powers} bag={shelf.length} goals={{ done: missions.filter(isDone).length, all: missions.length }}
-              muted={muted} onMute={toggleMute} onInspect={inspect} onOffer={makeOffer} onPass={passCustomer} onPower={usePower} onShare={() => haggle?.brag && setShare(haggle.brag)} onBag={() => setPeek("bag")} onBrain={ai ? () => setPeek("brain") : null}
+              combo={{ n: streak, mult: comboMult(streak), pop: comboPop }} busy={busy} paused={!!reveal || !!share || peek !== null || menu === "rate"} powers={powers} bag={shelf.length} goals={{ done: missions.filter(isDone).length, all: missions.length }}
+              muted={muted} onMute={toggleMute} onInspect={inspect} onOffer={makeOffer} onPass={passCustomer} onPower={usePower} onShare={() => haggle?.brag && setShare(haggle.brag)} onBag={() => setPeek("bag")} onBrain={ai ? () => setPeek("brain") : null} onFeedback={openFeedback}
             />
             {streakPop && (
               <div className="fixed inset-x-0 top-[22%] z-50 flex justify-center pointer-events-none" style={{ zoom }}>
@@ -679,7 +689,7 @@ export default function Game() {
           </>
         )}
 
-        {screen === "dayEnd" && <Evening day={day} cash={cash} profit={profit} lives={MAX_STRIKES - strikes} shelf={shelf} missions={missions} onNext={() => loadDay(day + 1)} />}
+        {screen === "dayEnd" && <Evening day={day} cash={cash} profit={profit} lives={MAX_STRIKES - strikes} shelf={shelf} missions={missions} onNext={() => loadDay(day + 1)} onFeedback={openFeedback} />}
 
         {screen === "gameOver" && (
           <GameOver won={won} busted={strikes >= MAX_STRIKES} score={finalScore} best={best} stats={stats} xpGain={xpGain} player={player} day={day} board={board} onShare={setShare} onReplay={startGame} onHome={() => { sfx.tap(); setScreen("welcome"); }}

@@ -73,7 +73,7 @@ export default function Home({ xp, player, setPlayer, best, daily, found, error,
                 <div className="flex justify-center" style={{ marginTop: c.tall ? -12 : 0 }}>
                   {/* Looks like a box you can type in (a pencil and a glow while empty), so nobody mistakes it for a sign. */}
                   <label className="namefield"><span aria-hidden>✏️</span>
-                    <input className={`nameplate ${shownName ? "" : "empty"}`} placeholder="Type your name" value={shownName} maxLength={24} onChange={(e) => setPlayer(e.target.value)} aria-label="Your name" autoComplete="nickname" enterKeyHint="go" onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); onStart(); } }} />
+                    <input className={`nameplate ${shownName ? "" : "empty"}`} placeholder="Type your name here" value={shownName} maxLength={24} onChange={(e) => setPlayer(e.target.value)} aria-label="Your name" autoComplete="nickname" enterKeyHint="go" onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); onStart(); } }} />
                   </label>
                 </div>
                 {error && <p className="on-scene text-center !text-rose-300 text-[15px] mt-1">{error}</p>}
@@ -168,9 +168,9 @@ export function AskName({ onDone, onClose }: { onDone: (name: string) => void; o
     <Overlay>
       <form className="ticket p-4 flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); go(); }}>
         <p className="font-display text-[24px] text-stone-900 text-center leading-tight">What&apos;s your name?</p>
-        <p className="text-center text-stone-700 text-[15px] leading-snug -mt-1">It goes on your shop sign and the Top runs board. A nickname is fine.</p>
+        <p className="text-center text-stone-700 text-[15px] leading-snug -mt-1">You need a name to play. It goes on your shop sign and the Top runs board, and a nickname is fine.</p>
         <label className="namefield !w-full"><span aria-hidden>✏️</span>
-          <input autoFocus className="nameplate" placeholder="Type your name" aria-label="Your name" maxLength={24} value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} autoComplete="nickname" enterKeyHint="go" />
+          <input autoFocus className="nameplate" placeholder="Type your name here" aria-label="Your name" maxLength={24} value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} autoComplete="nickname" enterKeyHint="go" />
         </label>
         {err && <p className="text-rose-600 text-sm text-center font-semibold">{err}</p>}
         <button type="submit" className="btn-go font-display !text-2xl">Play</button>

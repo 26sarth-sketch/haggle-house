@@ -27,14 +27,14 @@ export function Days({ day, done = 0 }: { day: number; done?: number }) {
   );
 }
 
-export default function Morning({ day, news, customers, missions, spun, cash, muted, onMute, onPrize, onBrain, onGo }: {
-  day: number; news: string; customers: { id: string; key: string; role: string }[]; missions: Mission[]; spun: boolean; cash: number; muted: boolean; onMute: () => void; onPrize: (p: Prize) => void; onBrain: () => void; onGo: () => void;
+export default function Morning({ day, news, customers, missions, spun, cash, muted, onMute, onPrize, onBrain, onGo, onFeedback }: {
+  day: number; news: string; customers: { id: string; key: string; role: string }[]; missions: Mission[]; spun: boolean; cash: number; muted: boolean; onMute: () => void; onPrize: (p: Prize) => void; onBrain: () => void; onGo: () => void; onFeedback: () => void;
 }) {
   const [step, setStep] = useState<"paper" | "wheel" | "go">("paper");
   const [won, setWon] = useState<{ icon: string; label: string } | null>(null);
   const after = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => { const t = setTimeout(() => { sfx.stamp(); buzz("tap"); }, 420); return () => { clearTimeout(t); if (after.current) clearTimeout(after.current); }; }, []);
-  const away = () => { if (step !== "paper") return; sfx.whoosh(); setStep(spun ? "go" : "wheel"); };
+  const away = () => { if (step !== "paper") return; sfx.whoosh(); setStep(spun || day === 1 ? "go" : "wheel"); }; // Day 1 skips the wheel: one less thing to learn
   return (
     <MotionConfig reducedMotion="user">
       <Screen label={`Morning of day ${day}`} className="!bg-transparent">
@@ -46,6 +46,7 @@ export default function Morning({ day, news, customers, missions, spun, cash, mu
               <div className="absolute z-40 flex items-center gap-2" style={{ right: 10 + c.right, top: 8 + c.top }}>
                 <Purse value={cash} />
                 <Round icon="🧠" label="How the AI set today's difficulty" tone="dark" size={38} onClick={() => { sfx.tap(); onBrain(); }} />
+                <Round icon="💬" label="Give feedback" tone="dark" size={38} onClick={() => { sfx.tap(); onFeedback(); }} />
                 <Round icon={muted ? "🔇" : "🔊"} label={muted ? "Sound on" : "Mute"} tone="dark" size={38} onClick={onMute} />
               </div>
               <div className="absolute z-30 flex flex-col items-center gap-1" style={c.tall ? { left: 0, width: c.W, top: 54 + c.top } : { left: 26 + c.left, top: 18 + c.top }}>
@@ -64,6 +65,7 @@ export default function Morning({ day, news, customers, missions, spun, cash, mu
                 {step === "paper" && <Paper key="paper" c={c} y={mid} news={news} onAway={away} />}
                 {step === "wheel" && (
                   <motion.div key="wheel" className="absolute z-30" style={{ left: c.W / 2 - wheel / 2, top: mid - wheel / 2 + (c.tall ? 22 : 0), width: wheel, height: wheel }} initial={{ y: -c.H, rotate: -40 }} animate={{ y: 0, rotate: 0 }} exit={{ scale: 0, opacity: 0, transition: { duration: 0.3 } }} transition={{ type: "spring", stiffness: 110, damping: 13 }}>
+                    {!won && <p className="badge-word absolute left-1/2 -translate-x-1/2 w-max text-center !text-[22px] z-10" style={{ top: wheel + 14 }}>Tap the wheel for a free gift</p>}
                     <div style={{ opacity: won ? 0.35 : 1, transition: "opacity 0.3s" }}><LuckyWheel size={wheel} onPrize={(p, icon, label) => { setWon({ icon, label }); onPrize(p); after.current = setTimeout(() => setStep("go"), 1500); }} /></div>
                     {won && (
                       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none" role="status">
@@ -75,8 +77,8 @@ export default function Morning({ day, news, customers, missions, spun, cash, mu
                   </motion.div>
                 )}
                 {step === "go" && (
-                  <motion.div key="go" className="absolute z-30 flex flex-col items-center gap-4" style={{ left: 0, width: c.W, top: mid - (c.tall ? 130 : 74) }} initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 190, damping: 15 }}>
-                    <Missions missions={missions} size={c.tall ? 82 : 92} />
+                  <motion.div key="go" className="absolute z-30 flex flex-col items-center gap-4" style={{ left: 0, width: c.W, top: mid - (c.tall ? (day === 1 ? 172 : 130) : 74) }} initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 190, damping: 15 }}>
+                    {day === 1 ? <HowADay goal={cash} /> : <Missions missions={missions} size={c.tall ? 82 : 92} />}
                     {c.tall && <Go onGo={onGo} />}
                   </motion.div>
                 )}
@@ -91,7 +93,35 @@ export default function Morning({ day, news, customers, missions, spun, cash, mu
 }
 
 function Go({ onGo }: { onGo: () => void }) {
-  return <Round icon="🔨" label="Go to the morning auction" tone="green" size={124} className="animate-bob" onClick={() => { sfx.gavel(); onGo(); }}><span className="round-word !text-[30px]">Go!</span></Round>;
+  return (
+    <span className="flex flex-col items-center gap-2">
+      <span aria-hidden className="badge-word !text-[21px]">Start the auction</span>
+      <Round icon="🔨" label="Go to the morning auction" tone="green" size={124} className="animate-bob" onClick={() => { sfx.gavel(); onGo(); }}><span className="round-word !text-[30px]">Go!</span></Round>
+    </span>
+  );
+}
+
+// The first morning: the whole game in three lines, so nobody has to guess what a day is for.
+function HowADay({ goal }: { goal: number }) {
+  const steps: [string, string][] = [
+    ["🔨", "Win containers at the auction"],
+    ["🏪", "Sell what's inside in your shop"],
+    ["🏆", `Have more than ${Math.round(goal).toLocaleString("en-IN")} coins after Day 3 to win`],
+  ];
+  return (
+    <div className="how-day" aria-label="How a day works">
+      <p className="how-day-title">How a day works</p>
+      <ol className="flex flex-col gap-2">
+        {steps.map(([icon, text], i) => (
+          <li key={icon} className="flex items-center gap-3">
+            <span className="how-day-num" aria-hidden>{i + 1}</span>
+            <span className="text-[30px] leading-none" aria-hidden>{icon}</span>
+            <span className="leading-tight">{text}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
 }
 
 // The paper spins in and slaps down. Throw it away when you've read it, or wait.
@@ -110,6 +140,7 @@ function Paper({ c, y, news, onAway }: { c: Canvas; y: number; news: string; onA
       <button type="button" {...finger} onClick={(e) => { if (e.detail === 0) onAway(); }} aria-label={`Today's news: ${news}. Tap to carry on`} className="newspaper" style={{ transform: at ? `translate(${at.x}px,${at.y}px) rotate(${at.x / 14}deg)` : undefined, transition: at ? "none" : "transform 0.25s" }}>
         <span className="newspaper-name">The Daily Haggle</span>
         <span className="newspaper-news" style={{ fontSize: news.length > 90 ? 21 : news.length > 60 ? 24 : 28 }}>{news}</span>
+        <span aria-hidden className="newspaper-tap">Tap to carry on</span>
       </button>
       {hint && <Hand move="right" style={{ left: "64%", top: "80%" }} className="!text-[60px]" />}
     </motion.div>
@@ -117,7 +148,7 @@ function Paper({ c, y, news, onAway }: { c: Canvas; y: number; news: string; onA
 }
 
 // THE EVENING: the profit counts up, what's left is on the shelf, and tomorrow is one tap away.
-export function Evening({ day, cash, profit, lives, shelf, missions, onNext }: { day: number; cash: number; profit: number; lives: number; shelf: { token: string; emoji: string }[]; missions: Mission[]; onNext: () => void }) {
+export function Evening({ day, cash, profit, lives, shelf, missions, onNext, onFeedback }: { day: number; cash: number; profit: number; lives: number; shelf: { token: string; emoji: string }[]; missions: Mission[]; onNext: () => void; onFeedback: () => void }) {
   useEffect(() => { const t = setTimeout(() => (profit > 0 ? sfx.register() : sfx.whoosh()), 500); return () => clearTimeout(t); }, [profit]);
   return (
     <MotionConfig reducedMotion="user">
@@ -126,7 +157,7 @@ export function Evening({ day, cash, profit, lives, shelf, missions, onNext }: {
           <>
             <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(15,9,6,0.5), rgba(15,9,6,0.1) 30%, rgba(15,9,6,0.3) 60%, rgba(15,9,6,0.85))" }} />
             <div className="absolute z-40" style={{ left: 10 + c.left, top: 8 + c.top }}><span className="lots !gap-0.5" aria-label={`${lives} lives left`}>{"❤️".repeat(lives)}{"🖤".repeat(Math.max(0, 3 - lives))}</span></div>
-            <div className="absolute z-40" style={{ right: 10 + c.right, top: 8 + c.top }}><Purse value={cash} /></div>
+            <div className="absolute z-40 flex items-center gap-2" style={{ right: 10 + c.right, top: 8 + c.top }}><Purse value={cash} /><Round icon="💬" label="Give feedback" tone="dark" size={38} onClick={() => { sfx.tap(); onFeedback(); }} /></div>
             <div className="absolute flex flex-col items-center" style={c.tall ? { left: 0, width: c.W, top: 62 + c.top } : { left: 30 + c.left, width: c.W * 0.4, top: 70 + c.top }}>
               <Days day={day + 1} done={day} />
               {profit > 0 && <span className="relative"><Burst n={26} spread={230} drop={460} size={36} /></span>}

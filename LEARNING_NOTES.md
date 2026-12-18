@@ -445,3 +445,24 @@ The full testing kit (message to send, screen-recording steps, results table) is
 **Explain it to me:** it's like a shop with a guest book that looks like a painting on the wall, so nobody signs it. We made it look like a book with a pen, and the doorman now asks your name if you walk past it.
 
 **Viva line:** "User testing showed that a design choice hid an important feature. We fixed it the same day, and that's why every tester in our database now has their own name."
+
+**Later the same day, a name became compulsory and feedback got easier to reach:**
+- Nothing that gets recorded can start without a name: Play, the Daily crate and Rate us all ask "What's your name?" first. The box now says "Type your name here".
+- A 💬 Give feedback button now sits on the morning, shop and evening screens, so players can give feedback any time. They aren't limited to the home screen, the check-in after day 1 and the end of the game. The shop pauses while the form is open. The button isn't on the auction screen, because the auction clock keeps running and a player typing feedback would lose the container.
+- **Why it matters for Milestone 3:** every record in the database now has a real name, so we can match each piece of feedback to the person who gave it.
+
+## Making the game simpler to understand (18 Dec 2026)
+
+**What the data showed:** on the morning of 18 Dec, four testers on phones started a game, but none of them reached the first auction. Only Sarth's own game got that far. We could tell because the usage log records "game started", and the auction asks the server for its first container as soon as you arrive there. For all four testers, that auction request never came. So people were getting lost on the very first screen of Day 1.
+
+**Why:** the first morning asked a brand-new player to do three things in a row, with almost no words: read a newspaper, spin a lucky wheel, then look at a list of missions and find a round "Go!" button. Nothing said what the game was about.
+
+**What we changed:**
+- **Day 1 morning:** no lucky wheel. Instead, a card explains "How a day works" in three numbered lines: win containers at the auction, sell what's inside in your shop, and have more than your starting coins after Day 3 to win. The Go button is labelled **"Start the auction"**.
+- **The newspaper** says "Tap to carry on".
+- **Day 2 and 3 mornings:** the lucky wheel comes back, labelled "Tap the wheel for a free gift".
+- **In the shop**, every customer has a coloured tag. Blue means "Selling to you: buy it cheap" and gold means "Buying from you: sell it high". Before, players had to guess from the customer's words whether they were buying or selling.
+
+**Explain it to me:** it's like a board game. You don't hand someone every card at once; you show them what one turn looks like first. The extras (the wheel, missions) come in once they know the basics.
+
+**Viva line:** "Our usage log showed exactly where new players dropped off, which was the first morning. So we cut that screen down and said the goal in plain words. That's using data from real players to fix a design."
