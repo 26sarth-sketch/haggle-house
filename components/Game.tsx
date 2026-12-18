@@ -11,7 +11,7 @@ import ShareCard, { type ShareData } from "./ui/ShareCard";
 import { Overlay, Panel, useZoom } from "./ui/Popup";
 import Counter from "./Counter";
 import { Shutter, Taps } from "./ui/Fx";
-import Home from "./Home";
+import Home, { AskName } from "./Home";
 import Morning, { Evening } from "./Morning";
 import GameOver, { Board, Rate, type XpGain } from "./GameOver";
 import Verdict, { type Reveal } from "./Verdict";
@@ -134,7 +134,7 @@ export default function Game() {
   const [dailyXp, setDailyXp] = useState(0);
   const [share, setShare] = useState<ShareData | null>(null);
   const [peek, setPeek] = useState<"bag" | "brain" | "plan" | null>(null); // a quick look at your shelf or at what the AI did
-  const [menu, setMenu] = useState<"board" | "styles" | "album" | "rate" | null>(null);
+  const [menu, setMenu] = useState<"board" | "styles" | "album" | "rate" | "name" | null>(null);
   // Feedback from players (Milestone 3): what they said, shown back to them as a thank-you card
   const [stars, setStars] = useState(0);
   const [thanks, setThanks] = useState<{ rating: number; fun: string; issue: string; at: Date } | null>(null);
@@ -265,8 +265,17 @@ export default function Game() {
     if (afterTutorial.current === "play") startGame(); else setScreen("welcome");
   }
   function pressStart() {
+    // No name yet (or only the old "Shop owner" stand-in): ask for one first, so every player is told apart.
+    if (!player.trim() || player.trim() === "Shop owner") { sfx.tap(); setMenu("name"); return; }
     sfx.register();
     if (localStorage.getItem("hh_tutorial")) startGame(); else openTutorial("play"); // first time here: learn by doing
+  }
+  function nameChosen(name: string) {
+    setPlayer(name);
+    localStorage.setItem("hh_name", name);
+    setMenu(null);
+    sfx.register();
+    if (localStorage.getItem("hh_tutorial")) startGame(name); else openTutorial("play");
   }
   function openDaily() {
     sfx.gavel();
@@ -287,8 +296,9 @@ export default function Game() {
   }
 
   // ---------- Starting a game and a day ----------
-  async function startGame() {
-    const name = player.trim().slice(0, 24) || "Shop owner";
+  async function startGame(typed?: unknown) {
+    // `typed` is the name just entered; buttons that call this directly pass nothing useful, so only a string counts.
+    const name = (typeof typed === "string" ? typed : player).trim().slice(0, 24) || "Shop owner";
     localStorage.setItem("hh_name", name);
     setPlayer(name);
     const sid = crypto.randomUUID();
@@ -688,6 +698,7 @@ export default function Game() {
         )}
 
         {menu === "styles" && <Overlay><Panel title="My style"><StylePicker xp={xp} look={look} onPick={(slot, id) => setLook((old) => { const l = { ...old, [slot]: id }; saveLook(l); return l; })} /></Panel><button className="btn-go mt-3" onClick={() => { sfx.tap(); setMenu(null); }}>Done</button></Overlay>}
+        {menu === "name" && <AskName onDone={nameChosen} onClose={() => setMenu(null)} />}
         {menu === "rate" && <Rate rating={stars} setRating={setStars} onClose={() => setMenu(null)} onSend={async (fun, issue) => { await sendFeedback({ rating: stars, fun, issue }); setMenu(null); }} />}
         {thanks && (
           <Overlay>

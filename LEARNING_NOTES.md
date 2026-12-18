@@ -430,3 +430,18 @@ We put our auction next to the Bid Wars screenshots again and asked what makes t
 **Viva line:** "To test with real players we log four events (start, day end, game end and feedback) through one small server route that accepts only those four types. We store no personal data beyond a nickname. Testers screenshot the thank-you card as proof, and the rows are kept in a database because Vercel's free plan deletes logs after an hour."
 
 The full testing kit (message to send, screen-recording steps, results table) is in `docs/M3_User_Testing.md`.
+
+## Fix from tester feedback: "there's no option to write my name" (18 Dec 2026)
+
+**What testers said:** friends playing on their phones said they couldn't find where to type their name.
+
+**Why it happened:** the name box was there, but it was styled as a gold shop sign. On a phone it read as decoration, not as a place to type. Most people went straight for the huge green Play button. The game then quietly named them "Shop owner", so every tester showed up in the records with the same name.
+
+**What we changed:**
+- The name box is now white with a ✏️ pencil and the words "Type your name". It glows gently until a name is typed.
+- If you tap Play without a name, a "What's your name?" pop-up asks for one before the game starts. It won't accept an empty name. Old "Shop owner" players are asked once too.
+- Pressing Go on the phone keyboard starts the game.
+
+**Explain it to me:** it's like a shop with a guest book that looks like a painting on the wall, so nobody signs it. We made it look like a book with a pen, and the doorman now asks your name if you walk past it.
+
+**Viva line:** "User testing showed that a design choice hid an important feature. We fixed it the same day, and that's why every tester in our database now has their own name."

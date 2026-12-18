@@ -32,7 +32,8 @@ export default function Home({ xp, player, setPlayer, best, daily, found, error,
   const [poke, setPoke] = useState<{ i: number; n: number } | null>(null);
   if (!ready) return <h1 className="logo text-center mt-14 !text-[82px]">Haggle<br />House</h1>;
   const level = levelFor(xp);
-  const tiles = [["💎", `${found}/${ALBUM_SIZE}`, "My collection", () => onMenu("album")], ["🎓", "Learn", "How to play", onTutorial], ["🏆", best > 0 ? fmt(best) : "Top runs", "Top runs", () => onMenu("board")], ["🎨", "Style", "My style", () => onMenu("styles")], ["💬", "Rate us", "Give feedback", () => onMenu("rate")]] as const;
+  const shownName = player === "Shop owner" ? "" : player;
+  const tiles =[["💎", `${found}/${ALBUM_SIZE}`, "My collection", () => onMenu("album")], ["🎓", "Learn", "How to play", onTutorial], ["🏆", best > 0 ? fmt(best) : "Top runs", "Top runs", () => onMenu("board")], ["🎨", "Style", "My style", () => onMenu("styles")], ["💬", "Rate us", "Give feedback", () => onMenu("rate")]] as const;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -70,7 +71,10 @@ export default function Home({ xp, player, setPlayer, best, daily, found, error,
               {c.tall && <div aria-hidden className="absolute inset-x-0 bottom-0 z-20 counter-top" style={{ top: bar }} />}
               <div className="absolute z-30" style={c.tall ? { left: 0, width: c.W, top: bar } : { right: 18 + c.right, width: side, top: Math.max(70, (c.H - 380) / 2 + 34) }}>
                 <div className="flex justify-center" style={{ marginTop: c.tall ? -12 : 0 }}>
-                  <input className="nameplate" placeholder="Your name" value={player === "Shop owner" ? "" : player} maxLength={24} onChange={(e) => setPlayer(e.target.value)} aria-label="Your name" />
+                  {/* Looks like a box you can type in (a pencil and a glow while empty), so nobody mistakes it for a sign. */}
+                  <label className="namefield"><span aria-hidden>✏️</span>
+                    <input className={`nameplate ${shownName ? "" : "empty"}`} placeholder="Type your name" value={shownName} maxLength={24} onChange={(e) => setPlayer(e.target.value)} aria-label="Your name" autoComplete="nickname" enterKeyHint="go" onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); onStart(); } }} />
+                  </label>
                 </div>
                 {error && <p className="on-scene text-center !text-rose-300 text-[15px] mt-1">{error}</p>}
                 <div className="flex items-center gap-3" style={{ padding: c.tall ? "10px 14px 0" : "16px 0 0" }}>
@@ -148,5 +152,30 @@ function Rules() {
     <ul className="flex flex-col gap-2 text-[15px] font-semibold leading-snug">
       {[["🏁", "Three days. End with more coins than you started with."], ["🔨", "Auctions: push your paddle up to bid. Push further to bid bigger."], ["🚐", "Three finds a day fit in your van. The yard buys the rest for 70%."], ["🔍", "Shop: tap an item to look for signs of a fake."], ["🤝", "Drag along the rope to set your price, then push it across."], ["🚪", "Swipe a customer away to say no."], ["❤️", "Buy three fakes and the shop closes."], ["🔥", "Good deals in a row are worth up to three times the stars."], ["⭐", "Score = profit + stars. Every game also earns XP for a better shop."]].map(([i, t]) => <li key={t} className="flex items-center gap-3"><span className="text-[28px] leading-none">{i}</span><span>{t}</span></li>)}
     </ul>
+  );
+}
+
+// Asked when someone taps Play without a name, so every player (and every tester record) has one.
+export function AskName({ onDone, onClose }: { onDone: (name: string) => void; onClose: () => void }) {
+  const [name, setName] = useState("");
+  const [err, setErr] = useState("");
+  const go = () => {
+    const n = name.trim().slice(0, 24);
+    if (!n) { setErr("Type a name or a nickname first."); return; }
+    onDone(n);
+  };
+  return (
+    <Overlay>
+      <form className="ticket p-4 flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); go(); }}>
+        <p className="font-display text-[24px] text-stone-900 text-center leading-tight">What&apos;s your name?</p>
+        <p className="text-center text-stone-700 text-[15px] leading-snug -mt-1">It goes on your shop sign and the Top runs board. A nickname is fine.</p>
+        <label className="namefield !w-full"><span aria-hidden>✏️</span>
+          <input autoFocus className="nameplate" placeholder="Type your name" aria-label="Your name" maxLength={24} value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} autoComplete="nickname" enterKeyHint="go" />
+        </label>
+        {err && <p className="text-rose-600 text-sm text-center font-semibold">{err}</p>}
+        <button type="submit" className="btn-go font-display !text-2xl">Play</button>
+      </form>
+      <button type="button" className="btn-secondary font-display text-lg mt-3" onClick={onClose}>Back</button>
+    </Overlay>
   );
 }
