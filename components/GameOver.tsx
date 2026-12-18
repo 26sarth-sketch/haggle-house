@@ -16,14 +16,21 @@ import { sfx } from "@/lib/sound";
 const fmt = (n: number) => Math.round(n).toLocaleString("en-IN");
 export interface XpGain { before: number; after: number; parts: XpBreakdown[] }
 
-export default function GameOver({ won, busted, score, best, stats, xpGain, player, day, board, onFeedback, onShare, onReplay, onHome }: {
-  won: boolean; busted: boolean; score: number; best: number; stats: { fakesBought: number; fakesSpotted: number; deals: number }; xpGain: XpGain | null; player: string; day: number; board: Run[];
+export default function GameOver({ ask, won, busted, score, best, stats, xpGain, player, day, board, onFeedback, onShare, onReplay, onHome }: {
+  ask: boolean; won: boolean; busted: boolean; score: number; best: number; stats: { fakesBought: number; fakesSpotted: number; deals: number }; xpGain: XpGain | null; player: string; day: number; board: Run[];
   onFeedback: (f: { rating: number; fun: string; issue: string }) => Promise<unknown>; onShare: (d: ShareData) => void; onReplay: () => void; onHome: () => void;
 }) {
   const [rating, setRating] = useState(0);
   const [pop, setPop] = useState<"board" | "rate" | null>(null);
   const [sent, setSent] = useState(false);
   const newBest = score > 0 && score >= best;
+  // The feedback survey's only automatic moment: once the score has counted up (later if a new rank is being celebrated).
+  const rankUp = !!xpGain && levelFor(xpGain.after).level > levelFor(xpGain.before).level;
+  useEffect(() => {
+    if (!ask) return;
+    const t = setTimeout(() => setPop((p) => p ?? "rate"), rankUp ? 6000 : 3000);
+    return () => clearTimeout(t);
+  }, [ask, rankUp]);
   const share = () => { sfx.tap(); onShare({
     kicker: won ? "I saved the shop!" : busted ? `Busted on level ${day}` : "I lost money!", headline: fmt(score), good: won, icon: won ? "🏆" : busted ? "🚔" : "📉", player,
     caption: `${stats.deals} deals, ${stats.fakesSpotted} fakes spotted`,
@@ -71,13 +78,13 @@ export default function GameOver({ won, busted, score, best, stats, xpGain, play
         }}
       </Screen>
       {pop === "board" && <Overlay><Panel title="Top runs"><Board board={board} now /></Panel><button className="btn-go mt-3" onClick={() => { sfx.tap(); setPop(null); }}>Close</button></Overlay>}
-      {pop === "rate" && <Rate rating={rating} setRating={setRating} onClose={() => setPop(null)} onSend={async (fun, issue) => { await onFeedback({ rating, fun, issue }); setSent(true); setPop(null); }} />}
+      {pop === "rate" && <Rate title="How was your run?" rating={rating} setRating={setRating} onClose={() => setPop(null)} onSend={async (fun, issue) => { await onFeedback({ rating, fun, issue }); setSent(true); setPop(null); }} />}
     </MotionConfig>
   );
 }
 
 // Your stars, plus two optional questions. This is the feedback we read to improve the game.
-export function Rate({ rating, setRating, onSend, onClose }: { rating: number; setRating: (n: number) => void; onSend: (fun: string, issue: string) => Promise<void>; onClose: () => void }) {
+export function Rate({ title = "How's Haggle House so far?", rating, setRating, onSend, onClose }: { title?: string; rating: number; setRating: (n: number) => void; onSend: (fun: string, issue: string) => Promise<void>; onClose: () => void }) {
   const [fun, setFun] = useState("");
   const [issue, setIssue] = useState("");
   const [err, setErr] = useState("");
@@ -85,7 +92,7 @@ export function Rate({ rating, setRating, onSend, onClose }: { rating: number; s
   return (
     <Overlay>
       <div className="ticket p-4 flex flex-col gap-2.5">
-        <p className="font-display text-[22px] text-stone-900 text-center leading-tight">How&apos;s Haggle House so far?</p>
+        <p className="font-display text-[22px] text-stone-900 text-center leading-tight">{title}</p>
         <div className="flex justify-center gap-1">{[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" aria-label={`${n} stars`} onClick={() => { sfx.pop(); setRating(n); }} className={`text-[40px] leading-none ${n <= rating ? "" : "opacity-30 grayscale"}`}>⭐</button>)}</div>
         <textarea className={box} rows={2} maxLength={500} placeholder="Most fun part?" aria-label="Most fun part?" value={fun} onChange={(e) => setFun(e.target.value)} />
         <textarea className={box} rows={2} maxLength={500} placeholder="Anything confusing or broken?" aria-label="Anything confusing or broken?" value={issue} onChange={(e) => setIssue(e.target.value)} />

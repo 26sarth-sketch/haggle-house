@@ -139,12 +139,13 @@ export default function Game() {
   // Feedback from players (Milestone 3): what they said, shown back to them as a thank-you card
   const [stars, setStars] = useState(0);
   const [thanks, setThanks] = useState<{ rating: number; fun: string; issue: string; at: Date } | null>(null);
-  const askedAfterDay1 = useRef(false);
-  const screenNow = useRef<Screen>("welcome");
-  useEffect(() => { screenNow.current = screen; }, [screen]);
+  // The survey never interrupts a run: it pops up on the summary screen once a run is over, once per visit.
+  const feedbackAsked = useRef(false);
+  const [askOnSummary, setAskOnSummary] = useState(false);
   const where = () => (screen === "welcome" ? "home" : screen === "dayEnd" ? `after day ${day}` : screen);
   async function sendFeedback(f: { rating: number; fun: string; issue: string }, extra: Record<string, unknown> = {}) {
     await post("/api/log", { kind: "feedback", player: player || "Guest", sessionId: sessionId || "none", data: { ...f, where: where(), day, ...extra } });
+    feedbackAsked.current = true;
     setThanks({ ...f, at: new Date() });
   }
   // Who started playing, on what kind of screen. No personal details: just the name they typed.
@@ -603,7 +604,6 @@ export default function Game() {
     post("/api/log", { kind: "day_end", player, sessionId, data: { day, cash: cashRef(), strikes, ...stats } }).catch(() => {});
     nextPlan.current = { key: `${sessionId}|${seed}|${day + 1}`, p: fetchDay(day + 1, seed, sessionId, player, { cash: cashRef(), profit: cashRef() - startCash, strikes, ...stats }) };
     setScreen("dayEnd");
-    if (day === 1 && !askedAfterDay1.current) { askedAfterDay1.current = true; setTimeout(() => { if (screenNow.current === "dayEnd") { setStars(0); setMenu("rate"); } }, 2600); } // a quick check-in, in case they stop early
   }
 
   function finishGame(didWin: boolean, finalCash: number) {
@@ -618,6 +618,8 @@ export default function Game() {
     setFinalScore(s);
     setBoard(addRun({ name: player, score: s, won: didWin, day, at: Date.now() }));
     if (s > best) { localStorage.setItem("hh_best", String(s)); setBest(s); }
+    setAskOnSummary(!feedbackAsked.current);
+    feedbackAsked.current = true;
     setScreen("gameOver");
     (didWin ? sfx.win : sfx.lose)();
     post("/api/log", {
@@ -701,7 +703,7 @@ export default function Game() {
         {screen === "dayEnd" && <Evening day={day} cash={cash} profit={profit} lives={MAX_STRIKES - strikes} shelf={shelf} missions={missions} onNext={() => loadDay(day + 1)} onFeedback={openFeedback} />}
 
         {screen === "gameOver" && (
-          <GameOver won={won} busted={strikes >= MAX_STRIKES} score={finalScore} best={best} stats={stats} xpGain={xpGain} player={player} day={day} board={board} onShare={setShare} onReplay={startGame} onHome={() => { sfx.tap(); setScreen("welcome"); }}
+          <GameOver ask={askOnSummary} won={won} busted={strikes >= MAX_STRIKES} score={finalScore} best={best} stats={stats} xpGain={xpGain} player={player} day={day} board={board} onShare={setShare} onReplay={startGame} onHome={() => { sfx.tap(); setScreen("welcome"); }}
             onFeedback={(f) => sendFeedback(f, { won, score: finalScore })} />
         )}
 

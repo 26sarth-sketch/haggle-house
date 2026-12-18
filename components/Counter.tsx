@@ -183,15 +183,16 @@ export default function Counter({ deal, waiting, day, time, wall, decor, cash, l
                 <>
                   <Rope c={c} lo={lo} hi={hi} theirs={deal.standing} mine={mine} look={deal.look} locked={!open} hint={open && !coach && !tried.rope && (tried.look || !deal.seller || deal.inspected)} x={c.tall ? 44 : c.W * 0.3} w={c.tall ? c.W - 88 : c.W * 0.42} y={c.tall ? c.H - 152 - c.bottom : c.H - 54 - c.bottom}
                     onSet={(n) => { setTried((t) => (t.rope ? t : { ...t, rope: true })); set(n); }} />
-                  <div className="absolute z-40 flex items-center gap-2.5" style={c.tall ? { left: 12, bottom: 18 + c.bottom } : { left: 12 + c.left, bottom: 24 + c.bottom }}>
-                    <Round icon="🚪" label={deal.seller ? "Pass" : "Refuse"} tone="red" size={66} disabled={!open} onClick={() => { sfx.whoosh(); onPass(); }} />
-                    {!tutorial && <Round icon={POWER_INFO[deal.seller ? "xray" : "charm"].icon} label={`${POWER_INFO[deal.seller ? "xray" : "charm"].name}: ${POWER_INFO[deal.seller ? "xray" : "charm"].what}`} tone="dark" size={50} count={powers[deal.seller ? "xray" : "charm"]}
+                  {/* Phones: the bottom row is a tight fit, so the side buttons are a little smaller and keep 18 from each edge, with a gap to the coins */}
+                  <div className={`absolute z-40 flex items-center ${c.tall ? "gap-2" : "gap-2.5"}`} style={c.tall ? { left: 18 + c.left, bottom: 22 + c.bottom } : { left: 12 + c.left, bottom: 24 + c.bottom }}>
+                    <Round icon="🚪" label={deal.seller ? "Pass" : "Refuse"} tone="red" size={c.tall ? 58 : 66} disabled={!open} onClick={() => { sfx.whoosh(); onPass(); }} />
+                    {!tutorial && <Round icon={POWER_INFO[deal.seller ? "xray" : "charm"].icon} label={`${POWER_INFO[deal.seller ? "xray" : "charm"].name}: ${POWER_INFO[deal.seller ? "xray" : "charm"].what}`} tone="dark" size={c.tall ? 46 : 50} count={powers[deal.seller ? "xray" : "charm"]}
                       disabled={!open || powers[deal.seller ? "xray" : "charm"] <= 0 || (deal.seller ? deal.xray !== undefined : !!deal.charmed)} onClick={() => onPower(deal.seller ? "xray" : "charm")} />}
                   </div>
                   <div className="absolute z-40" style={c.tall ? { left: c.W / 2 - 58, bottom: 10 + c.bottom } : { right: 18 + c.right, bottom: 18 + c.bottom }}><Push c={c} amount={mine} seller={deal.seller} on={open} hint={open && !coach && tried.rope && !tried.offer} onGo={() => offer()} /></div>
-                  {!tutorial && <div className="absolute z-40 flex items-center gap-2.5" style={c.tall ? { right: 12, bottom: 18 + c.bottom } : { left: 160 + c.left, bottom: 24 + c.bottom }}>
-                    {deal.seller && <Round icon={POWER_INFO.charm.icon} label={`${POWER_INFO.charm.name}: ${POWER_INFO.charm.what}`} tone="dark" size={50} count={powers.charm} disabled={!open || powers.charm <= 0 || !!deal.charmed} onClick={() => onPower("charm")} />}
-                    <Round icon="✅" label={`Take their price: ${fmt(deal.standing)}`} tone="cream" size={66} disabled={!open || (deal.seller && deal.standing > cash)} onClick={() => { set(deal.standing); offer(deal.standing); }}><span className="round-word">{fmt(deal.standing)}</span></Round>
+                  {!tutorial && <div className={`absolute z-40 flex items-center ${c.tall ? "gap-2" : "gap-2.5"}`} style={c.tall ? { right: 18 + c.right, bottom: 22 + c.bottom } : { left: 160 + c.left, bottom: 24 + c.bottom }}>
+                    {deal.seller && <Round icon={POWER_INFO.charm.icon} label={`${POWER_INFO.charm.name}: ${POWER_INFO.charm.what}`} tone="dark" size={c.tall ? 46 : 50} count={powers.charm} disabled={!open || powers.charm <= 0 || !!deal.charmed} onClick={() => onPower("charm")} />}
+                    <Round icon="✅" label={`Take their price: ${fmt(deal.standing)}`} tone="cream" size={c.tall ? 58 : 66} disabled={!open || (deal.seller && deal.standing > cash)} onClick={() => { set(deal.standing); offer(deal.standing); }}><span className="round-word">{fmt(deal.standing)}</span></Round>
                   </div>}
                 </>
               )}
