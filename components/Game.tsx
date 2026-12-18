@@ -353,7 +353,7 @@ export default function Game() {
       setScreen("dayIntro");
       preloadFirstLot({ day: d, seed: s, history: historyRef.current, player: name, sessionId: sid }); // ready by the time they press Go
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : "Could not load the day");
+      setErrorMsg(e instanceof Error ? e.message : "Could not load the level");
       setScreen("welcome");
     }
   }
@@ -654,7 +654,7 @@ export default function Game() {
         {screen === "dailyResult" && daily.last && <DailyResult save={daily} xp={dailyXp} onShare={() => { sfx.tap(); setShare(dailyShare(daily, player)); }} onHome={() => { sfx.tap(); setScreen("welcome"); }} />}
 
         {screen === "loading" && (
-          <div role="status" aria-label="Planning your day" className="fixed inset-0 flex flex-col items-center justify-center gap-8">
+          <div role="status" aria-label="Planning the next level" className="fixed inset-0 flex flex-col items-center justify-center gap-8">
             <ItemArt emoji="⏱️" className="w-40 h-40 animate-sway" />
             <span className="dots dots-big"><i /><i /><i /></span>
           </div>
@@ -710,7 +710,7 @@ export default function Game() {
         {peek && (
           <Overlay>
             {peek === "brain" && ai && <ThinkingPanel title={`${haggle?.customer.name ?? "Customer"}'s AI brain`} info={ai} />}
-            {peek === "plan" && plan && <ThinkingPanel title="Market Master set today's difficulty" info={{ reasoning: plan.reasoning, trace: plan.trace, source: plan.source, error: plan.error }} />}
+            {peek === "plan" && plan && <ThinkingPanel title="Market Master set this level's difficulty" info={{ reasoning: plan.reasoning, trace: plan.trace, source: plan.source, error: plan.error }} />}
             {peek === "bag" && <div className="flex flex-col gap-4"><Shelf shelf={shelf} /><Missions missions={missions} /></div>}
             <button className="btn-go mt-3" onClick={() => { sfx.tap(); setPeek(null); }}>Close</button>
           </Overlay>

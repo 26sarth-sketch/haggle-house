@@ -25,9 +25,9 @@ export default function GameOver({ won, busted, score, best, stats, xpGain, play
   const [sent, setSent] = useState(false);
   const newBest = score > 0 && score >= best;
   const share = () => { sfx.tap(); onShare({
-    kicker: won ? "I saved the shop!" : busted ? `Busted on day ${day}` : "I lost money!", headline: fmt(score), good: won, icon: won ? "🏆" : busted ? "🚔" : "📉", player,
+    kicker: won ? "I saved the shop!" : busted ? `Busted on level ${day}` : "I lost money!", headline: fmt(score), good: won, icon: won ? "🏆" : busted ? "🚔" : "📉", player,
     caption: `${stats.deals} deals, ${stats.fakesSpotted} fakes spotted`,
-    text: `${won ? "I saved the pawn shop" : busted ? `I got busted on day ${day}` : "I lost money"} with a score of ${fmt(score)} in Haggle House! Can you beat me?\n${window.location.origin}`,
+    text: `${won ? "I saved the pawn shop" : busted ? `I got busted on level ${day}` : "I lost money"} with a score of ${fmt(score)} in Haggle House! Can you beat me?\n${window.location.origin}`,
   }); };
   return (
     <MotionConfig reducedMotion="user">
@@ -140,7 +140,7 @@ export function Board({ board, now }: { board: Run[]; now?: boolean }) {
         <li key={r.at} className={`flex items-center gap-2 rounded-xl border border-stone-950/80 px-2 py-1 font-black ${r.at === latest ? "bg-yellow-300 text-stone-900" : "bg-stone-800 text-white"}`}>
           <span className="font-display text-lg w-7 text-center">{i + 1}</span>
           <span className="flex-1 min-w-0 truncate text-[15px]">{r.name}</span>
-          <span className="text-[13px] shrink-0">{r.won ? "🏆 Saved" : `💔 Day ${r.day}`}</span>
+          <span className="text-[13px] shrink-0">{r.won ? "🏆 Saved" : `💔 Level ${r.day}`}</span>
           <span className="font-display text-lg shrink-0 w-16 text-right">{fmt(r.score)}</span>
         </li>
       ))}

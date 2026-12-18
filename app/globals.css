@@ -195,7 +195,8 @@ h1, h2, .font-display { font-family: "HH Icons", var(--font-sign); }
 .round-word { position: absolute; left: 0; right: 0; bottom: -7px; text-align: center; font-family: var(--font-sign); font-size: 19px; color: #fff; text-shadow: 0 2px 0 #1a0f08, 1px 0 0 #1a0f08, -1px 0 0 #1a0f08, 0 -1px 0 #1a0f08; }
 
 /* Your paddle */
-.paddle { position: absolute; inset: 0; display: block; touch-action: none; cursor: grab; }
+.paddle { position: absolute; inset: 0; display: block; touch-action: none; cursor: pointer; }
+.paddle-wait, .paddle-winning, .paddle-poor { cursor: default; }
 .paddle-face { position: absolute; inset: 11px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #fff; text-shadow: 0 2px 0 rgba(10,40,18,0.9), 0 3px 6px rgba(0,0,0,0.5); border: 4px solid #12301c;
   background: radial-gradient(circle at 40% 28%, #c9f29a, #4fa04f 48%, #1c5a30); box-shadow: inset 0 4px 3px rgba(255,255,255,0.5), inset 0 -8px 10px rgba(0,0,0,0.35), 0 10px 18px rgba(0,0,0,0.55); }
 .paddle-stick { position: absolute; left: 50%; top: 84%; width: 20px; height: 120px; margin-left: -10px; border-radius: 6px; background: linear-gradient(90deg, #6b4122, #c08a4e 45%, #6b4122); border: 2px solid #1a0f08; }
@@ -229,6 +230,7 @@ p.bubble { font-family: "HH Icons", var(--font-sign); font-weight: 400; }
 .lots { display: inline-flex; gap: 6px; align-items: center; height: 38px; padding: 0 11px; border-radius: 999px; background: rgba(15,9,6,0.72); font-family: "HH Icons", var(--font-sign); font-size: 20px; }
 .lots i { width: 15px; height: 15px; border-radius: 4px; background: #6a5138; transition: all 0.3s; } .lots .now { width: 24px; height: 20px; background: #f7cf6d; } .lots .done { background: #7fb95a; }
 .ledge { background: linear-gradient(180deg, transparent, rgba(15,9,6,0.55) 10%, rgba(15,9,6,0.9) 55%); }
+.turn-cue { display: block; padding: 8px 26px 10px; border-radius: 999px; white-space: nowrap; font-family: var(--font-sign); font-size: 50px; line-height: 1; color: #c9ff8a; background: rgba(15,9,6,0.78); border: 4px solid #c9ff8a; text-shadow: 0 3px 0 #10240f, 2px 0 0 #10240f, -2px 0 0 #10240f, 0 -2px 0 #10240f; box-shadow: 0 0 0 4px rgba(15,9,6,0.6), 0 0 40px rgba(182,240,138,0.65); }
 .cue { position: absolute; left: 50%; transform: translateX(-50%); z-index: 95; padding: 6px 18px; border-radius: 999px; white-space: nowrap; font-family: "HH Icons", var(--font-sign); font-size: 24px; background: rgba(15,9,6,0.8); color: #fbe3a4; animation: pulse-cue 1s ease-in-out infinite; pointer-events: none; }
 @keyframes pulse-cue { 50% { scale: 1.07; } }
 .scrap { padding: 5px 10px; border-radius: 4px; background: #fdf1cf; color: #1a100a; font-size: 14px; font-weight: 800; line-height: 1.2; rotate: -1.5deg; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
@@ -300,8 +302,8 @@ p.bubble { font-family: "HH Icons", var(--font-sign); font-weight: 400; }
 .rope-them > b { position: absolute; left: 0; bottom: 100%; transform: translate(-50%, -2px); z-index: 2; padding: 1px 10px; border-radius: 8px; font-family: var(--font-sign); font-weight: 400; font-size: 25px; line-height: 30px; color: #fff; background: #a5342a; border: 2px solid #1a0f08; box-shadow: 0 4px 8px rgba(0,0,0,0.5); }
 .rope-you { position: absolute; top: 1px; width: 66px; height: 66px; margin-left: -33px; }
 .rope-you::before, .rope-you::after { content: ""; position: absolute; top: 50%; border: 8px solid transparent; translate: 0 -50%; } .rope-you::before { right: calc(100% + 3px); border-right-color: #c9f29a; border-left: 0; } .rope-you::after { left: calc(100% + 3px); border-left-color: #c9f29a; border-right: 0; }
-.push { position: absolute; inset: 0; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; touch-action: none; cursor: grab; color: #fff; text-shadow: 0 2px 0 rgba(10,40,18,0.9); border: 4px solid #12301c; background: radial-gradient(circle at 40% 28%, #c9f29a, #4fa04f 48%, #1c5a30); box-shadow: inset 0 4px 3px rgba(255,255,255,0.5), inset 0 -8px 10px rgba(0,0,0,0.35), 0 7px 0 #0c2416, 0 14px 22px rgba(0,0,0,0.55); }
-.push-off { background: radial-gradient(circle at 40% 28%, #8f745a, #43301f 55%, #1f130b); border-color: #1a0f08; } .push .dots i { background: #f6ecd9; width: 11px; height: 11px; }
+.push { position: absolute; inset: 0; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; touch-action: none; cursor: pointer; color: #fff; text-shadow: 0 2px 0 rgba(10,40,18,0.9); border: 4px solid #12301c; background: radial-gradient(circle at 40% 28%, #c9f29a, #4fa04f 48%, #1c5a30); box-shadow: inset 0 4px 3px rgba(255,255,255,0.5), inset 0 -8px 10px rgba(0,0,0,0.35), 0 7px 0 #0c2416, 0 14px 22px rgba(0,0,0,0.55); }
+.push-off { cursor: default; background: radial-gradient(circle at 40% 28%, #8f745a, #43301f 55%, #1f130b); border-color: #1a0f08; } .push .dots i { background: #f6ecd9; width: 11px; height: 11px; }
 .spin-in { animation: spin-in 0.55s cubic-bezier(0.2,1.3,0.4,1) both; }
 @keyframes spin-in { from { transform: scale(0.1) rotate(-200deg); opacity: 0; } }
 .verdict { position: absolute; left: 50%; top: 50%; padding: 4px 18px; border-width: 8px; border-radius: 12px; font-family: var(--font-sign); font-size: 74px; line-height: 1; background: rgba(15,9,6,0.72); animation: verdict 0.3s cubic-bezier(0.3,0,0.6,1) 0.5s both; }

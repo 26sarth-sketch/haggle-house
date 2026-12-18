@@ -16,10 +16,10 @@ import { buzz } from "@/lib/haptics";
 
 const WEATHER = ["", "🌤️", "⛅", "⛈️"];
 
-// Three days. The marker hops along, and finished days get a tick.
+// Three levels. The marker hops along, and finished levels get a tick.
 export function Days({ day, done = 0 }: { day: number; done?: number }) {
   return (
-    <span className="flex items-center gap-2" role="img" aria-label={`Day ${day} of 3`}>
+    <span className="flex items-center gap-2" role="img" aria-label={`Level ${day} of 3`}>
       {[1, 2, 3].map((d) => (
         <span key={d} className={`relative flex items-center justify-center rounded-full border-[3px] border-stone-950 transition-all ${d <= done ? "bg-emerald-500" : d === day ? "bg-amber-300 animate-boing" : "bg-stone-800/90"}`} style={{ width: d === day ? 54 : 42, height: d === day ? 54 : 42, fontSize: d === day ? 30 : 22 }}>{WEATHER[d]}{d <= done && <span className="absolute -right-2 -bottom-1 text-[24px]">✅</span>}</span>
       ))}
@@ -37,7 +37,7 @@ export default function Morning({ day, news, customers, missions, spun, cash, mu
   const away = () => { if (step !== "paper") return; sfx.whoosh(); setStep(spun || day === 1 ? "go" : "wheel"); }; // Day 1 skips the wheel: one less thing to learn
   return (
     <MotionConfig reducedMotion="user">
-      <Screen label={`Morning of day ${day}`} className="!bg-transparent">
+      <Screen label={`Morning of level ${day}`} className="!bg-transparent">
         {(c) => {
           const mid = c.tall ? 152 + c.top + (c.H - c.bottom - 262 - c.top) / 2 : c.H / 2 - 6, wheel = c.tall ? Math.min(320, c.H - 400) : 316;
           return (
@@ -45,12 +45,12 @@ export default function Morning({ day, news, customers, missions, spun, cash, mu
               <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(15,9,6,0.72), rgba(15,9,6,0.12) 34%, rgba(15,9,6,0.2) 62%, rgba(15,9,6,0.85))" }} />
               <div className="absolute z-40 flex items-center gap-2" style={{ right: 10 + c.right, top: 8 + c.top }}>
                 <Purse value={cash} />
-                <Round icon="🧠" label="How the AI set today's difficulty" tone="dark" size={38} onClick={() => { sfx.tap(); onBrain(); }} />
+                <Round icon="🧠" label="How the AI set this level's difficulty" tone="dark" size={38} onClick={() => { sfx.tap(); onBrain(); }} />
                 <FeedbackPill onClick={onFeedback} />
                 <Round icon={muted ? "🔇" : "🔊"} label={muted ? "Sound on" : "Mute"} tone="dark" size={38} onClick={onMute} />
               </div>
               <div className="absolute z-30 flex flex-col items-center gap-1" style={c.tall ? { left: 0, width: c.W, top: 54 + c.top } : { left: 26 + c.left, top: 18 + c.top }}>
-                <h2 className="game-title text-[58px] animate-pop">Day {day}</h2>
+                <h2 className="game-title text-[58px] animate-pop">Level {day}</h2>
                 <Days day={day} done={day - 1} />
               </div>
 
@@ -101,16 +101,16 @@ function Go({ onGo }: { onGo: () => void }) {
   );
 }
 
-// The first morning: the whole game in three lines, so nobody has to guess what a day is for.
+// The first morning: the whole game in three lines, so nobody has to guess what a level is for.
 function HowADay({ goal }: { goal: number }) {
   const steps: [string, string][] = [
     ["🔨", "Win containers at the auction"],
     ["🏪", "Sell what's inside in your shop"],
-    ["🏆", `Have more than ${Math.round(goal).toLocaleString("en-IN")} coins after Day 3 to win`],
+    ["🏆", `Have more than ${Math.round(goal).toLocaleString("en-IN")} coins after Level 3 to win`],
   ];
   return (
-    <div className="how-day" aria-label="How a day works">
-      <p className="how-day-title">How a day works</p>
+    <div className="how-day" aria-label="How a level works">
+      <p className="how-day-title">How a level works</p>
       <ol className="flex flex-col gap-2">
         {steps.map(([icon, text], i) => (
           <li key={icon} className="flex items-center gap-3">
@@ -138,7 +138,7 @@ function Paper({ c, y, news, onAway }: { c: Canvas; y: number; news: string; onA
   return (
     <motion.div className="absolute z-30" style={{ left: c.W / 2 - 160, top: y - 120, width: 320 }} initial={{ scale: 0.05, rotate: -900 }} animate={{ scale: 1, rotate: -4 }} exit={{ x: c.W, y: -160, rotate: 50, transition: { duration: 0.35 } }} transition={{ duration: 0.45, ease: "easeOut" }}>
       <button type="button" {...finger} onClick={(e) => { if (e.detail === 0) onAway(); }} aria-label={`Today's news: ${news}. Tap to carry on`} className="newspaper" style={{ transform: at ? `translate(${at.x}px,${at.y}px) rotate(${at.x / 14}deg)` : undefined, transition: at ? "none" : "transform 0.25s" }}>
-        <span className="newspaper-name">The Daily Haggle</span>
+        <span className="newspaper-name">Haggle</span>
         <span className="newspaper-news" style={{ fontSize: news.length > 90 ? 21 : news.length > 60 ? 24 : 28 }}>{news}</span>
         <span aria-hidden className="newspaper-tap">Tap to carry on</span>
       </button>
@@ -152,7 +152,7 @@ export function Evening({ day, cash, profit, lives, shelf, missions, onNext, onF
   useEffect(() => { const t = setTimeout(() => (profit > 0 ? sfx.register() : sfx.whoosh()), 500); return () => clearTimeout(t); }, [profit]);
   return (
     <MotionConfig reducedMotion="user">
-      <Screen label={`Day ${day} is over`} className="!bg-transparent">
+      <Screen label={`Level ${day} complete`} className="!bg-transparent">
         {(c) => (
           <>
             <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(15,9,6,0.5), rgba(15,9,6,0.1) 30%, rgba(15,9,6,0.3) 60%, rgba(15,9,6,0.85))" }} />
@@ -173,7 +173,7 @@ export function Evening({ day, cash, profit, lives, shelf, missions, onNext, onF
                 </div>
               )}
             </div>
-            <Round icon={WEATHER[day + 1]} label={`Start day ${day + 1}`} tone="green" size={122} className="!absolute animate-bob z-40" style={c.tall ? { left: c.W / 2 - 61, bottom: 26 + c.bottom } : { right: 34 + c.right, bottom: 24 + c.bottom }} onClick={() => { sfx.register(); onNext(); }}><span className="round-word !text-[28px]">Day {day + 1}</span></Round>
+            <Round icon={WEATHER[day + 1]} label={`Start level ${day + 1}`} tone="green" size={122} className="!absolute animate-bob z-40" style={c.tall ? { left: c.W / 2 - 61, bottom: 26 + c.bottom } : { right: 34 + c.right, bottom: 24 + c.bottom }} onClick={() => { sfx.register(); onNext(); }}><span className="round-word !text-[23px] whitespace-nowrap">Level {day + 1}</span></Round>
           </>
         )}
       </Screen>

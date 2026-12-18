@@ -57,6 +57,6 @@ export async function runAuctioneerAgent(lot: LotTruth, day: number, history: Ha
     "On your first turn, call the information tools you need at once. On your next turn, call set_rival_bids.",
   ].join("\n");
 
-  const result = await runAgent({ system, userMessage: `Day ${day} auction is about to start. Set the rivals.`, tools, finalTool: finalToolFor(rivals), maxSteps: 3 });
+  const result = await runAgent({ system, userMessage: `Level ${day} auction is about to start. Set the rivals.`, tools, finalTool: finalToolFor(rivals), maxSteps: 3 });
   return { final: result.final, trace: result.trace, model: result.model };
 }

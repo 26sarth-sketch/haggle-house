@@ -81,9 +81,11 @@ export default function Counter({ deal, waiting, day, time, wall, decor, cash, l
     <MotionConfig reducedMotion="user">
       <Screen label="Your shop">
         {(c) => {
-          const bar = c.tall ? c.H - 262 - c.bottom : c.H - 178 - c.bottom; // where the top of the counter is
+          // Where the top of the counter is. On wide screens it sits lower than it used to, as on a phone:
+          // the customer stands lower with room above their head, and less empty counter below.
+          const bar = c.tall ? c.H - 262 - c.bottom : c.H - 152 - c.bottom;
           const imgW = c.tall ? Math.max(c.W * 1.12, bar / 1.36) : c.W, imgH = imgW * 1.7917;
-          const body = c.tall ? Math.min(300, bar - 96) : Math.min(262, bar - 34), cx = c.tall ? c.W * 0.37 : c.W * 0.32;
+          const body = c.tall ? Math.min(300, bar - 96) : Math.min(262, bar - 50), cx = c.tall ? c.W * 0.37 : c.W * 0.32;
           const itemSize = c.tall ? 146 : 150, ix = c.tall ? c.W * 0.77 : c.W * 0.55;
           return (
             <>
@@ -115,7 +117,7 @@ export default function Counter({ deal, waiting, day, time, wall, decor, cash, l
               </AnimatePresence>
               {coach && open && <Hand move="right" className="!text-[72px]" style={{ left: cx - 40, top: bar - body * 0.5 }} />}
               {deal && (
-                <div className="absolute z-20 flex items-center gap-2" style={{ left: cx, top: bar + 10, transform: "translateX(-50%)" }}>
+                <div className="absolute z-20 flex items-center gap-2" style={{ left: cx, top: bar + (c.tall ? 10 : 4), transform: "translateX(-50%)" }}>
                   <span className="name-tag !static !transform-none !text-[18px] !leading-7 flex items-center gap-2" aria-label={`${deal.name}, ${left} offers left`}>{deal.name}<span className="flex gap-1">{Array.from({ length: deal.patience }, (_, i) => <i key={i} className={`w-3 h-3 rounded-full border border-stone-900 transition-colors ${i < left ? (ratio > 0.6 ? "bg-[#4f9455]" : ratio > 0.3 ? "bg-[#d18a1e]" : "bg-[#c9402f] animate-pulse") : "bg-stone-900/25"}`} />)}</span></span>
                 </div>
               )}
@@ -130,12 +132,12 @@ export default function Counter({ deal, waiting, day, time, wall, decor, cash, l
               {/* What they say */}
               {deal && (busy && !deal.done
                 ? <span className="thought !z-30 !px-5 !py-3" style={{ left: cx + body * 0.2, top: Math.max(58 + c.top, bar - body - 24) }} role="status" aria-label={`${deal.name} is thinking`}><span className="dots !h-5"><i /><i /><i /></span></span>
-                : <p key={deal.line} aria-live="polite" className="bubble absolute !z-30 animate-pop leading-[1.2] text-center" style={{ fontSize: wordy > 125 ? 15 : wordy > 80 ? 17 : 19, ...(c.tall ? { left: 14, right: 74, width: "fit-content", margin: "0 auto", bottom: c.H - Math.max(150 + c.top, bar - body + 26) } : { left: cx + body * 0.56, top: 56 + c.top, maxWidth: 300 }) }}>{deal.line}</p>)}
+                : <p key={deal.line} aria-live="polite" className="bubble absolute !z-30 animate-pop leading-[1.2] text-center" style={{ fontSize: wordy > 125 ? 15 : wordy > 80 ? 17 : 19, ...(c.tall ? { left: 14, right: 74, width: "fit-content", margin: "0 auto", bottom: c.H - Math.max(150 + c.top, bar - body + 26) } : { left: cx + body * 0.56, top: 56 + c.top, maxWidth: Math.max(200, Math.min(300, c.W - 190 - c.right - (cx + body * 0.56))) }) }}>{deal.line}</p>)}
 
               {/* The thing on the counter: tap it for a closer look */}
               <AnimatePresence>
                 {deal && !(deal.done && deal.outcome === "walk" && deal.seller) && (
-                  <motion.div key={`i${deal.id}`} className="absolute z-20" style={{ left: ix - itemSize / 2, top: bar + 52 - itemSize, width: itemSize, height: itemSize }}
+                  <motion.div key={`i${deal.id}`} className="absolute z-20" style={{ left: ix - itemSize / 2, top: bar + (c.tall ? 52 : 40) - itemSize, width: itemSize, height: itemSize }}
                     initial={{ y: -140, opacity: 0, scale: 0.6 }} animate={deal.done && deal.outcome === "deal" ? (deal.seller ? { y: 330, scale: 0.6, opacity: 1 } : { x: -c.W * 0.4, y: -60, scale: 0.5, opacity: 0 }) : { y: 0, x: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.5 }} transition={{ type: "spring", stiffness: 170, damping: 16, delay: deal.done ? 0.45 : 0.25 }}>
                     <button type="button" onClick={look} aria-label={deal.seller && !deal.inspected ? `Inspect the ${deal.item.name}` : deal.item.name} className="thing absolute inset-0 isolate">
                       <span aria-hidden className="absolute -bottom-1 left-[6%] right-[6%] h-5 rounded-[50%] bg-black/60 blur-[5px] -z-10" />
@@ -150,7 +152,7 @@ export default function Counter({ deal, waiting, day, time, wall, decor, cash, l
                 )}
               </AnimatePresence>
               {deal && !deal.done && (
-                <div className="absolute z-30 flex flex-col items-end gap-1.5 pointer-events-none" style={c.tall ? { right: 10, bottom: c.H - bar + itemSize - 46 } : { left: ix + itemSize / 2 + 6, top: bar - 60 }}>
+                <div className="absolute z-30 flex flex-col items-end gap-1.5 pointer-events-none" style={c.tall ? { right: 10, bottom: c.H - bar + itemSize - 46 } : { left: ix + itemSize / 2 + 6, top: bar - 86 }}>
                   {deal.inspected && deal.item.hiddenClue && <p key="clue" className="scrap animate-pop !bg-yellow-200 !text-[16px] max-w-[178px]">🔍 {deal.item.hiddenClue}</p>}
                   <p className="scrap !rotate-1 max-w-[168px]">{deal.seller ? deal.item.visibleClue : `You paid ${fmt(deal.paid ?? 0)}`}</p>
                 </div>
@@ -162,7 +164,7 @@ export default function Counter({ deal, waiting, day, time, wall, decor, cash, l
               {/* Top corners */}
               {!tutorial && <>
               <div className="absolute z-40 flex items-center gap-2" style={{ left: 10 + c.left, top: 8 + c.top }}>
-                <span className="lots !gap-1" aria-label={`Day ${day}, ${lives} lives left`}><span className="text-[17px]">{["", "🌤️", "⛅", "⛈️"][day]}</span><span className="tracking-[-0.12em]">{"❤️".repeat(lives)}{"🖤".repeat(Math.max(0, 3 - lives))}</span></span>
+                <span className="lots !gap-1" aria-label={`Level ${day}, ${lives} lives left`}><span className="text-[17px]">{["", "🌤️", "⛅", "⛈️"][day]}</span><span className="tracking-[-0.12em]">{"❤️".repeat(lives)}{"🖤".repeat(Math.max(0, 3 - lives))}</span></span>
                 {combo.n > 0 && <span key={combo.n} className="combo">🔥{combo.n}{combo.mult > 1 && <small>x{combo.mult}</small>}{combo.pop && <i key={combo.pop.id} className="animate-float-up">{combo.pop.text}</i>}</span>}
               </div>
               <div className="absolute z-40 flex items-center gap-2" style={{ right: 10 + c.right, top: 8 + c.top }}>
@@ -179,7 +181,7 @@ export default function Counter({ deal, waiting, day, time, wall, decor, cash, l
               {/* Your hands */}
               {deal && !deal.done && (
                 <>
-                  <Rope c={c} lo={lo} hi={hi} theirs={deal.standing} mine={mine} look={deal.look} locked={!open} hint={open && !coach && !tried.rope && (tried.look || !deal.seller || deal.inspected)} x={c.tall ? 44 : c.W * 0.3} w={c.tall ? c.W - 88 : c.W * 0.42} y={c.tall ? c.H - 152 - c.bottom : c.H - 62 - c.bottom}
+                  <Rope c={c} lo={lo} hi={hi} theirs={deal.standing} mine={mine} look={deal.look} locked={!open} hint={open && !coach && !tried.rope && (tried.look || !deal.seller || deal.inspected)} x={c.tall ? 44 : c.W * 0.3} w={c.tall ? c.W - 88 : c.W * 0.42} y={c.tall ? c.H - 152 - c.bottom : c.H - 54 - c.bottom}
                     onSet={(n) => { setTried((t) => (t.rope ? t : { ...t, rope: true })); set(n); }} />
                   <div className="absolute z-40 flex items-center gap-2.5" style={c.tall ? { left: 12, bottom: 18 + c.bottom } : { left: 12 + c.left, bottom: 24 + c.bottom }}>
                     <Round icon="🚪" label={deal.seller ? "Pass" : "Refuse"} tone="red" size={66} disabled={!open} onClick={() => { sfx.whoosh(); onPass(); }} />
@@ -267,15 +269,17 @@ function Rope({ c, lo, hi, theirs, mine, look, locked, hint, x, w, y, onSet }: {
 // Your coins (or your price, when you're selling). Tap, or push them up across the counter.
 function Push({ c, amount, seller, on, hint, onGo }: { c: Canvas; amount: number; seller: boolean; on: boolean; hint: boolean; onGo: () => void }) {
   const [up, setUp] = useState<number | null>(null);
+  const ended = useRef(0); // when the pointer last let go, so the click that follows doesn't offer twice
   const finger = useFinger(c.s, {
     start: () => { if (on) setUp(0); },
     move: (_, dy) => { if (on) setUp(Math.max(-20, Math.min(170, -dy))); },
-    end: (_, dy, quick) => { setUp(null); if (on && (quick || dy < -40)) onGo(); },
+    // A click (however long it's held, as long as it hardly moves) or a push up: both offer.
+    end: (dx, dy) => { ended.current = Date.now(); setUp(null); if (on && (Math.hypot(dx, dy) < 14 || dy < -40)) onGo(); },
     cancel: () => setUp(null),
   });
   return (
     <div className="relative" style={{ width: 116, height: 116 }}>
-      <button type="button" {...finger} onClick={(e) => { if (e.detail === 0 && on) onGo(); }} aria-disabled={!on} aria-label={on ? `${seller ? "Offer" : "Ask for"} ${fmt(amount)}` : "Wait"} className={`push ${on ? "" : "push-off"}`} style={{ transform: `translateY(${-(up ?? 0)}px)`, transition: up === null ? "transform 0.25s cubic-bezier(0.3,1.6,0.5,1)" : "none" }}>
+      <button type="button" {...finger} onClick={() => { if (on && Date.now() - ended.current > 700) onGo(); }} aria-disabled={!on} aria-label={on ? `${seller ? "Offer" : "Ask for"} ${fmt(amount)}` : "Wait"} className={`push ${on ? "" : "push-off"}`} style={{ transform: `translateY(${-(up ?? 0)}px)`, transition: up === null ? "transform 0.25s cubic-bezier(0.3,1.6,0.5,1)" : "none" }}>
         {on ? <><b className="font-display font-normal leading-none" style={{ fontSize: amount >= 10000 ? 27 : 34 }}>{fmt(amount)}</b><span className="text-[30px] leading-none">🤝</span></> : <span className="dots"><i /><i /><i /></span>}
       </button>
       {hint && on && up === null && <Hand move="up" style={{ left: 66, top: 36 }} />}

@@ -41,7 +41,7 @@ export function useFinger(s: number, on: { start?: () => void; move?: (dx: numbe
   return {
     onPointerDown: (e: React.PointerEvent) => {
       if (e.button !== 0) return;
-      e.currentTarget.setPointerCapture?.(e.pointerId);
+      try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* some browsers refuse: the tap still counts */ }
       from.current = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
       on.start?.();
     },

@@ -28,6 +28,7 @@ export const TIMING = {
   inspect: 4000, // look around the container before bidding (the Go button skips it)
   round: 6500, // the bidding clock while a rival leads: time to decide whether to bid again
   roundLeading: 4600, // the clock while YOU lead: nobody needs time to think, so the hammer comes sooner
+  level1Extra: 2000, // Level 1 only: two more seconds to bid while new players learn the paddle
   goingOnce: 3600, // "Going once…" when this much time is left (at Normal)
   goingTwice: 1800,
   readMin: 900, // a speech bubble stays up at least this long…

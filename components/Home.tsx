@@ -158,7 +158,7 @@ function Levels({ xp }: { xp: number }) {
 function Rules() {
   return (
     <ul className="flex flex-col gap-2 text-[15px] font-semibold leading-snug">
-      {[["🏁", "Three days. End with more coins than you started with."], ["🔨", "Auctions: push your paddle up to bid. Push further to bid bigger."], ["🚐", "Three finds a day fit in your van. The yard buys the rest for 70%."], ["🔍", "Shop: tap an item to look for signs of a fake."], ["🤝", "Drag along the rope to set your price, then push it across."], ["🚪", "Swipe a customer away to say no."], ["❤️", "Buy three fakes and the shop closes."], ["🔥", "Good deals in a row are worth up to three times the stars."], ["⭐", "Score = profit + stars. Every game also earns XP for a better shop."]].map(([i, t]) => <li key={t} className="flex items-center gap-3"><span className="text-[28px] leading-none">{i}</span><span>{t}</span></li>)}
+      {[["🏁", "Three levels. End with more coins than you started with."], ["📈", "Each level is harder, because the AI Market Master raises the difficulty."], ["🔨", "Auctions: tap your paddle to bid, or push it up to bid bigger."], ["🚐", "Three finds per level fit in your van. The yard buys the rest for 70%."], ["🔍", "Shop: tap an item to look for signs of a fake."], ["🤝", "Drag along the rope to set your price, then tap your coins (or push them across) to offer."], ["🚪", "Swipe a customer away to say no."], ["❤️", "Buy three fakes and the shop closes."], ["🔥", "Good deals in a row are worth up to three times the stars."], ["⭐", "Score = profit + stars. Every game also earns XP for a better shop."]].map(([i, t]) => <li key={t} className="flex items-center gap-3"><span className="text-[28px] leading-none">{i}</span><span>{t}</span></li>)}
     </ul>
   );
 }

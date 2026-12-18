@@ -15,7 +15,10 @@ export default function BidPaddle({ high, step, cash, state, left, total, scale,
 }) {
   const [pull, setPull] = useState(0);
   const [held, setHeld] = useState(false);
+  const [nudge, setNudge] = useState(0); // a click while it isn't your turn: the paddle shakes, so the click is never ignored
   const last = useRef(0);
+  const down = useRef(false); // a ref as well as state, so a very fast click still counts
+  const ended = useRef(0); // when the pointer last let go, so the click that follows doesn't bid twice
   const on = state === "go";
   const limit = Math.max(0, Math.min(MAX_STEPS, Math.floor((cash - high) / step) - 1));
   const levelAt = (up: number) => Math.max(0, Math.min(limit, Math.floor((up - 12) / NOTCH)));
@@ -23,7 +26,7 @@ export default function BidPaddle({ high, step, cash, state, left, total, scale,
   const amount = high + step * (1 + level);
 
   const finger = useFinger(scale, {
-    start: () => { if (!on) return; last.current = 0; setHeld(true); setPull(0); },
+    start: () => { if (!on) { setNudge((n) => n + 1); sfx.knock(); return; } last.current = 0; down.current = true; setHeld(true); setPull(0); },
     move: (_, dy) => {
       if (!on) return;
       const up = Math.min(215, -dy);
@@ -32,12 +35,14 @@ export default function BidPaddle({ high, step, cash, state, left, total, scale,
       if (l !== last.current) { last.current = l; sfx.charge(l); buzz("charge"); }
     },
     end: (_, dy) => {
-      const go = on && held && -dy > -30;
+      ended.current = Date.now();
+      const go = on && down.current && -dy > -30; // a plain click (no movement) bids the next price
+      down.current = false;
       const pay = high + step * (1 + levelAt(-dy));
       setHeld(false); setPull(0);
       if (go) onBid(pay);
     },
-    cancel: () => { setHeld(false); setPull(0); },
+    cancel: () => { down.current = false; setHeld(false); setPull(0); },
   });
 
   const R = 58, C = 2 * Math.PI * R, pct = total > 0 ? Math.max(0, Math.min(1, left / total)) : 0;
@@ -45,9 +50,9 @@ export default function BidPaddle({ high, step, cash, state, left, total, scale,
   return (
     <div className="relative" style={{ width: 128, height: 128 }}>
       {held && level > 0 && Array.from({ length: level }, (_, i) => <i key={i} aria-hidden className="absolute left-1/2 -translate-x-1/2 h-1 rounded-full bg-yellow-300" style={{ bottom: 70 + i * NOTCH, width: 16 + i * 4, opacity: 0.35 + i * 0.05 }} />)}
-      <button type="button" {...finger} onClick={(e) => { if (e.detail === 0 && on) onBid(high + step); }} onContextMenu={(e) => e.preventDefault()} aria-disabled={!on}
+      <button key={`n${nudge}`} type="button" {...finger} onClick={() => { if (on && Date.now() - ended.current > 700) onBid(high + step); }} onContextMenu={(e) => e.preventDefault()} aria-disabled={!on}
         aria-label={on ? `Bid ${fmt(high + step)}. Push up for more.` : state === "winning" ? "Bid: you're winning" : state === "poor" ? "Bid: not enough cash" : "Bid: wait"}
-        className={`paddle paddle-${state} ${on && !held ? (left < 2.2 ? "animate-throb" : "paddle-ready") : ""} ${level >= 8 ? "animate-shake-loop" : ""}`}
+        className={`paddle paddle-${state} ${on && !held ? (left < 2.2 ? "animate-throb" : "paddle-ready") : ""} ${level >= 8 ? "animate-shake-loop" : ""} ${nudge && !on ? "animate-knock" : ""}`}
         style={{ transform: `translateY(${-Math.max(-24, pull)}px) rotate(${held ? -4 : 0}deg)`, transition: held ? "none" : "transform 0.25s cubic-bezier(0.3,1.6,0.5,1)" }}>
         <i aria-hidden className="paddle-stick" />
         <span className="paddle-face" style={level ? { background: `radial-gradient(circle at 40% 28%, #fff0b8, hsl(${44 - level * 3.2} 92% 52%) 45%, hsl(${30 - level * 2.4} 80% 34%))`, color: "#2a1206", textShadow: "none" } : undefined}>

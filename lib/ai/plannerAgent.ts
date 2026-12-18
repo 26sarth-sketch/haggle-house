@@ -64,14 +64,15 @@ export async function runPlannerAgent(perf: Performance, history: HaggleRecord[]
   ];
 
   const system = [
-    "You are the Market Master of Haggle House, a pawn shop game. You secretly set each day's difficulty so the game stays challenging but fair.",
-    "Make the day harder if the player is doing well (high profit, few strikes) and a little easier if they are struggling. Stay close to the base settings for the day.",
+    "You are the Market Master of Haggle House, a pawn shop game. The game has three levels (the player sees Level 1, Level 2, Level 3; in the code a level is a \"day\"). You secretly set each level's difficulty so the game stays challenging but fair.",
+    "Each level must be harder than the one before. Within that, make it a bit harder if the player is doing well (high profit, few strikes) and a little easier if they are struggling. Stay close to the base settings for the level.",
+    "When you write the news headline or your reasoning, say \"level\", never \"day\".",
     "On your first turn, call the information tools you need at once. On your next turn, call set_day_plan.",
   ].join("\n");
 
   const result = await runAgent({
     system,
-    userMessage: `Day ${perf.day} is about to start. Plan it.`,
+    userMessage: `Level ${perf.day} is about to start. Plan it.`,
     tools,
     finalTool: planTool,
     maxSteps: 3,

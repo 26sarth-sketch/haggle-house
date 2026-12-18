@@ -500,3 +500,16 @@ The full testing kit (message to send, screen-recording steps, results table) is
 **Explain it to me:** it's like a real auctioneer who speeds up when the price climbs fast and doesn't wait long when nobody is bidding. The suspense stays, but nobody stands around.
 
 **Viva line:** "We had two pieces of feedback that pulled against each other: the rivals were too fast, but the auction was too long. So we timed every part and cut the dead time, like the waiting, the small bid steps and the long clock when you're already winning, instead of making the rivals rush again."
+
+## Levels, a "YOUR TURN" signal, mouse clicks and the desktop shop (18 Dec 2026, night)
+
+**What we were asked to fix (five things, in order):**
+1. **Days became Levels** everywhere on screen: the morning title, the "How a level works" card, the round button to start the next level, the shop's top bar and the game-over screen. The rules now say: "Each level is harder, because the AI Market Master raises the difficulty." To make that true, the Market Master's instructions now say each level must be harder than the one before. Its headline is also told to say "level", not "day". The XP shop tiers were left alone.
+2. **The newspaper's name** now just says "Haggle".
+3. **The auction's "your turn" moment:** before, the paddle quietly switched from "…" to a price. Now "YOUR TURN!" flashes in the middle of the screen with a pop sound and a buzz, as the paddle turns green. On Level 1 only, the player gets 8.5 seconds to bid instead of 6.5, so new players can learn the paddle.
+4. **Mouse clicks:** the Offer coins counted a click only if it was released within half a second, so a slower click did nothing. Now any click that hardly moves counts, however long it's held, and both buttons show a pointing hand on desktop. As a backup, if the drag code ever misses a click, the normal click still works, without bidding twice. Clicking the paddle while it isn't your turn makes it shake, so a click is never ignored.
+5. **The desktop shop:** on wide screens the counter now sits lower, like on a phone. The customer has room above their head, and there is less empty counter at the bottom. The speech bubble also no longer runs under the Feedback button.
+
+**How we checked:** we clicked everything with a real mouse on desktop-sized screens and timed the Level 1 bid window. The auctioneer said "going once" after 4.9 seconds and the hammer fell after 8.5. We compared the shop on a phone and on four desktop sizes.
+
+**Viva line:** "A game played on a laptop needs to work with a mouse too. We found that 'tap' secretly meant 'tap quickly', which a mouse click doesn't always do. So we made a click count however it's done, and added a backup."

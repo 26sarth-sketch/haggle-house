@@ -66,7 +66,7 @@ function Yard({ step, onStep, skip, n }: { step: Step; onStep: (s: Step) => void
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => { const t = timers.current; return () => t.forEach(clearTimeout); }, []);
   const later = (ms: number, go: () => void) => { timers.current.push(setTimeout(go, ms)); };
-  const say = step === "door" ? (open ? "Wow!" : "Pull it up!") : step === "look" ? "What's it worth? Tap!" : step === "bid" ? (mine ? "Lovely!" : "Push up to bid!") : "900? Too much!";
+  const say = step === "door" ? (open ? "Wow!" : "Pull it up!") : step === "look" ? "What's it worth? Tap!" : step === "bid" ? (mine ? "Lovely!" : "Tap to bid!") : "900? Too much!";
 
   function pull() { if (open) return; setOpen(true); sfx.whoosh(); later(700, () => onStep("look")); }
   function bid(amount: number) {

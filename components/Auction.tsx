@@ -203,7 +203,8 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
 
   // Start (or restart) the bidding clock. Only ever called once nobody is talking.
   function armClock(leading = false) {
-    const secs = scale(leading ? TIMING.roundLeading : TIMING.round, speed) / 1000;
+    const bidWindow = TIMING.round + (day === 1 && !daily ? TIMING.level1Extra : 0); // Level 1 gives new players longer
+    const secs = scale(leading ? TIMING.roundLeading : bidWindow, speed) / 1000;
     callStage.current = 0; lastTick.current = 99; setChant(null);
     setClockTotal(secs); setTimeLeft(secs);
     deadline.current = Date.now() + secs * 1000;
@@ -633,6 +634,8 @@ export default function Auction({ day, seed, sessionId, player, history, cash, d
             )}
             {bidding && <HypeEdges level={hype} beating={(phase === "bidding" || phase === "inspect") && !frozen} />}
             {flashMode && <p className="cue" style={{ top: c.H * 0.36 }}>🔦 Pick a box</p>}
+            {/* Mounts each time the paddle wakes up, so the flash plays once per turn */}
+            {canBid && !flashMode && <TurnCue top={c.tall ? c.H * 0.4 : c.H * 0.34} />}
             {bidding && Object.keys(flashes).length > 0 && (
               <div className="absolute z-[70] flex flex-col gap-1" style={{ left: 12 + c.left, top: 156 + c.top, maxWidth: 190 }}>
                 {Object.entries(flashes).map(([i, f]) => <p key={i} className="scrap animate-pop">🔦 {f.glimpse}</p>)}
@@ -849,6 +852,20 @@ function Jackpot({ c, item, mine }: { c: Canvas; item: CrateItem; mine: boolean 
 }
 
 // End of the morning: everyone stands on their profit.
+// "YOUR TURN!" flashes the moment the paddle wakes up, with a pop and a buzz, then fades.
+function TurnCue({ top }: { top: number }) {
+  useEffect(() => { sfx.pop(); buzz("tap"); }, []);
+  return (
+    <div className="absolute inset-x-0 z-[96] flex justify-center pointer-events-none" style={{ top }}>
+      <span role="status" className="sr-only">Your turn to bid</span>
+      <motion.span aria-hidden className="turn-cue" initial={{ scale: 0.3, opacity: 0 }}
+        animate={{ scale: [0.3, 1.2, 1, 1.1, 1, 1.1, 1, 0.92], opacity: [0, 1, 1, 1, 1, 1, 1, 0] }} transition={{ duration: 2.4, times: [0, 0.1, 0.2, 0.35, 0.5, 0.65, 0.85, 1] }}>
+        YOUR TURN!
+      </motion.span>
+    </div>
+  );
+}
+
 function Podium({ rivals, tally, onDone }: { rivals: RivalPublic[]; tally: Record<string, number>; onDone: () => void }) {
   const people = [...rivals.map((r) => ({ key: r.key, name: r.name, look: r.look })), { key: "player", name: "You", look: "" }].map((p) => ({ ...p, profit: tally[p.key] ?? 0 }));
   const top = Math.max(1, ...people.map((p) => Math.abs(p.profit))), best = Math.max(...people.map((p) => p.profit));
